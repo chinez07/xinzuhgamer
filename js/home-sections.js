@@ -81,11 +81,10 @@
       var profiles = new Map();
       container.replaceChildren();reviews.forEach(function(review){
         var card=document.createElement('article');card.className='home-review';
-        var vote=document.createElement('div');vote.innerHTML=reputation.badge(review);
+        var vote=document.createElement('div');vote.className='home-review-vote';vote.innerHTML=reputation.badge(review);
         var quote=document.createElement('p');quote.textContent=review.comment||'Avaliação sem comentário.';
         var author=reviewAuthor(review),identity=document.createElement('div');identity.className='home-review-author';
         var avatar=document.createElement('span');avatar.className='home-review-avatar';avatar.setAttribute('aria-hidden','true');
-        var details=document.createElement('div');details.className='home-review-author-details';
         var name=document.createElement(author.uid?'a':'strong');name.className='home-review-name';name.textContent=author.name;
         if(author.uid){name.href='/perfil?uid='+encodeURIComponent(author.uid);name.setAttribute('aria-label','Ver perfil de '+author.name);}
         function showPhoto(photo,displayName){
@@ -93,13 +92,17 @@
           if(author.uid)name.setAttribute('aria-label','Ver perfil de '+label);
           avatar.replaceChildren();avatar.textContent=Array.from(label.trim())[0]?.toUpperCase() || '?';
           var source=safeReviewPhoto(photo);if(!source)return;
-          var image=document.createElement('img');image.src=source;image.alt='';image.width=40;image.height=40;image.loading='lazy';image.decoding='async';
+          var image=document.createElement('img');image.src=source;image.alt='';image.width=48;image.height=48;image.loading='lazy';image.decoding='async';
           image.addEventListener('error',function(){image.remove();});avatar.append(image);
         }
         showPhoto(author.photo);
-        details.append(name);
-        if(review.adId){var link=document.createElement('a');link.href='/anuncio?id='+encodeURIComponent(review.adId);link.textContent=review.adTitle||'Ver anúncio';details.append(link);}
-        identity.append(avatar,details);card.append(vote,quote,identity);container.append(card);
+        identity.append(avatar,quote,name);
+        card.append(vote,identity);
+        if(review.adId){
+          var link=document.createElement('a');link.className='home-review-ad';link.href='/anuncio?id='+encodeURIComponent(review.adId);link.textContent=review.adTitle||'Ver anúncio';
+          card.append(link);
+        }
+        container.append(card);
         if(author.uid && typeof root.bloxzuhPublicProfile==='function'){
           if(!profiles.has(author.uid))profiles.set(author.uid,root.bloxzuhPublicProfile(author.uid));
           profiles.get(author.uid).then(function(profile){if(profile && container.contains(card))showPhoto(profile.photo || profile.photoURL || '',profile.displayName || profile.name || author.name);}).catch(function(){/* Preserve the review and its existing author if the photo lookup fails. */});
