@@ -261,6 +261,24 @@
     // campo da home
     var home = document.getElementById('homeSearch');
     if (home) {
+      var suggestions = ['Buscar Roblox', 'Buscar Free Fire', 'Buscar Valorant', 'Buscar contas e itens'];
+      var suggestionIndex = 0;
+      var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+      window.setInterval(function () {
+        if (document.hidden || reducedMotion.matches || home.value ||
+            document.activeElement === home || document.getElementById('bzSearchOverlay')?.open) return;
+        home.placeholder = suggestions[suggestionIndex];
+        suggestionIndex = (suggestionIndex + 1) % suggestions.length;
+        home.animate?.([{opacity: .4, transform: 'translateY(3px)'}, {opacity: 1, transform: 'translateY(0)'}], {duration: 230, easing: 'ease-out'});
+      }, 3200);
+      document.addEventListener('keydown', function (event) {
+        if (event.key !== '/' || event.defaultPrevented || event.repeat || event.isComposing ||
+            event.altKey || event.ctrlKey || event.metaKey ||
+            event.target.closest?.('input, textarea, select, [contenteditable], [role="textbox"]') ||
+            document.querySelector('dialog[open]')) return;
+        event.preventDefault();
+        openSearch(home.value || '');
+      });
       home.addEventListener('focus', function () {
         if(restoringFocus)return;
         openSearch(home.value || '');
