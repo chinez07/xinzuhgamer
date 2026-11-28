@@ -8,6 +8,23 @@ function context(loadAds){
  vm.runInContext(section('esc','ensureOverlay')+section('visOf','wireTriggers'),c);
  return {c,body,overlay};
 }
+test('a busca só aparece depois que o estilo termina de carregar',async()=>{
+ const overlay={open:false,show(){this.open=true}}, input={value:'',focus(){}};
+ let style;
+ const nodes={bzSearchOverlay:overlay,bzSearchInput:input};
+ const c=vm.createContext({
+   restoringFocus:false,searchStylesReady:null,ensureOverlay(){},positionSearch(){},showEmpty(){},
+   document:{getElementById:id=>nodes[id],createElement:()=>({}),head:{append:node=>{style=node}}}
+ });
+ const openSource=source.slice(source.indexOf('  async function openSearch('),source.indexOf('  function closeSearch('));
+ vm.runInContext(section('loadSearchStyles','ensureOverlay')+openSource,c);
+ const pending=c.openSearch();
+ assert.equal(overlay.open,false);
+ assert.equal(style.rel,'stylesheet');
+ style.onload();
+ await pending;
+ assert.equal(overlay.open,true);
+});
 test('resposta lenta anterior não substitui a pesquisa mais recente',async()=>{
  let finish,calls=0;const s=context(()=>++calls===1?new Promise(r=>finish=r):Promise.resolve([]));
  const old=s.c.runSearch('antigo');await s.c.runSearch('roblox');const latest=s.body.innerHTML;

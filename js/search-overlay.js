@@ -18,11 +18,30 @@
   var adsCache = null;
   var profilesCache = null;
   var debounceT = null, searchVersion = 0, previousFocus = null, restoringFocus = false, searchAnchor = null;
+  var searchStylesReady;
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
+  }
+
+  function loadSearchStyles() {
+    if (!searchStylesReady) {
+      searchStylesReady = new Promise(function (resolve) {
+        var style = document.createElement('link');
+        style.rel = 'stylesheet';
+        style.href = '/css/search-overlay.css?v=clean-anchor-1';
+        style.onload = function () { resolve(true); };
+        style.onerror = function () {
+          style.remove();
+          searchStylesReady = null;
+          resolve(false);
+        };
+        document.head.append(style);
+      });
+    }
+    return searchStylesReady;
   }
 
   function ensureOverlay() {
@@ -47,9 +66,6 @@
       '</div>';
     document.body.appendChild(el);
 
-    if (!document.getElementById('bzSearchStyles')) {
-      var style=document.createElement('link');style.id='bzSearchStyles';style.rel='stylesheet';style.href='/css/search-overlay.css?v=clean-anchor-1';document.head.append(style);
-    }
     el.addEventListener('cancel',function(event){event.preventDefault();closeSearch();});
     document.addEventListener('pointerdown',function(event){if(el.open&&!el.contains(event.target)&&!event.target.closest('#homeSearch,#btnOpenSearch,[data-open-search]'))closeSearch(false);},true);
     document.addEventListener('keydown',function(event){if(el.open&&event.key==='Escape'){event.preventDefault();closeSearch();}});
@@ -79,8 +95,9 @@
     overlay.style.setProperty('--bz-search-space',Math.max(180,window.innerHeight-top-12)+'px');
   }
 
-  function openSearch(prefill) {
+  async function openSearch(prefill) {
     if(restoringFocus)return;
+    if (!await loadSearchStyles()) return;
     ensureOverlay();
     var ov = document.getElementById('bzSearchOverlay');
     if(ov.open)return;
@@ -267,6 +284,7 @@
     // campo da home
     var home = document.getElementById('homeSearch');
     if (home) {
+      loadSearchStyles();
       var suggestions = ['Buscar Roblox', 'Buscar Free Fire', 'Buscar Valorant', 'Buscar contas e itens'];
       var suggestionIndex = 0;
       var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
