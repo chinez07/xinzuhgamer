@@ -1,11 +1,12 @@
 // JavaScript / home-sections.js / navegador e Node.js / descoberta com dados reais do Bloxzuh.
 (function(root){
   'use strict';
+  var reputation=typeof module==='object'&&module.exports?require('./review-reputation.js'):root.ReviewReputation;
   function active(ad){return ((ad.raw&&ad.raw.status)||ad.status)==='ativo';}
   function promoted(ad){return active(ad)&&['ouro','diamante'].includes(String(ad.visibility||(ad.raw&&ad.raw.visibility)||'prata').toLowerCase());}
   function popular(ads){return ads.filter(function(ad){return promoted(ad)&&Number(ad.sales||(ad.raw&&ad.raw.sales)||0)>0;}).slice().sort(function(a,b){return Number(b.sales||(b.raw&&b.raw.sales)||0)-Number(a.sales||(a.raw&&a.raw.sales)||0)||Number(b.ratingCount||0)-Number(a.ratingCount||0);}).slice(0,12);}
   function favorites(ads,ids){var selected=new Set(ids.map(String));return ads.filter(function(ad){return active(ad)&&selected.has(String(ad.id));});}
-  function publicReviews(rows){return rows.filter(function(row){return ['ad','seller'].includes(row.type)&&Number.isInteger(row.stars)&&row.stars>=1&&row.stars<=5;}).sort(function(a,b){return Number(b.createdAtMs||0)-Number(a.createdAtMs||0);}).slice(0,8);}
+  function publicReviews(rows){return rows.filter(function(row){return ['ad','seller'].includes(row.type)&&reputation.sentiment(row);}).sort(function(a,b){return Number(b.createdAtMs||0)-Number(a.createdAtMs||0);}).slice(0,8);}
   function reviewAuthor(review) {
     return {uid:String(review.fromUid || review.buyerUid || ''),name:String(review.fromName || review.buyerName || 'Comprador'),photo:String(review.fromPhoto || review.buyerPhoto || '')};
   }
@@ -80,7 +81,7 @@
       var profiles = new Map();
       container.replaceChildren();reviews.forEach(function(review){
         var card=document.createElement('article');card.className='home-review';
-        var stars=document.createElement('span');stars.className='home-review-stars';stars.textContent='★'.repeat(review.stars)+'☆'.repeat(5-review.stars);stars.setAttribute('aria-label',review.stars+' de 5 estrelas');
+        var vote=document.createElement('div');vote.innerHTML=reputation.badge(review);
         var quote=document.createElement('p');quote.textContent=review.comment||'Avaliação sem comentário.';
         var author=reviewAuthor(review),identity=document.createElement('div');identity.className='home-review-author';
         var avatar=document.createElement('span');avatar.className='home-review-avatar';avatar.setAttribute('aria-hidden','true');
@@ -98,7 +99,7 @@
         showPhoto(author.photo);
         details.append(name);
         if(review.adId){var link=document.createElement('a');link.href='/anuncio?id='+encodeURIComponent(review.adId);link.textContent=review.adTitle||'Ver anúncio';details.append(link);}
-        identity.append(avatar,details);card.append(stars,quote,identity);container.append(card);
+        identity.append(avatar,details);card.append(vote,quote,identity);container.append(card);
         if(author.uid && typeof root.bloxzuhPublicProfile==='function'){
           if(!profiles.has(author.uid))profiles.set(author.uid,root.bloxzuhPublicProfile(author.uid));
           profiles.get(author.uid).then(function(profile){if(profile && container.contains(card))showPhoto(profile.photo || profile.photoURL || '',profile.displayName || profile.name || author.name);}).catch(function(){/* Preserve the review and its existing author if the photo lookup fails. */});

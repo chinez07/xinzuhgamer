@@ -165,7 +165,7 @@ function createProductCard(ad) {
         <div class="product-seller">
           <span class="avatar">${initial}</span>
           ${ad.seller}
-          <span class="rating"><i class="fas fa-star"></i> ${ad.rating}</span>
+          <span class="rating">${Number(ad.ratingCount) > 0 ? Number(ad.ratingCount) + " avaliações" : "Sem avaliações"}</span>
           <span>(${ad.sales})</span>
         </div>
       </div>
@@ -219,7 +219,7 @@ function applyFilters() {
   const sort = sortFilter ? sortFilter.value : 'relevance';
   if (sort === 'price-asc') filtered.sort((a, b) => a.price - b.price);
   else if (sort === 'price-desc') filtered.sort((a, b) => b.price - a.price);
-  else if (sort === 'rating') filtered.sort((a, b) => b.rating - a.rating);
+  else if (sort === 'rating') filtered.sort((a, b) => Number(b.ratingCount || 0) - Number(a.ratingCount || 0));
   else if (sort === 'sales') filtered.sort((a, b) => b.sales - a.sales);
 
   adsListContainer.innerHTML = filtered.length
@@ -264,7 +264,7 @@ if (adDetailContainer) {
             <ul style="color:var(--text-muted);line-height:2;font-size:0.95rem;list-style:none">
               <li><strong>Categoria:</strong> ${ad.categoryLabel}</li>
               <li><strong>Vendedor:</strong> ${ad.seller}</li>
-              <li><strong>Avaliação:</strong> ${ad.rating} ⭐ (${ad.sales} vendas)</li>
+              <li><strong>Avaliações:</strong> ${Number(ad.ratingCount) || 0}</li>
               <li><strong>Entrega:</strong> Via chat da plataforma</li>
             </ul>
           </div>
@@ -274,7 +274,7 @@ if (adDetailContainer) {
             <div class="seller-avatar"><i class="fas fa-user"></i></div>
             <div class="seller-info">
               <h4>${ad.seller}</h4>
-              <span><i class="fas fa-star" style="color:var(--warning)"></i> ${ad.rating} · ${ad.sales} vendas</span>
+              <span>${ad.sales} vendas</span>
             </div>
           </div>
           <button class="btn btn-primary btn-lg buy-btn"><i class="fas fa-shopping-cart"></i> Comprar Agora</button>

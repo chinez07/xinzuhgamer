@@ -149,7 +149,6 @@ html { color-scheme: dark; background-color: #0f0f14; }
     }
     .rating-big { text-align: center; padding: 8px 0 16px; }
     .rating-big .n { font-size: 2rem; font-weight: 800; }
-    .stars { color: #fbbf24; letter-spacing: 2px; margin: 6px 0; }
     .rev-item { display: flex; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--border); }
     .rev-item:last-child { border-bottom: none; }
     .seller-card { text-align: center; padding: 20px 16px; }
@@ -202,6 +201,8 @@ html { color-scheme: dark; background-color: #0f0f14; }
   <link rel="stylesheet" href="css/ad-frame.css?v=5">
   <link rel="stylesheet" href="css/ad-layout.css?v=faq-2">
   <link rel="stylesheet" href="/css/cart.css?v=2">
+<link rel="stylesheet" href="/css/review-reputation.css?v=1">
+<script src="/js/review-reputation.js?v=1"></script>
 </head>
 <body>
   <div class="top">
@@ -440,7 +441,7 @@ html { color-scheme: dark; background-color: #0f0f14; }
               '<button type="button" class="btn-primary" id="btnAsk">Perguntar</button></div></div>') +
         '</div>' +
         '<div class="section" id="adReviews"><h2>Avaliações</h2><div class="card">' +
-          '<div class="rating-big"><div class="n" id="ratingN">—</div><div class="stars" id="ratingStars">☆☆☆☆☆</div><div style="color:var(--muted);font-size:0.85rem" id="ratingSub">Carregando avaliacoes...</div></div><div id="reviewsList"></div>' +
+          '<div class="rating-big"><div class="n" id="ratingN">—</div><div style="color:var(--muted);font-size:0.85rem" id="ratingSub">Carregando avaliacoes...</div></div><div id="reviewsList"></div>' +
         '</div></div>' +
         '</div><aside class="ad-seller" aria-label="Informações do vendedor"><div class="section"><div class="card seller-card">' +
           '<div class="big-av" id="sellerAv">' + initial + '</div>' +
@@ -624,12 +625,6 @@ html { color-scheme: dark; background-color: #0f0f14; }
       })();
 
       try {
-        var _rn = document.getElementById('ratingN');
-        if (_rn && raw.rating != null) _rn.textContent = Number(raw.rating).toFixed(1);
-        var _rs = document.getElementById('ratingStars');
-        if (_rs && raw.rating) _rs.textContent = '★'.repeat(Math.round(Number(raw.rating))) + '☆'.repeat(5-Math.round(Number(raw.rating)));
-        var _rb = document.getElementById('ratingSub');
-        if (_rb) _rb.textContent = raw.ratingCount ? (raw.ratingCount + ' avaliacao(oes)') : 'Ainda sem avaliacoes neste anuncio';
         if (typeof fsGetAdReviews === 'function') {
           fsGetAdReviews(ad.id, 30).then(async function(list){
             var el = document.getElementById('reviewsList');
@@ -651,7 +646,6 @@ html { color-scheme: dark; background-color: #0f0f14; }
               return Math.floor(d/604800000) + ' sem';
             }
             el.innerHTML = list.map(function(r){
-              var st = Math.min(5, Math.max(0, Number(r.stars)||0));
               var uid = r.buyerUid || r.fromUid || '';
               var nm = r.buyerName || r.fromName || 'Comprador';
               var ph = r.buyerPhoto || r.fromPhoto || '';
@@ -666,21 +660,14 @@ html { color-scheme: dark; background-color: #0f0f14; }
                 '<div style="flex:1;min-width:0">' +
                 '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center">' + nameHtml +
                 '<span style="color:var(--muted);font-size:0.8rem">' + rel(r.createdAtMs) + '</span></div>' +
-                '<div style="color:#fbbf24;margin:4px 0">' + '★'.repeat(st) + '☆'.repeat(5-st) + '</div>' +
+                ReviewReputation.badge(r) +
                 (r.itemName ? ('<div style="color:var(--muted);font-size:0.8rem">Item: ' + esc(r.itemName) + '</div>') : '') +
                 (r.comment ? ('<div style="color:var(--muted);font-size:0.9rem;margin-top:4px">' + esc(r.comment) + '</div>') : '') +
                 '</div></div></div>';
             }).join('');
-            if (list.length) {
-              var sum = 0; list.forEach(function(r){ sum += Number(r.stars)||0; });
-              var avg = Math.round((sum / list.length) * 10) / 10;
-              var _rn = document.getElementById('ratingN');
-              if (_rn) _rn.textContent = avg.toFixed(1);
-              var _rs = document.getElementById('ratingStars');
-              if (_rs) _rs.textContent = '★'.repeat(Math.round(avg)) + '☆'.repeat(5-Math.round(avg));
-              var _rb = document.getElementById('ratingSub');
-              if (_rb) _rb.textContent = list.length + ' avaliação(ões)';
-            }
+            var stats = ReviewReputation.summarize(list);
+            document.getElementById('ratingN').textContent = stats.percentage === null ? '—' : stats.percentage + '%';
+            document.getElementById('ratingSub').textContent = stats.total + (stats.total === 1 ? ' avaliação' : ' avaliações') + (stats.percentage === null ? ' · Apenas avaliações neutras' : ' · Aprovação');
           });
         }
       } catch (_e) {}

@@ -1076,8 +1076,10 @@ body.exp-bg h1, body.exp-bg h2, body.exp-bg h3 {
   <link rel="icon" type="image/png" href="assets/bloxzuh-favicon.png">
   <link rel="stylesheet" href="css/brand.css">
   <link rel="stylesheet" href="css/home.css?v=transparent-home-2">
-  <link rel="stylesheet" href="/css/home-refresh.css?v=review-hover-1">
+  <link rel="stylesheet" href="/css/home-refresh.css?v=review-votes-1">
   <link rel="stylesheet" href="/css/cart.css?v=2">
+<link rel="stylesheet" href="/css/review-reputation.css?v=1">
+<script src="/js/review-reputation.js?v=1"></script>
 </head>
 <body class="home-page">
   <!-- Header -->
@@ -1553,7 +1555,7 @@ function createProductCard(ad) {
         '<div class="product-price">R$ ' + price + '</div>' +
         '<div class="product-seller">' +
           avatarHtml + ' <span data-max-uid="' + escapeHtmlHome(ad.sellerUid || (ad.raw && ad.raw.sellerUid) || '') + '" data-max-name>' + escapeHtmlHome(ad.seller) + '</span>' +
-          (Number(ad.ratingCount)>0 ? ' <span class="rating"><i class="fas fa-star"></i> ' + Number(ad.rating).toFixed(1) + '</span>' : ' <span class="product-no-rating">Sem avaliações</span>') +
+          (Number(ad.ratingCount)>0 ? ' <span class="rating">' + Number(ad.ratingCount) + ' avaliações</span>' : ' <span class="product-no-rating">Sem avaliações</span>') +
         '</div>' +
       '</div>' +
     '</a>'
@@ -1764,7 +1766,7 @@ function applyFilters() {
   const sort = sortFilter ? sortFilter.value : 'relevance';
   if (sort === 'price-asc') filtered.sort((a, b) => a.price - b.price);
   else if (sort === 'price-desc') filtered.sort((a, b) => b.price - a.price);
-  else if (sort === 'rating') filtered.sort((a, b) => b.rating - a.rating);
+  else if (sort === 'rating') filtered.sort((a, b) => Number(b.ratingCount || 0) - Number(a.ratingCount || 0));
   else if (sort === 'sales') filtered.sort((a, b) => b.sales - a.sales);
 
   adsListContainer.innerHTML = filtered.length
@@ -1809,7 +1811,7 @@ if (adDetailContainer) {
             <ul style="color:var(--text-muted);line-height:2;font-size:0.95rem;list-style:none">
               <li><strong>Categoria:</strong> ${ad.categoryLabel}</li>
               <li><strong>Vendedor:</strong> ${ad.seller}</li>
-              <li><strong>Avaliação:</strong> ${ad.rating} ⭐ (${ad.sales} vendas)</li>
+              <li><strong>Avaliações:</strong> ${Number(ad.ratingCount) || 0}</li>
               <li><strong>Entrega:</strong> Via chat da plataforma</li>
             </ul>
           </div>
@@ -1819,7 +1821,7 @@ if (adDetailContainer) {
             <div class="seller-avatar"><i class="fas fa-user"></i></div>
             <div class="seller-info">
               <h4>${ad.seller}</h4>
-              <span><i class="fas fa-star" style="color:var(--warning)"></i> ${ad.rating} · ${ad.sales} vendas</span>
+              <span>${ad.sales} vendas</span>
             </div>
           </div>
           <button class="btn btn-primary btn-lg buy-btn"><i class="fas fa-shopping-cart"></i> Comprar Agora</button>
@@ -1841,6 +1843,6 @@ if (adDetailContainer) {
 
   </script>
 
-<script src="/js/home-sections.js?v=review-authors-1"></script>
+<script src="/js/home-sections.js?v=review-votes-1"></script>
 <script src="js/home-contrast.js?v=contrast-1"></script></body>
 </html>

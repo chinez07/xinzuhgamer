@@ -1378,6 +1378,8 @@ img { max-width: 100%; display: block; }
     @media(max-width:560px){.seller-dashboard-heading{padding:18px}.seller-welcome{gap:12px}.seller-avatar-wrap{width:56px;height:56px;flex-basis:56px}.seller-profile-link{width:100%}}
   </style>
   <link rel="stylesheet" href="css/painel-settings.css?v=settings-1">
+<link rel="stylesheet" href="/css/review-reputation.css?v=1">
+<script src="/js/review-reputation.js?v=1"></script>
 </head>
 <body>
   <header class="header">
@@ -1401,7 +1403,7 @@ img { max-width: 100%; display: block; }
         <a href="anunciar.html"><i class="fas fa-plus-circle"></i> Criar Anúncio</a>
         <a href="#" data-panel="sales"><i class="fas fa-shopping-bag"></i> Vendas</a>
         <a href="#" data-panel="wallet"><i class="fas fa-wallet"></i> Saldo / Saque</a>
-        <a href="#" data-panel="reviews"><i class="fas fa-star"></i> Avaliações</a>
+        <a href="#" data-panel="reviews"><i class="fas fa-thumbs-up"></i> Avaliações</a>
         <a href="plano-max.html"><i class="fas fa-crown"></i> Plano MAX</a>
         <a href="niveis.html"><i class="fas fa-gem"></i> Meus níveis</a>
         <details class="seller-settings-nav" id="sellerSettingsNav"><summary><span><i class="fas fa-cog" aria-hidden="true"></i> Configurações</span><i class="fas fa-chevron-down" aria-hidden="true"></i></summary><div class="seller-settings-subnav"><a href="conta.html">Minha conta</a><a href="#dados" data-panel="dados">Meus dados</a><a href="#verificacoes" data-panel="verificacoes">Verificações</a><a href="#seguranca" data-panel="seguranca">Segurança</a></div></details>
@@ -1425,7 +1427,7 @@ img { max-width: 100%; display: block; }
           <div class="stat-card"><div class="label">Saldo disponível</div><div class="value" id="statSaldo">R$ 0,00</div></div>
           <div class="stat-card"><div class="label">Vendas este mês</div><div class="value" id="statVendas">0</div></div>
           <div class="stat-card"><div class="label">Anúncios ativos</div><div class="value" id="statAtivos">0</div></div>
-          <div class="stat-card"><div class="label">Avaliação média</div><div class="value" id="statNota">—</div></div>
+          <div class="stat-card"><div class="label">Avaliações positivas</div><div class="value" id="statNota">—</div></div>
         </div>
         <h2 style="font-size:1.1rem;margin-bottom:14px">Anúncios recentes</h2>
         <div style="overflow-x:auto" id="dashTableWrap"></div>
@@ -1794,8 +1796,8 @@ img { max-width: 100%; display: block; }
 
     var cacheReviews = [];
     function renderAverageRating() {
-      const stars = (cacheReviews || []).map(r => Number(r.stars)).filter(n => Number.isInteger(n) && n >= 1 && n <= 5);
-      document.getElementById('statNota').textContent = stars.length ? (stars.reduce((sum, n) => sum + n, 0) / stars.length).toFixed(1) + ' ★' : '—';
+      const stats = ReviewReputation.summarize(cacheReviews || []);
+      document.getElementById('statNota').textContent = stats.percentage === null ? '—' : stats.percentage + '%';
     }
     async function loadReviews() {
       try {
@@ -1821,11 +1823,10 @@ img { max-width: 100%; display: block; }
       const el = document.getElementById('reviewsList');
       if (!el) return;
       if (!cacheReviews.length) {
-        el.innerHTML = '<div class="empty-state"><i class="fas fa-star"></i><p>Sem avaliações por enquanto.</p></div>';
+        el.innerHTML = '<div class="empty-state"><i class="fas fa-thumbs-up"></i><p>Sem avaliações por enquanto.</p></div>';
         return;
       }
       el.innerHTML = cacheReviews.map(function (r) {
-        var st = Math.min(5, Math.max(0, Number(r.stars)||0));
         var nm = r.buyerName || r.fromName || 'Comprador';
         var ph = r.buyerPhoto || r.fromPhoto || '';
         var uid = r.buyerUid || r.fromUid || '';
@@ -1842,7 +1843,7 @@ img { max-width: 100%; display: block; }
           av +
           '<div style="flex:1;min-width:0">' +
           '<div style="display:flex;justify-content:space-between;gap:8px">' + nameLink +
-          '<span style="color:#f59e0b">' + '★'.repeat(st) + '☆'.repeat(5-st) + '</span></div>' +
+          ReviewReputation.badge(r) + '</div>' +
           (r.comment ? ('<div style="color:var(--text-muted);font-size:0.9rem;margin-top:4px">' + escapeHtml(r.comment) + '</div>') : '') +
           '<div style="color:var(--text-muted);font-size:0.8rem;margin-top:4px">' + escapeHtml(r.adTitle || r.itemName || 'Pedido') +
           (r.orderId ? ' · Abrir chat' : '') + '</div>' +

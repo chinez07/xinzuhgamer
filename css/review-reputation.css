@@ -1,0 +1,11 @@
+.review-vote {
+  display: inline-block;
+  border-radius: .45rem;
+  padding: .25rem .5rem;
+  font-size: .8rem;
+  font-weight: 700;
+  color: #c5bcce;
+  background: #a297ae24;
+}
+.review-vote-positive { color: #86efac; background: #22c55e24; }
+.review-vote-negative { color: #fda4af; background: #f43f5e24; }

@@ -35,7 +35,6 @@ html { color-scheme: dark; background-color: #0f0f14; }
     .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
     .rating-box { text-align: center; padding: 12px; }
     .rating-box .n { font-size: 2.2rem; font-weight: 800; }
-    .stars { color: #fbbf24; margin: 6px 0; }
     .chips { display: flex; flex-wrap: wrap; gap: 8px; }
     .chip {
       background: rgba(34,197,94,.15); color: var(--ok); font-size: 0.8rem; font-weight: 700;
@@ -77,7 +76,6 @@ html { color-scheme: dark; background-color: #0f0f14; }
     .rep-grid .box { cursor: pointer; border: 1px solid transparent; transition: border-color .15s, background .15s; }
     .rep-grid .box.is-on { border-color: var(--primary); background: rgba(124,58,237,.12); }
     .rep-grid .box:active { transform: scale(.98); }
-    .pct-pos { color: var(--ok); font-weight: 700; }
     .rep-head { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:12px; }
     .rep-head h2 { margin:0; font-size:1.05rem; }
     .recebido-select {
@@ -108,6 +106,8 @@ html { color-scheme: dark; background-color: #0f0f14; }
   <link rel="stylesheet" href="css/levels.css?v=gems-3">
   <link rel="stylesheet" href="css/max.css?v=panel-style-1" data-bloxzuh-max-css="1">
   <link rel="stylesheet" href="css/profile-max.css?v=panel-style-1">
+<link rel="stylesheet" href="/css/review-reputation.css?v=1">
+<script src="/js/review-reputation.js?v=1"></script>
 </head>
 <body class="profile-page">
   <div class="top">
@@ -281,24 +281,14 @@ html { color-scheme: dark; background-color: #0f0f14; }
       } catch (e) { console.warn(e); }
 
       function statsOf(list) {
-        var avg = 0, pos = 0, neu = 0, neg = 0, sum = 0;
-        if (!list.length) return { avg: avg, pos: 0, neu: 0, neg: 0, pct: 0 };
-        list.forEach(function(r){
-          var s = Number(r.stars)||0;
-          sum += s;
-          if (s === 5) pos++;
-          else if (s === 3 || s === 4) neu++;
-          else if (s === 1 || s === 2) neg++;
-        });
-        avg = Math.round((sum / list.length) * 10) / 10;
-        var pct = Math.round((pos / list.length) * 100);
-        return { avg: avg, pos: pos, neu: neu, neg: neg, pct: pct };
+        const summary = ReviewReputation.summarize(list);
+        return {pos: summary.positive, neg: summary.negative, neu: summary.neutral, pct: summary.percentage};
       }
 
       // padrão: recebido como vendedor
       var reviews = reviewsAsSeller.slice();
       var st0 = statsOf(reviews);
-      var avg = st0.avg, pos = st0.pos, neu = st0.neu, neg = st0.neg;
+      var pos = st0.pos, neu = st0.neu, neg = st0.neg;
       var pctPos = st0.pct;
 
       function rel(ms){
@@ -327,7 +317,7 @@ html { color-scheme: dark; background-color: #0f0f14; }
       } catch (e) {}
 
       function reviewItemHtml(r) {
-        var st = Math.min(5, Math.max(0, Number(r.stars)||0));
+        var vote = ReviewReputation.sentiment(r);
         // se for avaliação do vendedor sobre o comprador, quem avalia é o vendedor (from*)
         var isBuyerRev = r.type === 'buyer';
         var nm = isBuyerRev ? (r.fromName || r.sellerName || 'Vendedor') : (r.buyerName || r.fromName || 'Comprador');
@@ -339,10 +329,10 @@ html { color-scheme: dark; background-color: #0f0f14; }
         var nameH = buid
           ? ('<a href="perfil.html?uid='+encodeURIComponent(buid)+'" style="color:inherit;font-weight:700;text-decoration:none">'+esc(nm)+'</a>')
           : ('<strong>'+esc(nm)+'</strong>');
-        return '<div class="rev-item" data-stars="'+st+'" style="border-top:1px solid var(--border);padding:12px 0;display:flex;gap:10px">' + av2 +
+        return '<div class="rev-item" data-vote="'+vote+'" style="border-top:1px solid var(--border);padding:12px 0;display:flex;gap:10px">' + av2 +
           '<div style="flex:1"><div style="display:flex;justify-content:space-between;gap:8px">' + nameH +
           '<span style="color:var(--muted);font-size:0.8rem">'+rel(r.createdAtMs)+'</span></div>' +
-          '<div style="color:#fbbf24">'+'★'.repeat(st)+'☆'.repeat(5-st)+'</div>' +
+          ReviewReputation.badge(r) +
           (r.comment ? ('<div style="color:var(--muted);font-size:0.9rem;margin-top:4px">'+esc(r.comment)+'</div>') : '') +
           '</div></div>';
       }
@@ -356,11 +346,10 @@ html { color-scheme: dark; background-color: #0f0f14; }
 
       var ratingSlide =
         '<div class="perfil-slide rating-box">' +
-          '<div class="n">' + (reviews.length ? avg.toFixed(1) : '—') + '</div>' +
-          '<div class="stars">' + '★'.repeat(Math.max(0, Math.min(5, Math.round(avg)))) + '☆'.repeat(Math.max(0, 5-Math.round(avg))) + '</div>' +
+          '<div class="n">' + (pctPos === null ? '—' : pctPos + '%') + '</div>' +
           '<div style="color:var(--muted);font-size:0.85rem">' +
             (reviews.length
-              ? (reviews.length + ' avaliação' + (reviews.length!==1?'ões':'') + ' · <span class="pct-pos">' + pctPos + '% positivas</span>')
+              ? (reviews.length + (reviews.length === 1 ? ' avaliação' : ' avaliações') + (pctPos === null ? ' · Apenas avaliações neutras' : ' · Aprovação'))
               : 'Sem avaliações') +
           '</div>' +
         '</div>';
@@ -471,11 +460,8 @@ html { color-scheme: dark; background-color: #0f0f14; }
           var items = document.querySelectorAll('#reviewsFiltered .rev-item');
           var shown = 0;
           items.forEach(function(el){
-            var st = +el.getAttribute('data-stars');
-            var ok = true;
-            if (filter === 'pos') ok = st === 5;
-            else if (filter === 'neu') ok = st === 3 || st === 4;
-            else if (filter === 'neg') ok = st === 1 || st === 2;
+            var vote = el.getAttribute('data-vote');
+            var ok = filter === 'all' || ({pos:'positive', neu:'neutral', neg:'negative'})[filter] === vote;
             el.style.display = ok ? 'flex' : 'none';
             if (ok) shown++;
           });
@@ -516,7 +502,7 @@ html { color-scheme: dark; background-color: #0f0f14; }
       (function(){
         var sel = document.getElementById('recebidoComo');
         if (!sel) return;
-        var starFilter = 'all';
+        var voteFilter = 'all';
         function currentList() {
           return sel.value === 'comprador' ? reviewsAsBuyer : reviewsAsSeller;
         }
@@ -542,41 +528,35 @@ html { color-scheme: dark; background-color: #0f0f14; }
           // atualiza card de nota do carrossel se existir
           var nEl = document.querySelector('#perfilSlides .rating-box .n');
           var sub = document.querySelector('#perfilSlides .rating-box div[style*="muted"]');
-          if (nEl) nEl.textContent = list.length ? st.avg.toFixed(1) : '—';
-          var starsEl = document.querySelector('#perfilSlides .rating-box .stars');
-          if (starsEl) starsEl.textContent = '★'.repeat(Math.round(st.avg)) + '☆'.repeat(5 - Math.round(st.avg));
+          if (nEl) nEl.textContent = st.pct === null ? '—' : st.pct + '%';
           if (sub) {
-            sub.innerHTML = !list.length ? 'Sem avaliações' : list.length + ' avaliação' + (list.length!==1?'ões':'') +
-              ' · <span class="pct-pos">' + st.pct + '% positivas</span>';
+            sub.innerHTML = !list.length ? 'Sem avaliações' : list.length + (list.length === 1 ? ' avaliação' : ' avaliações') + (st.pct === null ? ' · Apenas avaliações neutras' : ' · Aprovação');
           }
-          applyStarFilter();
+          applyVoteFilter();
         }
-        function applyStarFilter() {
+        function applyVoteFilter() {
           var items = document.querySelectorAll('#reviewsFiltered .rev-item');
           var shown = 0;
           items.forEach(function(el){
-            var st = +el.getAttribute('data-stars');
-            var ok = true;
-            if (starFilter === 'pos') ok = st === 5;
-            else if (starFilter === 'neu') ok = st === 3 || st === 4;
-            else if (starFilter === 'neg') ok = st === 1 || st === 2;
+            var vote = el.getAttribute('data-vote');
+            var ok = voteFilter === 'all' || ({pos:'positive', neu:'neutral', neg:'negative'})[voteFilter] === vote;
             el.style.display = ok ? 'flex' : 'none';
             if (ok) shown++;
           });
           document.querySelectorAll('.rep-grid .box[data-filter]').forEach(function(b){
-            b.classList.toggle('is-on', b.getAttribute('data-filter') === starFilter);
+            b.classList.toggle('is-on', b.getAttribute('data-filter') === voteFilter);
           });
         }
         sel.onchange = function(){
-          starFilter = 'all';
+          voteFilter = 'all';
           paintList(currentList());
         };
-        // sobrescreve filtros de estrela para usar lista atual
+        // sobrescreve filtros de avaliação para usar lista atual
         document.querySelectorAll('.rep-grid .box[data-filter]').forEach(function(b){
           b.onclick = function(){
             var f = b.getAttribute('data-filter');
-            starFilter = (starFilter === f) ? 'all' : f;
-            applyStarFilter();
+            voteFilter = (voteFilter === f) ? 'all' : f;
+            applyVoteFilter();
           };
         });
       })();

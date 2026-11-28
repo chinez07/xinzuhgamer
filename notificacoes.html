@@ -68,6 +68,7 @@ html { color-scheme: dark; background-color: #0f0f14; }
   <link rel="preload" as="image" href="assets/bloxzuh-logo.png" fetchpriority="high">
   <link rel="icon" type="image/png" href="assets/bloxzuh-favicon.png">
   <link rel="stylesheet" href="css/brand.css">
+<script src="/js/review-reputation.js?v=1"></script>
 </head>
 <body>
   <div class="top">
@@ -121,7 +122,7 @@ html { color-scheme: dark; background-color: #0f0f14; }
         return '<a class="item' + (n.read ? '' : ' unread') + '" href="' + (n.link || '#') + '" data-id="' + n.id + '">' +
           '<div class="ico"><i class="fas ' + icon(n.type) + '"></i></div>' +
           '<div><div class="title">' + (n.title || '') + '</div>' +
-          '<div class="body">' + (n.body || '') + '</div>' +
+          '<div class="body">' + (ReviewReputation.notification(n) || '') + '</div>' +
           '<div class="time">' + timeAgo(n.createdAtMs) + '</div></div></a>';
       }).join('');
       el.querySelectorAll('[data-id]').forEach(function (a) {
