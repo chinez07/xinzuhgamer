@@ -48,7 +48,7 @@
     document.body.appendChild(el);
 
     if (!document.getElementById('bzSearchStyles')) {
-      var style=document.createElement('link');style.id='bzSearchStyles';style.rel='stylesheet';style.href='/css/search-overlay.css?v=3';document.head.append(style);
+      var style=document.createElement('link');style.id='bzSearchStyles';style.rel='stylesheet';style.href='/css/search-overlay.css?v=clean-anchor-1';document.head.append(style);
     }
     el.addEventListener('cancel',function(event){event.preventDefault();closeSearch();});
     document.addEventListener('pointerdown',function(event){if(el.open&&!el.contains(event.target)&&!event.target.closest('#homeSearch,#btnOpenSearch,[data-open-search]'))closeSearch(false);},true);
@@ -68,8 +68,13 @@
   function positionSearch(force) {
     var overlay=document.getElementById('bzSearchOverlay');if(!overlay||(!overlay.open&&force!==true))return;
     var box=searchAnchor&&searchAnchor.getBoundingClientRect(),width,left,top;
-    if(box&&box.top>=60&&box.bottom<window.innerHeight-100){width=Math.min(window.innerWidth-20,box.width+16);left=Math.max(10,Math.min(box.left-8,window.innerWidth-width-10));top=box.top-8;}
-    else{width=Math.min(720,window.innerWidth-20);left=(window.innerWidth-width)/2;top=80;}
+    var anchored=!!box&&box.top>=60&&box.bottom<window.innerHeight-100;
+    overlay.classList.toggle('bz-search-anchored',anchored);
+    if(searchAnchor)searchAnchor.classList.toggle('home-search-replaced',anchored);
+    if(anchored){
+      width=box.width;left=box.left;top=box.top;
+      overlay.style.setProperty('--bz-search-bar-height',box.height+'px');
+    }else{width=Math.min(720,window.innerWidth-20);left=(window.innerWidth-width)/2;top=80;}
     overlay.style.position='fixed';overlay.style.width=width+'px';overlay.style.left=left+'px';overlay.style.top=top+'px';
     overlay.style.setProperty('--bz-search-space',Math.max(180,window.innerHeight-top-12)+'px');
   }
@@ -94,6 +99,7 @@
     searchVersion++;clearTimeout(debounceT);
     restoringFocus=true;
     if (ov && ov.open) ov.close();
+    if(searchAnchor)searchAnchor.classList.remove('home-search-replaced');
     if(restoreFocus!==false && previousFocus && previousFocus.isConnected)previousFocus.focus({preventScroll:true});
     restoringFocus=false;
   }

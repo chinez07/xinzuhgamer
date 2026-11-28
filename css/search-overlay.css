@@ -17,3 +17,12 @@
 #bzSearchOverlay .bz-search-bar{margin:0;border-radius:12px;box-shadow:0 0 0 6px #7c3aed26}
 #bzSearchOverlay .bz-search-body{min-height:0;background:#23232c;border:1px solid #35313f;border-radius:10px;padding:4px 20px 0;box-shadow:0 18px 45px #0005}
 @media(max-width:600px){#bzSearchOverlay .bz-search-panel{max-height:var(--bz-search-space);padding:8px;gap:10px}#bzSearchOverlay .bz-search-body{padding:0 12px}#bzSearchOverlay .bz-search-bar{margin:0}}
+#bzSearchOverlay.bz-search-anchored .bz-search-panel { padding: 0; gap: 8px; }
+#bzSearchOverlay.bz-search-anchored .bz-search-bar {
+  box-sizing: border-box;
+  min-height: var(--bz-search-bar-height);
+  padding-block: 0;
+  border-radius: 14px;
+  box-shadow: 0 0 0 3px #a78bfa38;
+}
+.home-search-replaced { opacity: 0; }

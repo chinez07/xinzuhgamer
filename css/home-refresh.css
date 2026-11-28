@@ -132,3 +132,36 @@ body.exp-bg .home-eyebrow,body.exp-bg .hero-tag,body.exp-bg .hero-sub,body.exp-b
   .home-page .category-card { flex-basis: calc((100% - 140px) / 8); }
   .home-page .category-img { height: clamp(205px, 15vw, 246px); }
 }
+.home-roblox-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(77px, 1fr));
+  gap: 9px;
+  max-width: 700px;
+}
+.home-roblox-links a {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: 5px;
+  padding: 8px 5px;
+  text-align: center;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  line-height: 1.35;
+}
+.home-roblox-links svg {
+  width: 42px;
+  height: 42px;
+  padding: 6px;
+  border-radius: 10px;
+  background: linear-gradient(145deg, #5e367c, #302047);
+  color: #e5cbff;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.home-roblox-links a:nth-child(4n + 1) svg { background: linear-gradient(145deg, #63502b, #352840); color: #ffe08a; }
+.home-roblox-links a:nth-child(4n + 3) svg { background: linear-gradient(145deg, #73395f, #3b234e); color: #ffb9d9; }
+.home-roblox-links a:nth-child(4n + 4) svg { background: linear-gradient(145deg, #2e6259, #24334c); color: #a3f1ce; }
