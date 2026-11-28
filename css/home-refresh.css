@@ -165,3 +165,26 @@ body.exp-bg .home-eyebrow,body.exp-bg .hero-tag,body.exp-bg .hero-sub,body.exp-b
 .home-roblox-links a:nth-child(4n + 1) svg { background: linear-gradient(145deg, #63502b, #352840); color: #ffe08a; }
 .home-roblox-links a:nth-child(4n + 3) svg { background: linear-gradient(145deg, #73395f, #3b234e); color: #ffb9d9; }
 .home-roblox-links a:nth-child(4n + 4) svg { background: linear-gradient(145deg, #2e6259, #24334c); color: #a3f1ce; }
+.home-page .hero .search-box {
+  position: relative;
+  isolation: isolate;
+  border: 1px solid #a377fd;
+  background: #181326;
+  box-shadow: 0 0 18px #954dff66, 0 8px 26px #10072355;
+  padding-right: 16px;
+}
+.home-page .hero .search-box::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  z-index: -1;
+  background: #292435;
+  border-radius: 9px;
+  pointer-events: none;
+}
+.home-page .hero .search-box:hover,
+.home-page .hero .search-box:focus-within {
+  border-color: #c7aaff;
+  box-shadow: 0 0 22px #a56aff99, 0 8px 26px #10072355;
+}
+.home-page .hero .search-box input::placeholder { color: #c6bfd3; }
