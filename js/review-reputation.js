@@ -20,8 +20,8 @@
 
   function badge(review) {
     switch (sentiment(review)) {
-      case 'positive': return '<span class="review-vote review-vote-positive">👍 Positiva</span>';
-      case 'negative': return '<span class="review-vote review-vote-negative">👎 Negativa</span>';
+      case 'positive': return '<span class="review-vote review-vote-icon review-vote-positive" role="img" aria-label="Avaliação positiva" title="Avaliação positiva"></span>';
+      case 'negative': return '<span class="review-vote review-vote-icon review-vote-negative" role="img" aria-label="Avaliação negativa" title="Avaliação negativa"></span>';
       case 'neutral': return '<span class="review-vote">Neutra</span>';
       default: return '';
     }
@@ -31,11 +31,7 @@
     if (reviewNotification.title !== 'Nova avaliação') return reviewNotification.body;
     const match = /^([1-5]) estrelas$/.exec(reviewNotification.body);
     if (!match) return reviewNotification.body;
-    switch (sentiment({stars: match[1]})) {
-      case 'positive': return '👍 Avaliação positiva';
-      case 'negative': return '👎 Avaliação negativa';
-      case 'neutral': return 'Avaliação neutra';
-    }
+    return badge({stars: match[1]});
   }
 
   const reputation = {sentiment, summarize, badge, notification};

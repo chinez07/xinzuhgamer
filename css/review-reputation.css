@@ -1,11 +1,25 @@
 .review-vote {
-  display: inline-block;
-  border-radius: .45rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .45rem;
+  border-radius: .65rem;
   padding: .25rem .5rem;
   font-size: .8rem;
   font-weight: 700;
   color: #c5bcce;
   background: #a297ae24;
 }
-.review-vote-positive { color: #86efac; background: #22c55e24; }
-.review-vote-negative { color: #fda4af; background: #f43f5e24; }
+.review-vote-positive { color: #34d5a7; background: #12352e; }
+.review-vote-negative { color: #ff8181; background: #3b272d; }
+.review-vote-icon { width: 2.75rem; height: 2.75rem; }
+.review-vote-positive::before,
+.review-vote-negative::before {
+  content: "";
+  flex: none;
+  width: 1.2rem;
+  height: 1.2rem;
+  background: currentColor;
+  mask: url("/assets/icons/review-thumb.svg") center / contain no-repeat;
+}
+.review-vote-negative::before { transform: scaleY(-1); }
