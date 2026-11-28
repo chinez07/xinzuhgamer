@@ -31,7 +31,7 @@
       searchStylesReady = new Promise(function (resolve) {
         var style = document.createElement('link');
         style.rel = 'stylesheet';
-        style.href = '/css/search-overlay.css?v=clean-anchor-1';
+        style.href = '/css/search-overlay.css?v=search-frame-2';
         style.onload = function () { resolve(true); };
         style.onerror = function () {
           style.remove();

@@ -23,6 +23,8 @@
   min-height: var(--bz-search-bar-height);
   padding-block: 0;
   border-radius: 14px;
-  box-shadow: 0 0 0 3px #a78bfa38;
+  border-color: #bc96ff;
+  background: #191424;
+  box-shadow: 0 0 0 6px #9c65f64d, 0 0 19px #a56aff50;
 }
 .home-search-replaced { opacity: 0; }
