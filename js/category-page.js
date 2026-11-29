@@ -83,11 +83,14 @@
     var illustration=Object.hasOwn(productIllustrations,illustrationKey)?productIllustrations[illustrationKey]:'';
     if(value==='Robux')return '/assets/roblox-experiences/robux-silver.png';
     if(experience)return '/assets/roblox-experiences/'+experience+'.png';
-    return categoryIcon(value,category)||(illustration?'/assets/product-art/'+illustration+'.svg?v=2':'');
+    return illustration?'/assets/product-art/'+illustration+'.svg?v=2':'';
+  }
+  function selectionArtwork(value, category) {
+    return categoryIcon(value,category)||artworkSource(value,category);
   }
   function headerArtwork(current) {
     var image=info(current.cat).image;
-    return artworkSource(selectedExperience(current),current.cat)||artworkSource(current.product,current.cat)||(image?'/assets/categorias/'+image:'');
+    return selectionArtwork(selectedExperience(current),current.cat)||selectionArtwork(current.product,current.cat)||(image?'/assets/categorias/'+image:'');
   }
   var api={info:info,filterParams:filterParams,headerTitle:headerTitle,headerArtwork:headerArtwork,categoryIcon:categoryIcon};
   if(typeof module==='object'&&module.exports)module.exports=api;
@@ -96,7 +99,7 @@
   function values(){return {cat:$('fCat').value,q:$('fSearch').value,product:$('fProduct').value,experience:$('fExperience').value,min:$('fMin').value,max:$('fMax').value,sort:$('fSort').value};}
   function selectValue(id,value){$(id).value=value;apply();}
   function optionArtwork(value, category) {
-    var photo=categoryIcon(value,category)||artworkSource(value,category);
+    var photo=selectionArtwork(value,category);
     if(!photo)return null;
     var cover=document.createElement('img');
     cover.className='listing-option-icon'+(value==='Robux'?' robux-cover':'');
