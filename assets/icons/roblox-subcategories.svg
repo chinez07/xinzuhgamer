@@ -5,12 +5,17 @@
   <symbol id="servico" viewBox="0 0 48 48"><path d="m27 5-15 21h11l-2 17 15-22H25z"/></symbol>
   <symbol id="outros" viewBox="0 0 48 48"><path d="M9 9h30v30H9zM9 24h30M24 9v30"/></symbol>
   <symbol id="geral" viewBox="0 0 48 48"><path d="m12 6 30 8-8 29-29-8zM22 19l9 2-2 9-9-2z"/></symbol>
-  <symbol id="fruits" viewBox="0 0 48 48"><path d="M24 19c-8-8-18-3-18 7 0 9 8 16 18 16s18-7 18-16c0-10-10-15-18-7zm0 0c0-8 4-12 12-13-1 8-5 12-12 13z"/></symbol>
-  <symbol id="garden" viewBox="0 0 48 48"><path d="M24 41V20M24 28C11 28 8 18 8 9c10 0 17 6 16 19zm0 5c13 0 16-9 16-16-10 0-16 5-16 16zM11 41h26"/></symbol>
-  <symbol id="brookhaven" viewBox="0 0 48 48"><path d="m5 23 19-16 19 16M10 20v21h28V20M21 41V28h7v13"/></symbol>
-  <symbol id="adopt" viewBox="0 0 48 48"><path d="M24 40 9 25C-1 15 13 6 24 17 35 6 49 15 39 25z"/></symbol>
+  <symbol id="fruits" viewBox="0 0 48 48"><path d="M24 18c-8-6-17-1-17 8 0 9 7 15 17 15s17-6 17-15c0-9-9-14-17-8z" fill="#ad522e"/><path d="M24 17c0-7 5-11 12-11-1 6-5 10-12 11z" fill="#55a779"/><path d="M13 25c4-4 10-1 8 3-1 2-4 2-5 0m9 6c2-5 9-5 9-1 0 2-2 3-4 2" stroke="#ffe1ad" stroke-width="2"/></symbol>
+  <symbol id="garden" viewBox="0 0 48 48"><path d="M14 31h20l-3 11H17z" fill="#936348"/><path d="M24 31v-9M24 25C13 25 9 18 9 10c9 0 15 6 15 15zm0 2c11 0 15-6 15-13-8 0-15 5-15 13z" fill="#57ad72"/></symbol>
+  <symbol id="brookhaven" viewBox="0 0 48 48"><path d="M11 22h26v18H11z" fill="#6074ac"/><path d="m6 23 18-15 18 15-3 3-15-12-15 12z" fill="#e98979"/><path d="M20 40V28h8v12M13 29h3m17 0h3"/></symbol>
+  <symbol id="adopt" viewBox="0 0 48 48"><path d="M24 37 10 24C1 15 13 7 24 17c11-10 23-2 14 7z" fill="#ba5184"/><path d="M21 28c-1 3 7 3 6 0-1-3-5-3-6 0z" fill="#ffd6a5" stroke="none"/><circle cx="19" cy="23" r="1.5" fill="#ffd6a5" stroke="none"/><circle cx="24" cy="21" r="1.5" fill="#ffd6a5" stroke="none"/><circle cx="29" cy="23" r="1.5" fill="#ffd6a5" stroke="none"/></symbol>
   <symbol id="pet" viewBox="0 0 48 48"><ellipse cx="24" cy="33" rx="11" ry="8"/><circle cx="10" cy="22" r="4"/><circle cx="19" cy="13" r="4"/><circle cx="29" cy="13" r="4"/><circle cx="38" cy="22" r="4"/></symbol>
   <symbol id="mystery" viewBox="0 0 48 48"><path d="m8 37 7-7 5 5-7 7zM13 27l8 8M18 28 35 7l6-1-1 6-19 19"/></symbol>
-  <symbol id="blade" viewBox="0 0 48 48"><circle cx="24" cy="24" r="11"/><path d="M24 5v5m0 28v5M5 24h5m28 0h5M9 9l4 4m22 22 4 4M9 39l4-4m22-22 4-4"/></symbol>
+  <symbol id="blade" viewBox="0 0 48 48"><circle cx="25" cy="25" r="11" fill="#8951c4"/><path d="M6 34c8 4 24 0 34-13M7 16c8-5 17-7 27-6m-2 4 7-5-8-1" stroke="#f8d996"/><path d="M16 26c2 5 6 8 11 8" opacity=".55"/></symbol>
   <symbol id="jogos" viewBox="0 0 48 48"><path d="M14 15h20c5 0 7 4 8 9l2 9c1 5-5 7-8 3l-5-5H17l-5 5c-3 4-9 2-8-3l2-9c1-5 3-9 8-9zM11 24h10m-5-5v10m14-6h1m5 4h1"/></symbol>
+  <symbol id="diamond" viewBox="0 0 48 48"><path d="m5 18 7-10h24l7 10-19 23zM5 18h38M17 18l7 23 7-23M17 18l7-10 7 10"/></symbol>
+  <symbol id="coin" viewBox="0 0 48 48"><circle cx="24" cy="24" r="17"/><path d="m24 13 3 8 8 3-8 3-3 8-3-8-8-3 8-3z"/></symbol>
+  <symbol id="skin" viewBox="0 0 48 48"><path d="M16 8c3 7 13 7 16 0l12 8-6 10-5-3v17H15V23l-5 3-6-10z"/></symbol>
+  <symbol id="subscription" viewBox="0 0 48 48"><rect x="7" y="10" width="34" height="27" rx="4"/><path d="M7 18h34m-25 9h8m-8 5h13"/></symbol>
+  <symbol id="gift" viewBox="0 0 48 48"><path d="M7 16h34v9H7zM11 25h26v15H11zm13-9v24M24 16c-17 0-12-17-4-8l4 8zm0 0c17 0 12-17 4-8z"/></symbol>
 </svg>
