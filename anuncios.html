@@ -113,12 +113,12 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
   <script src="js/firebase-auth.js?v=privacy-chat-1"></script>
   <script src="js/max-client.js?v=max-benefits-2"></script>
-  <script src="js/content-policy.js?v=moderation-queue-3"></script><script src="js/ad-catalog.js?v=categorias-por-jogo-2"></script><script src="js/ad-moderation.js?v=moderation-queue-3"></script><script src="js/firestore-db.js?v=privacy-chat-1"></script>
+  <script src="js/content-policy.js?v=moderation-queue-3"></script><script src="js/ad-catalog.js?v=subcategorias-ggmax-1"></script><script src="js/ad-moderation.js?v=moderation-queue-3"></script><script src="js/firestore-db.js?v=privacy-chat-1"></script>
   <script src="js/photos.js?v=graphite-2"></script>
   <script src="js/favs.js"></script>
   <script src="/js/background-settings.js?v=2"></script>
   <script src="/js/experimental.js?v=graphite-2"></script>
-  <script src="/js/category-page.js?v=icones-assinaturas-1"></script>
+  <script src="/js/category-page.js?v=subcategorias-ggmax-1"></script>
   <script>
   (function () {
     document.documentElement.setAttribute('data-mode', 'dark');
@@ -166,7 +166,8 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
       var productLabels=BloxzuhAdCatalog.productGroup(cat)?.labels;
       function fill(select,values,labels){select.replaceChildren();[''].concat(values).forEach(function(value){var option=document.createElement('option');option.value=value;option.textContent=(labels&&labels[value])||value||'Todos';select.append(option);});}
       fill(product,productLabels?Object.keys(productLabels):game?BloxzuhAdCatalog.get(game).products:[...new Set(Object.values(BloxzuhAdCatalog.games).flatMap(function(g){return g.products;}))],productLabels);
-      fill(experience,BloxzuhAdCatalog.get('Roblox').sections);document.getElementById('fExperienceLabel').hidden=cat!=='roblox';
+      var sections=BloxzuhAdCatalog.get('Roblox').sections;
+      fill(experience,sections,Object.fromEntries(sections.map(function(value){return [value,BloxzuhAdCatalog.robloxExperienceLabel(value)];})));document.getElementById('fExperienceLabel').hidden=cat!=='roblox';
     }
     document.getElementById('fCat').addEventListener('change',categoryFilters);
     function applyFilters() {

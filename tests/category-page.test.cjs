@@ -16,8 +16,12 @@ test('as subcategorias de cada jogo mantêm os tipos aceitos na publicação',()
   assert.equal(catalog.productFilter('freefire','Item','Coleção especial'),'Outros');
   assert.equal(catalog.productFilter('freefire','Serviço','Treino'),'Outros');
   assert.equal(catalog.productLabel('freefire','Conta',''),'Contas Free Fire');
-  assert.equal(catalog.productFilter('fortnite','Item','Clube Fortnite'),'Clube Fortnite');
-  assert.equal(catalog.productFilter('valorant','Item','Clube Fortnite'),'Item');
+  assert.equal(catalog.productFilter('fortnite','Item','Clube Fortnite'),'Outros');
+  assert.equal(catalog.productFilter('valorant','Item','Clube Fortnite'),'');
+  assert.equal(catalog.productFilter('valorant','Item','Guias e eBooks'),'Coach');
+  assert.equal(catalog.productFilter('lol','Serviço','Boosting'),'Serviço');
+  assert.equal(catalog.productFilter('genshin','Cristais Gênesis',''),'Serviço');
+  assert.equal(catalog.productFilter('cs2','Item','Caixas'),'Conta');
   assert.equal(catalog.productFilter('cs2','Skin','AK-47'),'Skin');
 });
 test('a imagem do cabeçalho acompanha a experiência ou o produto selecionado',()=>{

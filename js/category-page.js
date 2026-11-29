@@ -38,8 +38,8 @@
   var categoryIcons = {
     roblox:{Conta:'contas',Robux:'robux','Blox Fruits':'blox-fruits','Grow a Garden':'grow-a-garden',Brookhaven:'brookhaven','Adopt Me':'adopt-me','Murder Mystery 2':'murder-mystery','Blade Ball':'blade-ball'},
     freefire:{Conta:'contas',Diamantes:'diamantes',Codiguin:'codiguin','Likes / Curtidas':'curtidas','Passe Booyah':'passe',Outros:'outros'},
-    valorant:{Conta:'contas','Valorant Points':'vp','Skins de armas':'skins','Passe de Batalha':'passe',Acessórios:'acessorios',Elojob:'elojob',Coach:'coach-guias','Guias e eBooks':'guias',Item:'itens','Serviço':'servicos',Outros:'outros'},
-    lol:{Conta:'contas','Riot Points':'rp','Skins de campeões':'skins','Passes de evento':'passes',Boosting:'boosting',Coach:'coach-guias','Guias e eBooks':'guias',Item:'itens','Serviço':'servicos',Outros:'outros'},
+    valorant:{Conta:'contas','Contas (email não confirmado)':'contas-email','Valorant Points':'vp','Skins de armas':'skins','Passe de Batalha':'passe',Acessórios:'acessorios',Elojob:'elojob',Coach:'coach-guias','Guias e eBooks':'guias',Item:'itens','Serviço':'servicos',Outros:'outros'},
+    lol:{Conta:'contas','Contas (email não confirmado)':'contas-email','Teamfight Tactics':'tft','Riot Points':'rp','Skins de campeões':'skins','Passes de evento':'passes',Boosting:'boosting',Coach:'coach-guias','Guias e eBooks':'guias',Item:'itens','Serviço':'boosting',Outros:'outros'},
     fortnite:{Conta:'contas','V-Bucks':'vbucks','Passe de Batalha':'passe','Clube Fortnite':'clube','Trajes e cosméticos':'skins',Item:'itens','Serviço':'servicos',Outros:'outros'},
     genshin:{Conta:'contas','Contas Reroll':'reroll','Bênção da Lua Nova':'bencao','Passe de Batalha':'passe',Item:'itens','Serviço':'servicos',Outros:'outros'},
     cs2:{Conta:'contas',Skin:'skins',Caixas:'caixas',Adesivos:'adesivos',Chaveiros:'chaveiros','Boost de Patente':'boost',Item:'itens','Serviço':'servicos',Outros:'outros'},
@@ -55,6 +55,7 @@
   }
   function headerTitle(current, productLabel) {
     var experience=selectedExperience(current);
+    experience=root.BloxzuhAdCatalog?.robloxExperienceLabel(experience)||experience;
     if(experience&&experience!=='Roblox geral')return productLabel?productLabel+' em '+experience:experience;
     return productLabel||experience||info(current.cat).title;
   }
@@ -112,6 +113,7 @@
   function renderOptions(container,select){
     var category=$('fCat').value;
     var options=Array.from(select.options);
+    if(select.id==='fExperience')options=options.filter(function(option){return option.value!=='Roblox geral';});
     if(category==='freefire'&&container.id==='categoryProducts')options=options.filter(function(option){return option.value;});
     var key=JSON.stringify([category,options.map(function(option){return [option.value,option.textContent];})]);
     if(container.dataset.options!==key){
@@ -139,7 +141,7 @@
     var container=$('activeListingFilters'),current=values(),items=[];
     if(current.q.trim())items.push(['fSearch','Busca: '+current.q.trim()]);
     if(current.product)items.push(['fProduct',$('fProduct').selectedOptions[0].textContent]);
-    if(current.cat==='roblox'&&current.experience)items.push(['fExperience',current.experience]);
+    if(current.cat==='roblox'&&current.experience)items.push(['fExperience',$('fExperience').selectedOptions[0].textContent]);
     if(current.min&&Number(current.min)>0)items.push(['fMin','A partir de R$ '+Number(current.min).toLocaleString('pt-BR')]);
     if(current.max)items.push(['fMax','Até R$ '+Number(current.max).toLocaleString('pt-BR')]);
     container.replaceChildren();items.forEach(function(item){var button=document.createElement('button');button.type='button';button.textContent=item[1]+' ×';button.setAttribute('aria-label','Remover filtro '+item[1]);button.onclick=function(){selectValue(item[0],'');};container.append(button);});

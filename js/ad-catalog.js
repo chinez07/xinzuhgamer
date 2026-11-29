@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
   var games = {
-    'Roblox': {id:'roblox', sections:['Roblox geral','Blox Fruits','Grow a Garden','Brookhaven','Adopt Me','Pet Simulator','Murder Mystery 2','Blade Ball','Outros jogos'], products:['Conta','Robux','Item','Serviço','Outros']},
+    'Roblox': {id:'roblox', sections:['Roblox geral','Adopt Me','Blade Ball','Blox Fruits','Brookhaven','Grow a Garden','Murder Mystery 2','Outros jogos','Pet Simulator'], products:['Conta','Robux','Item','Serviço','Outros']},
     'Free Fire': {id:'freefire', sections:[], products:['Conta','Diamantes','Item','Serviço','Outros']},
     'Valorant': {id:'valorant', sections:[], products:['Conta','Valorant Points','Item','Serviço','Outros']},
     'League of Legends': {id:'lol', sections:[], products:['Conta','Riot Points','Item','Serviço','Outros']},
@@ -15,30 +15,37 @@
   function get(game) {return games[game] || games['Outros jogos'];}
   // O catálogo público detalha a seção e conserva os tipos aceitos pela publicação.
   var productGroups = {
-    roblox:{labels:{Conta:'Contas Roblox',Robux:'Robux',Item:'Itens Roblox','Serviço':'Serviços Roblox',Outros:'Outros produtos Roblox'}},
+    roblox:{labels:{Conta:'Contas Roblox',Robux:'Robux','Serviço':'Serviços e Up'}},
     freefire:{
       labels:{Codiguin:'Codiguin',Conta:'Contas Free Fire',Diamantes:'Diamantes Free Fire','Likes / Curtidas':'Likes / Curtidas',Outros:'Outros','Passe Booyah':'Passe Booyah'},
       sections:{Codiguin:'Item','Likes / Curtidas':'Serviço','Passe Booyah':'Item'}
     },
     valorant:{
-      labels:{Conta:'Contas Valorant','Valorant Points':'Valorant Points','Skins de armas':'Skins de armas','Passe de Batalha':'Passe de Batalha',Acessórios:'Acessórios',Elojob:'Elojob',Coach:'Coach','Guias e eBooks':'Guias e eBooks',Item:'Outros itens','Serviço':'Outros serviços Valorant',Outros:'Outros'},
-      sections:{'Skins de armas':'Item','Passe de Batalha':'Item',Acessórios:'Item',Elojob:'Serviço',Coach:'Serviço','Guias e eBooks':'Item'}
+      labels:{Coach:'Coach, Guias e eBooks',Conta:'Contas','Contas (email não confirmado)':'Contas (email não confirmado)',Elojob:'Elojob','Valorant Points':'Valorant Points e Presentes'},
+      sections:{Elojob:'Serviço',Coach:'Serviço','Contas (email não confirmado)':'Conta'},
+      legacySections:{'Guias e eBooks':'Item'},
+      aliases:{'Guias e eBooks':'Coach'}
     },
     lol:{
-      labels:{Conta:'Contas League of Legends','Riot Points':'Riot Points','Skins de campeões':'Skins de campeões','Passes de evento':'Passes de evento',Boosting:'Boosting',Coach:'Coach','Guias e eBooks':'Guias e eBooks',Item:'Outros itens','Serviço':'Outros serviços League of Legends',Outros:'Outros'},
-      sections:{'Skins de campeões':'Item','Passes de evento':'Item',Boosting:'Serviço',Coach:'Serviço','Guias e eBooks':'Item'}
+      labels:{Coach:'Coach, Guias e eBooks',Conta:'Contas','Contas (email não confirmado)':'Contas (email não confirmado)','Riot Points':'Riot Points e Presentes','Serviço':'Serviços e Boosting','Teamfight Tactics':'Teamfight Tactics'},
+      sections:{Coach:'Serviço','Contas (email não confirmado)':'Conta','Teamfight Tactics':'Outros'},
+      legacySections:{'Guias e eBooks':'Item',Boosting:'Serviço'},
+      aliases:{'Guias e eBooks':'Coach',Boosting:'Serviço'}
     },
     fortnite:{
-      labels:{Conta:'Contas Fortnite','V-Bucks':'V-Bucks Fortnite','Passe de Batalha':'Passe de Batalha','Clube Fortnite':'Clube Fortnite','Trajes e cosméticos':'Skins e cosméticos Fortnite',Item:'Outros itens','Serviço':'Serviços Fortnite',Outros:'Outros'},
-      sections:{'Passe de Batalha':'Item','Clube Fortnite':'Item','Trajes e cosméticos':'Item'}
+      labels:{Conta:'Contas Fortnite',Outros:'Outros','Trajes e cosméticos':'Skins Fortnite','V-Bucks':'V-Bucks Fortnite'},
+      sections:{'Trajes e cosméticos':'Item'},
+      aliases:{Item:'Outros','Serviço':'Outros','Passe de Batalha':'Outros','Clube Fortnite':'Outros'}
     },
     genshin:{
-      labels:{Conta:'Contas Genshin Impact','Contas Reroll':'Contas Reroll','Cristais Gênesis':'Cristais Gênesis','Bênção da Lua Nova':'Bênção da Lua Nova','Passe de Batalha':'Passe de Batalha',Item:'Outros itens','Serviço':'Serviços Genshin Impact',Outros:'Outros'},
-      sections:{'Contas Reroll':'Conta','Bênção da Lua Nova':'Item','Passe de Batalha':'Item'}
+      labels:{Conta:'Contas','Contas Reroll':'Contas Reroll','Serviço':'Serviços'},
+      sections:{'Contas Reroll':'Conta'},
+      aliases:{'Cristais Gênesis':'Serviço','Bênção da Lua Nova':'Serviço','Passe de Batalha':'Serviço',Item:'Serviço',Outros:'Serviço'}
     },
     cs2:{
-      labels:{Conta:'Contas CS2',Skin:'Skins CS2',Caixas:'Caixas',Adesivos:'Adesivos',Chaveiros:'Chaveiros','Boost de Patente':'Boost de Patente',Item:'Outros itens','Serviço':'Outros serviços CS2',Outros:'Outros'},
-      sections:{Caixas:'Item',Adesivos:'Item',Chaveiros:'Item','Boost de Patente':'Serviço'}
+      labels:{'Boost de Patente':'Boost de Patente',Conta:'Contas e outros',Skin:'Skins'},
+      sections:{'Boost de Patente':'Serviço'},
+      aliases:{Caixas:'Conta',Adesivos:'Conta',Chaveiros:'Conta',Item:'Conta','Serviço':'Conta',Outros:'Conta'}
     },
     outros:{labels:{Conta:'Contas de outros jogos',Moedas:'Moedas de jogos',Item:'Itens de outros jogos','Serviço':'Serviços de outros jogos',Outros:'Outros'}},
     premium:{labels:{Assinatura:'Assinaturas digitais','Gift card':'Gift cards',Outros:'Outros produtos digitais'}}
@@ -50,8 +57,15 @@
     var group=productGroup(category);
     if (!group) return type;
     if (group.sections&&Object.hasOwn(group.sections,section)&&group.sections[section]===type) return section;
+    if (group.legacySections&&Object.hasOwn(group.legacySections,section)&&group.legacySections[section]===type) return group.aliases[section];
     if (Object.hasOwn(group.labels,type)) return type;
+    if (group.aliases&&Object.hasOwn(group.aliases,type)) return group.aliases[type];
     return category==='freefire'&&(type==='Item'||type==='Serviço')?'Outros':'';
+  }
+  function robloxExperienceLabel(value) {
+    if(value==='Pet Simulator')return 'Pet Simulator 99';
+    if(value==='Outros jogos')return 'Outros jogos Roblox';
+    return value;
   }
   function productFields(category, selection, section) {
     var sections=productGroup(category)?.sections;
@@ -89,6 +103,6 @@
     return {decision:'approved',reason:'Verificações básicas do texto concluídas; a compatibilidade detalhada ainda depende da análise e revisão.'};
   }
   root.BloxzuhAdCatalog = {games:games, get:get, validate:validate,reviewText:reviewText,
-    productGroup:productGroup,productFilter:productFilter,productFields:productFields,productLabel:productLabel};
+    productGroup:productGroup,productFilter:productFilter,productFields:productFields,productLabel:productLabel,robloxExperienceLabel:robloxExperienceLabel};
   if (typeof module === 'object' && module.exports) module.exports = root.BloxzuhAdCatalog;
 })(typeof window !== 'undefined' ? window : globalThis);
