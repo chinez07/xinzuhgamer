@@ -24,12 +24,6 @@
     if(['price_asc','price_desc','sales'].includes(values.sort))params.set('ordem',values.sort);
     return params.toString();
   }
-  var api={info:info,filterParams:filterParams};
-  if(typeof module==='object'&&module.exports)module.exports=api;
-  if(!root.document)return;
-  var document=root.document,$=function(id){return document.getElementById(id);},apply=function(){},initialized=false;
-  function values(){return {cat:$('fCat').value,q:$('fSearch').value,product:$('fProduct').value,experience:$('fExperience').value,min:$('fMin').value,max:$('fMax').value,sort:$('fSort').value};}
-  function selectValue(id,value){$(id).value=value;apply();}
   var experienceCovers = {
     'Blox Fruits':'fruits', 'Grow a Garden':'garden', 'Brookhaven':'brookhaven',
     'Adopt Me':'adopt', 'Pet Simulator':'pet', 'Murder Mystery 2':'mystery', 'Blade Ball':'blade'
@@ -41,12 +35,26 @@
     'V-Bucks':'vbucks', 'Moedas':'moedas', 'Skin':'skin', 'Assinatura':'assinatura',
     'Gift card':'gift'
   };
-  function optionArtwork(value) {
+  function artworkSource(value) {
     var experience=Object.hasOwn(experienceCovers,value)?experienceCovers[value]:'';
     var illustration=Object.hasOwn(productIllustrations,value)?productIllustrations[value]:'';
-    var photo=value==='Robux'?'/assets/roblox-experiences/robux-gold.png':
+    return value==='Robux'?'/assets/roblox-experiences/robux-gold.png':
       experience?'/assets/roblox-experiences/'+experience+'.png':
       illustration?'/assets/product-art/'+illustration+'.svg?v=2':'';
+  }
+  function headerArtwork(current) {
+    var experience=current.cat==='roblox'&&current.product!=='Robux'?current.experience:'';
+    var image=info(current.cat).image;
+    return artworkSource(experience)||artworkSource(current.product)||(image?'/assets/categorias/'+image:'');
+  }
+  var api={info:info,filterParams:filterParams,headerArtwork:headerArtwork};
+  if(typeof module==='object'&&module.exports)module.exports=api;
+  if(!root.document)return;
+  var document=root.document,$=function(id){return document.getElementById(id);},apply=function(){},initialized=false;
+  function values(){return {cat:$('fCat').value,q:$('fSearch').value,product:$('fProduct').value,experience:$('fExperience').value,min:$('fMin').value,max:$('fMax').value,sort:$('fSort').value};}
+  function selectValue(id,value){$(id).value=value;apply();}
+  function optionArtwork(value) {
+    var photo=artworkSource(value);
     if(!photo)return null;
     var cover=document.createElement('img');
     cover.className='listing-option-icon'+(value==='Robux'?' robux-cover':'');
@@ -96,7 +104,8 @@
     if(current.cat==='roblox'&&current.product==='Robux'){$('fExperience').value='';current.experience='';}
     $('fExperienceLabel').hidden=current.cat!=='roblox'||current.product==='Robux';
     $('categoryTitle').textContent=entry.title;$('categoryDescription').textContent=entry.description;$('categoryCrumb').textContent=entry.name;document.title=entry.name+' | zuhstore';
-    var img=$('categoryImage'),src=entry.image?'/assets/categorias/'+entry.image:'';
+    var img=$('categoryImage'),src=headerArtwork(current);
+    img.classList.toggle('robux-cover',current.product==='Robux');
     img.hidden=!src;$('categoryFallback').hidden=!!src;if(src&&img.getAttribute('src')!==src)img.src=src;
     $('fSearch').placeholder=current.cat?'Buscar em '+entry.name+'…':'Buscar anúncio, jogo ou vendedor…';
     renderOptions($('categoryProducts'),$('fProduct'));renderOptions($('categoryExperiences'),$('fExperience'));filterExperiences();quickLinks();chips();

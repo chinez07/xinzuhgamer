@@ -2,6 +2,13 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const page=require('../js/category-page.js');
 const defaults={cat:'roblox',q:'',product:'',experience:'',min:'',max:'',sort:'rel'};
+test('a imagem do cabeçalho acompanha a experiência ou o produto selecionado',()=>{
+  assert.equal(page.headerArtwork(defaults),'/assets/categorias/roblox.jpg');
+  assert.equal(page.headerArtwork({...defaults,product:'Conta',experience:'Blox Fruits'}),'/assets/roblox-experiences/fruits.png');
+  assert.equal(page.headerArtwork({...defaults,product:'Robux',experience:'Blox Fruits'}),'/assets/roblox-experiences/robux-gold.png');
+  assert.equal(page.headerArtwork({...defaults,cat:'freefire',product:'Diamantes',experience:'Blox Fruits'}),'/assets/product-art/diamantes.svg?v=2');
+  assert.equal(page.headerArtwork({...defaults,cat:'',product:'desconhecido'}),'');
+});
 test('links preservam filtros e textos em português ao compartilhar e recarregar',()=>{
   const params=new URLSearchParams(page.filterParams('?release=test&q=antigo',{...defaults,q:'Conta com raça V4',product:'Conta',experience:'Blox Fruits',min:'20.5',max:'200',sort:'price_asc'}));
   assert.equal(params.get('release'),'test');assert.equal(params.get('q'),'Conta com raça V4');assert.equal(params.get('produto'),'Conta');assert.equal(params.get('experiencia'),'Blox Fruits');assert.equal(params.get('min'),'20.5');assert.equal(params.get('ordem'),'price_asc');
