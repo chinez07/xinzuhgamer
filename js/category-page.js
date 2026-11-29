@@ -44,7 +44,7 @@
     genshin:{Conta:'contas','Contas Reroll':'reroll','Bênção da Lua Nova':'bencao','Passe de Batalha':'passe',Item:'itens','Serviço':'servicos',Outros:'outros'},
     cs2:{Conta:'contas',Skin:'skins',Caixas:'caixas',Adesivos:'adesivos',Chaveiros:'chaveiros','Boost de Patente':'boost',Item:'itens','Serviço':'servicos',Outros:'outros'},
     outros:{Conta:'contas',Item:'itens','Serviço':'servicos',Outros:'outros'},
-    premium:{Assinatura:'assinaturas','Gift card':'gift-card',Outros:'outros'}
+    premium:{Outros:'outros'}
   };
   function categoryIcon(value, category) {
     var icons=Object.hasOwn(categoryIcons,category)?categoryIcons[category]:null;

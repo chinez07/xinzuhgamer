@@ -47,8 +47,8 @@ test('a imagem do cabeçalho acompanha a experiência ou o produto selecionado',
   assert.equal(page.headerArtwork({...defaults,cat:'lol',product:'Riot Points'}),'/assets/category-icons/lol-rp.png');
   assert.equal(page.headerArtwork({...defaults,cat:'genshin',product:'Cristais Gênesis'}),'/assets/product-art/cristais-genesis.webp');
   assert.equal(page.headerArtwork({...defaults,cat:'cs2',product:'Skin'}),'/assets/category-icons/cs2-skins.png');
-  assert.equal(page.headerArtwork({...defaults,cat:'premium',product:'Gift card'}),'/assets/category-icons/premium-gift-card.png');
-  assert.equal(page.headerArtwork({...defaults,cat:'premium',product:'Assinatura'}),'/assets/category-icons/premium-assinaturas.png');
+  assert.equal(page.headerArtwork({...defaults,cat:'premium',product:'Gift card'}),'/assets/product-art/gift-card.webp');
+  assert.equal(page.headerArtwork({...defaults,cat:'premium',product:'Assinatura'}),'/assets/product-art/assinaturas.webp');
   assert.equal(page.headerArtwork({...defaults,cat:'outros',product:'Moedas'}),'/assets/product-art/moedas-outros-jogos.webp');
   assert.equal(page.headerArtwork({...defaults,cat:'',product:'desconhecido'}),'');
 });
