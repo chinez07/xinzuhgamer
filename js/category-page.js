@@ -35,6 +35,20 @@
     'V-Bucks':'vbucks', 'Moedas':'moedas', 'Skin':'skin', 'Assinatura':'assinatura',
     'Gift card':'gift'
   };
+  var categoryIcons = {
+    roblox:{Conta:'contas',Robux:'robux','Blox Fruits':'blox-fruits','Grow a Garden':'grow-a-garden',Brookhaven:'brookhaven','Adopt Me':'adopt-me','Murder Mystery 2':'murder-mystery','Blade Ball':'blade-ball'},
+    freefire:{Conta:'contas',Diamantes:'diamantes',Codiguin:'codiguin','Likes / Curtidas':'curtidas','Passe Booyah':'passe',Outros:'outros'},
+    valorant:{Conta:'contas','Valorant Points':'vp',Elojob:'elojob',Coach:'coach-guias','Guias e eBooks':'coach-guias'},
+    lol:{Conta:'contas','Riot Points':'rp',Boosting:'boosting',Coach:'coach-guias','Guias e eBooks':'coach-guias'},
+    fortnite:{Conta:'contas','V-Bucks':'vbucks','Trajes e cosméticos':'skins',Outros:'outros'},
+    genshin:{Conta:'contas','Contas Reroll':'reroll','Serviço':'servicos'},
+    cs2:{Conta:'contas',Skin:'skins','Boost de Patente':'boost'},
+    premium:{Assinatura:'assinaturas','Gift card':'gift-card'}
+  };
+  function categoryIcon(value, category) {
+    var icons=Object.hasOwn(categoryIcons,category)?categoryIcons[category]:null;
+    return icons&&Object.hasOwn(icons,value)?'/assets/category-icons/'+category+'-'+icons[value]+'.png':'';
+  }
   function artworkSource(value, category) {
     if(value==='Passe Booyah'&&category==='freefire')return '/assets/product-art/passe-booyah.webp';
     if(value==='Codiguin'&&category==='freefire')return '/assets/product-art/codiguin-free-fire.webp';
@@ -57,23 +71,23 @@
     if(value==='Outros'&&category==='roblox')return '/assets/roblox-experiences/outros-produtos-roblox.webp';
     var experience=Object.hasOwn(experienceCovers,value)?experienceCovers[value]:'';
     var illustration=Object.hasOwn(productIllustrations,value)?productIllustrations[value]:'';
-    return value==='Robux'?'/assets/roblox-experiences/robux-silver.png':
-      experience?'/assets/roblox-experiences/'+experience+'.png':
-      illustration?'/assets/product-art/'+illustration+'.svg?v=2':'';
+    if(value==='Robux')return '/assets/roblox-experiences/robux-silver.png';
+    if(experience)return '/assets/roblox-experiences/'+experience+'.png';
+    return categoryIcon(value,category)||(illustration?'/assets/product-art/'+illustration+'.svg?v=2':'');
   }
   function headerArtwork(current) {
     var experience=current.cat==='roblox'&&current.product!=='Robux'?current.experience:'';
     var image=info(current.cat).image;
     return artworkSource(experience,current.cat)||artworkSource(current.product,current.cat)||(image?'/assets/categorias/'+image:'');
   }
-  var api={info:info,filterParams:filterParams,headerArtwork:headerArtwork};
+  var api={info:info,filterParams:filterParams,headerArtwork:headerArtwork,categoryIcon:categoryIcon};
   if(typeof module==='object'&&module.exports)module.exports=api;
   if(!root.document)return;
   var document=root.document,$=function(id){return document.getElementById(id);},apply=function(){},initialized=false;
   function values(){return {cat:$('fCat').value,q:$('fSearch').value,product:$('fProduct').value,experience:$('fExperience').value,min:$('fMin').value,max:$('fMax').value,sort:$('fSort').value};}
   function selectValue(id,value){$(id).value=value;apply();}
   function optionArtwork(value, category) {
-    var photo=artworkSource(value,category);
+    var photo=categoryIcon(value,category)||artworkSource(value,category);
     if(!photo)return null;
     var cover=document.createElement('img');
     cover.className='listing-option-icon'+(value==='Robux'?' robux-cover':'');
