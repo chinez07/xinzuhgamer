@@ -38,12 +38,13 @@
   var categoryIcons = {
     roblox:{Conta:'contas',Robux:'robux','Blox Fruits':'blox-fruits','Grow a Garden':'grow-a-garden',Brookhaven:'brookhaven','Adopt Me':'adopt-me','Murder Mystery 2':'murder-mystery','Blade Ball':'blade-ball'},
     freefire:{Conta:'contas',Diamantes:'diamantes',Codiguin:'codiguin','Likes / Curtidas':'curtidas','Passe Booyah':'passe',Outros:'outros'},
-    valorant:{Conta:'contas','Valorant Points':'vp',Elojob:'elojob',Coach:'coach-guias','Guias e eBooks':'coach-guias'},
-    lol:{Conta:'contas','Riot Points':'rp',Boosting:'boosting',Coach:'coach-guias','Guias e eBooks':'coach-guias'},
-    fortnite:{Conta:'contas','V-Bucks':'vbucks','Trajes e cosméticos':'skins',Outros:'outros'},
-    genshin:{Conta:'contas','Contas Reroll':'reroll','Serviço':'servicos'},
-    cs2:{Conta:'contas',Skin:'skins','Boost de Patente':'boost'},
-    premium:{Assinatura:'assinaturas','Gift card':'gift-card'}
+    valorant:{Conta:'contas','Valorant Points':'vp','Skins de armas':'skins','Passe de Batalha':'passe',Acessórios:'acessorios',Elojob:'elojob',Coach:'coach-guias','Guias e eBooks':'guias',Item:'itens','Serviço':'servicos',Outros:'outros'},
+    lol:{Conta:'contas','Riot Points':'rp','Skins de campeões':'skins','Passes de evento':'passes',Boosting:'boosting',Coach:'coach-guias','Guias e eBooks':'guias',Item:'itens','Serviço':'servicos',Outros:'outros'},
+    fortnite:{Conta:'contas','V-Bucks':'vbucks','Passe de Batalha':'passe','Clube Fortnite':'clube','Trajes e cosméticos':'skins',Item:'itens','Serviço':'servicos',Outros:'outros'},
+    genshin:{Conta:'contas','Contas Reroll':'reroll','Bênção da Lua Nova':'bencao','Passe de Batalha':'passe',Item:'itens','Serviço':'servicos',Outros:'outros'},
+    cs2:{Conta:'contas',Skin:'skins',Caixas:'caixas',Adesivos:'adesivos',Chaveiros:'chaveiros','Boost de Patente':'boost',Item:'itens','Serviço':'servicos',Outros:'outros'},
+    outros:{Conta:'contas',Item:'itens','Serviço':'servicos',Outros:'outros'},
+    premium:{Assinatura:'assinaturas','Gift card':'gift-card',Outros:'outros'}
   };
   function categoryIcon(value, category) {
     var icons=Object.hasOwn(categoryIcons,category)?categoryIcons[category]:null;

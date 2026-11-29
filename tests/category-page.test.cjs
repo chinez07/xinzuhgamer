@@ -62,7 +62,21 @@ test('o título usa a subcategoria selecionada e acompanha experiências do Robl
   assert.equal(page.headerTitle({...defaults,product:'Conta',experience:'Blox Fruits'},'Contas Roblox'),'Contas Roblox em Blox Fruits');
   assert.equal(page.headerTitle({...defaults,experience:'Brookhaven'},''),'Brookhaven');
   assert.equal(page.headerTitle({...defaults,cat:'freefire',product:'Diamantes',experience:'Brookhaven'},'Diamantes Free Fire'),'Diamantes Free Fire');
-  assert.equal(page.headerArtwork({...defaults,cat:'cs2',product:'Caixas'}),'/assets/product-art/item.svg?v=2');
+  assert.equal(page.headerArtwork({...defaults,cat:'cs2',product:'Caixas'}),'/assets/category-icons/cs2-caixas.png');
+});
+test('cada subcategoria tem um arquivo de imagem próprio',()=>{
+  const images=new Set();
+  for(const {id,sections} of Object.values(catalog.games)){
+    const selections=Object.keys(catalog.productGroup(id).labels).map(product=>({product,experience:''}));
+    selections.push(...sections.map(experience=>({product:'',experience})));
+    for(const selection of selections){
+      const src=page.headerArtwork({...selection,cat:id});
+      assert.match(src,/\.(png|webp)$/);
+      assert.ok(fs.existsSync('.'+src),src);
+      assert.ok(!images.has(src),src);
+      images.add(src);
+    }
+  }
 });
 test('trocar de categoria remove experiência incompatível e limpar remove filtros antigos',()=>{
   const params=new URLSearchParams(page.filterParams('?produto=Conta&experiencia=Blox+Fruits&q=antigo&min=10&max=20&ordem=sales',{...defaults,cat:'freefire'}));
