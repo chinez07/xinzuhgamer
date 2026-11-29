@@ -7,21 +7,21 @@
   <title>Minha conta | ZuhStore</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <style>
-html { color-scheme: dark; background-color: #0f0f14; }
+html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
 /* ===== Themes ===== */
 :root, [data-theme="purple"] {
-  --primary: #7c3aed;
-  --primary-hover: #6d28d9;
-  --primary-light: #ede9fe;
-  --primary-soft: rgba(124, 58, 237, 0.12);
-  --bg: #0f0f14;
-  --bg-card: #1a1a24;
-  --bg-header: #14141c;
+  --primary: var(--zuh-action, #84510b);
+  --primary-hover: #9c6010;
+  --primary-light: #ffe9c6;
+  --primary-soft: rgba(132, 81, 11, 0.12);
+  --bg: var(--zuh-base, #181719);
+  --bg-card: var(--zuh-panel, #25252d);
+  --bg-header: #201f24;
   --text: #f3f4f6;
   --text-muted: #9ca3af;
-  --border: #2d2d3a;
+  --border: var(--zuh-border, #393941);
   --shadow: 0 2px 12px rgba(0,0,0,0.3);
-  --shadow-hover: 0 8px 24px rgba(124, 58, 237, 0.15);
+  --shadow-hover: 0 8px 24px rgba(132, 81, 11, 0.15);
   --radius: 14px;
   --radius-sm: 10px;
   --success: #16a34a;
@@ -62,14 +62,14 @@ html { color-scheme: dark; background-color: #0f0f14; }
 
 /* Dark mode override */
 [data-mode="dark"] {
-  --bg: #0f0f14;
-  --bg-card: #1a1a24;
-  --bg-header: #14141c;
+  --bg: var(--zuh-base, #181719);
+  --bg-card: var(--zuh-panel, #25252d);
+  --bg-header: #201f24;
   --text: #f3f4f6;
   --text-muted: #9ca3af;
-  --border: #2d2d3a;
+  --border: var(--zuh-border, #393941);
   --shadow: 0 2px 12px rgba(0,0,0,0.3);
-  --primary-light: rgba(124, 58, 237, 0.2);
+  --primary-light: rgba(132, 81, 11, 0.2);
 }
 
 [data-mode="dark"][data-theme="blue"] { --primary-light: rgba(37, 99, 235, 0.2); }
@@ -82,7 +82,7 @@ html { color-scheme: dark; background-color: #0f0f14; }
 
 body {
   font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
-  background-color: #0f0f14;
+  background-color: var(--zuh-base, #181719);
   background: var(--bg);
   color: var(--text);
   line-height: 1.5;
@@ -99,7 +99,7 @@ img { max-width: 100%; display: block; }
   padding: 0 16px;
 }
 
-.accent { color: var(--primary); }
+.accent { color: var(--zuh-ink-accent, #ffc463); }
 
 /* ===== Buttons ===== */
 .btn {
@@ -133,7 +133,7 @@ img { max-width: 100%; display: block; }
 }
 .btn-outline:hover {
   border-color: var(--primary);
-  color: var(--primary);
+  color: var(--zuh-ink-accent, #ffc463);
 }
 
 .btn-lg { padding: 13px 26px; font-size: 1rem; }
@@ -169,7 +169,7 @@ img { max-width: 100%; display: block; }
 .logo-icon {
   width: 36px;
   height: 36px;
-  background: linear-gradient(135deg, var(--primary), #a78bfa);
+  background: linear-gradient(135deg, var(--primary), var(--zuh-focus, #54bfff));
   border-radius: 10px;
   display: flex;
   align-items: center;
@@ -202,7 +202,7 @@ img { max-width: 100%; display: block; }
 
 .header-icon-btn:hover {
   background: var(--primary-soft);
-  color: var(--primary);
+  color: var(--zuh-ink-accent, #ffc463);
 }
 
 .header-icon-btn .badge-dot {
@@ -269,7 +269,7 @@ img { max-width: 100%; display: block; }
 }
 .theme-option:hover, .theme-option.active {
   background: var(--primary-soft);
-  color: var(--primary);
+  color: var(--zuh-ink-accent, #ffc463);
 }
 
 .theme-option .dot {
@@ -303,7 +303,7 @@ img { max-width: 100%; display: block; }
   margin-bottom: 4px;
 }
 .user-menu-header strong { display: block; font-size: 0.95rem; }
-.user-menu-header span { font-size: 0.8rem; color: var(--primary); font-weight: 600; }
+.user-menu-header span { font-size: 0.8rem; color: var(--zuh-ink-accent, #ffc463); font-weight: 600; }
 
 .user-menu-item {
   padding: 10px 12px;
@@ -320,9 +320,9 @@ img { max-width: 100%; display: block; }
   transition: 0.15s;
   width: 100%;
 }
-.user-menu-item:hover { background: var(--primary-soft); color: var(--primary); }
+.user-menu-item:hover { background: var(--primary-soft); color: var(--zuh-ink-accent, #ffc463); }
 .user-menu-item i { width: 18px; text-align: center; color: var(--text-muted); }
-.user-menu-item:hover i { color: var(--primary); }
+.user-menu-item:hover i { color: var(--zuh-ink-accent, #ffc463); }
 
 .user-menu-divider {
   height: 1px;
@@ -347,7 +347,7 @@ img { max-width: 100%; display: block; }
 }
 
 .hero-tag span {
-  color: var(--primary);
+  color: var(--zuh-ink-accent, #ffc463);
 }
 
 .hero-sub {
@@ -393,7 +393,7 @@ img { max-width: 100%; display: block; }
   font-size: 0.9rem;
   transition: 0.2s;
 }
-.hero-link:hover { color: var(--primary); }
+.hero-link:hover { color: var(--zuh-ink-accent, #ffc463); }
 
 /* ===== Section common ===== */
 .section {
@@ -431,7 +431,7 @@ img { max-width: 100%; display: block; }
 }
 .section-nav button:hover {
   border-color: var(--primary);
-  color: var(--primary);
+  color: var(--zuh-ink-accent, #ffc463);
 }
 
 /* ===== Categories carousel ===== */
@@ -511,7 +511,7 @@ img { max-width: 100%; display: block; }
   margin-top: 20px;
 }
 .btn-all-cats a {
-  background: #2d2d3a;
+  background: var(--zuh-border, #393941);
   color: #fff;
   padding: 10px 22px;
   border-radius: 24px;
@@ -587,7 +587,7 @@ img { max-width: 100%; display: block; }
 .prod-freefire { background: linear-gradient(135deg, #f39c12, #d35400); }
 .prod-lol { background: linear-gradient(135deg, #3498db, #1a5276); }
 .prod-genshin { background: linear-gradient(135deg, #5dade2, #1a5276); }
-.prod-default { background: linear-gradient(135deg, var(--primary), #4c1d95); }
+.prod-default { background: linear-gradient(135deg, var(--primary), #5e421d); }
 
 .product-body {
   padding: 14px;
@@ -606,7 +606,7 @@ img { max-width: 100%; display: block; }
 .product-price {
   font-size: 1.15rem;
   font-weight: 700;
-  color: var(--primary);
+  color: var(--zuh-ink-accent, #ffc463);
   margin-bottom: 10px;
 }
 .product-seller {
@@ -621,7 +621,7 @@ img { max-width: 100%; display: block; }
   height: 22px;
   border-radius: 50%;
   background: var(--primary-soft);
-  color: var(--primary);
+  color: var(--zuh-ink-accent, #ffc463);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -709,7 +709,7 @@ img { max-width: 100%; display: block; }
   margin-bottom: 8px;
   transition: 0.15s;
 }
-.footer-col a:hover { color: var(--primary); }
+.footer-col a:hover { color: var(--zuh-ink-accent, #ffc463); }
 .footer-bottom {
   border-top: 1px solid var(--border);
   padding-top: 18px;
@@ -787,12 +787,12 @@ img { max-width: 100%; display: block; }
   align-items: center;
   justify-content: center;
   font-size: 4.5rem;
-  color: var(--primary);
+  color: var(--zuh-ink-accent, #ffc463);
 }
 .ad-info { margin-top: 20px; }
 .ad-info .cat-label {
   font-size: 0.8rem;
-  color: var(--primary);
+  color: var(--zuh-ink-accent, #ffc463);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.5px;
@@ -802,7 +802,7 @@ img { max-width: 100%; display: block; }
 .ad-info .price {
   font-size: 1.8rem;
   font-weight: 800;
-  color: var(--primary);
+  color: var(--zuh-ink-accent, #ffc463);
   margin-bottom: 16px;
 }
 .ad-info .description {
@@ -837,7 +837,7 @@ img { max-width: 100%; display: block; }
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--primary);
+  color: var(--zuh-ink-accent, #ffc463);
   font-size: 1.1rem;
 }
 .seller-info h4 { font-size: 0.95rem; }
@@ -928,13 +928,13 @@ img { max-width: 100%; display: block; }
     }
     .avatar-placeholder {
       width: 96px; height: 96px; border-radius: 50%;
-      background: linear-gradient(135deg, var(--primary), #a78bfa);
+      background: linear-gradient(135deg, var(--primary), var(--zuh-focus, #54bfff));
       display: flex; align-items: center; justify-content: center;
       color: #fff; font-size: 2rem; font-weight: 700; cursor: pointer;
       border: 3px solid var(--primary);
     }
     .avatar-edit {
-      font-size: 0.85rem; color: var(--primary); font-weight: 600; cursor: pointer;
+      font-size: 0.85rem; color: var(--zuh-ink-accent, #ffc463); font-weight: 600; cursor: pointer;
     }
     .form-group { margin-bottom: 14px; }
     .form-group label {
@@ -989,7 +989,7 @@ img { max-width: 100%; display: block; }
   <link rel="preload" as="image" href="assets/bloxzuh-logo.png" fetchpriority="high">
   <link rel="icon" type="image/png" href="assets/bloxzuh-favicon.png">
   <link rel="stylesheet" href="css/brand.css">
-<link rel="stylesheet" href="/css/storefront-spacing.css?v=2">
+<link rel="stylesheet" href="/css/storefront-spacing.css?v=graphite-1">
 </head>
 <body data-wide-page="conta">
   <header class="header">

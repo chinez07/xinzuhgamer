@@ -19,7 +19,7 @@
 .ad-purchase .dyn-pick {max-height:320px; overflow-y:auto; overscroll-behavior:contain;}
 .ad-section-nav {display:flex; flex-wrap:wrap; gap:8px; padding-bottom:16px; border-bottom:1px solid var(--border);}
 .ad-section-nav a {display:inline-flex; align-items:center; min-height:42px; padding:8px 12px; border-radius:10px; text-decoration:none; background:var(--card); border:1px solid var(--border); color:#d9d5e7; font-size:.875rem;}
-.ad-section-nav a:hover,.ad-section-nav a:focus-visible {border-color:#a78bfa; color:#fff;}
+.ad-section-nav a:hover,.ad-section-nav a:focus-visible {border-color:var(--zuh-focus, #54bfff); color:#fff;}
 .ad-layout .section {margin:24px 0; scroll-margin-top:88px;}
 .ad-layout .section h2 {text-align:left; font-size:1.05rem; text-transform:none; letter-spacing:0; margin-bottom:12px;}
 .ad-layout .card {padding:20px;}

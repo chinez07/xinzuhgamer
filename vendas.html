@@ -7,24 +7,24 @@
   <title>Minhas Vendas | ZuhStore</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <style>
-html { color-scheme: dark; background-color: #0f0f14; }
-    :root{--p:#7c3aed;--bg:#0f0f14;--card:#16161f;--text:#f3f4f6;--muted:#9ca3af;--border:#2a2a36}
+html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
+    :root{--p:var(--zuh-action, #84510b);--bg:var(--zuh-base, #181719);--card:var(--zuh-panel, #25252d);--text:#f3f4f6;--muted:#9ca3af;--border:var(--zuh-border, #393941)}
     *{box-sizing:border-box;margin:0;padding:0}
     body {
-  font-family:system-ui,sans-serif;background-color: #0f0f14;
+  font-family:system-ui,sans-serif;background-color: var(--zuh-base, #181719);
   background: var(--bg);color:var(--text)}
     .top{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:var(--card);border-bottom:1px solid var(--border)}
     .logo{display:flex;align-items:center;gap:8px;text-decoration:none;color:#fff;font-weight:800}
-    .logo-i{width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,#7c3aed,#a855f7);display:flex;align-items:center;justify-content:center}
+    .logo-i{width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,var(--zuh-action, #84510b),#c68832);display:flex;align-items:center;justify-content:center}
     .wrap{max-width:720px;margin:0 auto;padding:20px 16px 48px}
     h1{font-size:1.35rem;margin-bottom:4px}
     .sub{color:var(--muted);font-size:0.9rem;margin-bottom:18px}
     .card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px;margin-bottom:12px;text-decoration:none;color:inherit;display:block}
     .row{display:flex;gap:12px}
-    .thumb{width:72px;height:72px;border-radius:10px;object-fit:cover;background:#1e1b4b;flex-shrink:0}
+    .thumb{width:72px;height:72px;border-radius:10px;object-fit:cover;background:#2a3040;flex-shrink:0}
     .title{font-weight:700;margin-bottom:4px}
     .meta{font-size:0.82rem;color:var(--muted);line-height:1.45}
-    .price{font-weight:800;color:#c4b5fd;margin-top:6px}
+    .price{font-weight:800;color:#a9dcff;margin-top:6px}
     .badge{display:inline-block;font-size:0.72rem;font-weight:700;padding:3px 8px;border-radius:999px;margin-top:6px}
     .st-aguardando_pagamento{background:rgba(245,158,11,.2);color:#fbbf24}
     .st-pago,.st-em_entrega{background:rgba(59,130,246,.2);color:#93c5fd}
@@ -51,7 +51,7 @@ html { color-scheme: dark; background-color: #0f0f14; }
   <link rel="preload" as="image" href="assets/bloxzuh-logo.png" fetchpriority="high">
   <link rel="icon" type="image/png" href="assets/bloxzuh-favicon.png">
   <link rel="stylesheet" href="css/brand.css">
-<link rel="stylesheet" href="/css/storefront-spacing.css?v=2">
+<link rel="stylesheet" href="/css/storefront-spacing.css?v=graphite-1">
 </head>
 <body data-wide-page="vendas">
   <div class="top">

@@ -7,21 +7,21 @@
   <title>Anunciar | ZuhStore</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <style>
-html { color-scheme: dark; background-color: #0f0f14; }
+html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
     :root {
-      --primary: #7c3aed;
-      --primary-hover: #6d28d9;
-      --primary-soft: rgba(124,58,237,0.12);
-      --bg: #0f0f14;
-      --card: #16161f;
+      --primary: var(--zuh-action, #84510b);
+      --primary-hover: #9c6010;
+      --primary-soft: rgba(132, 81, 11,0.12);
+      --bg: var(--zuh-base, #181719);
+      --card: var(--zuh-panel, #25252d);
       --text: #f3f4f6;
       --muted: #9ca3af;
-      --border: #2d2d3a;
+      --border: var(--zuh-border, #393941);
       --ok: #16a34a;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-  font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background-color: #0f0f14;
+  font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background-color: var(--zuh-base, #181719);
   background: var(--bg); color: var(--text); min-height: 100vh; }
     .top {
       display: flex; align-items: center; justify-content: space-between;
@@ -29,8 +29,8 @@ html { color-scheme: dark; background-color: #0f0f14; }
       position: sticky; top: 0; z-index: 20;
     }
     .logo { display: flex; align-items: center; gap: 8px; text-decoration: none; color: var(--text); font-weight: 800; }
-    .logo-i { width: 36px; height: 36px; border-radius: 10px; background: linear-gradient(135deg,#7c3aed,#a855f7); color:#fff; display:flex; align-items:center; justify-content:center; }
-    .link { color: var(--primary); text-decoration: none; font-weight: 600; font-size: 0.9rem; }
+    .logo-i { width: 36px; height: 36px; border-radius: 10px; background: linear-gradient(135deg,var(--zuh-action, #84510b),#c68832); color:#fff; display:flex; align-items:center; justify-content:center; }
+    .link { color: var(--zuh-ink-accent, #ffc463); text-decoration: none; font-weight: 600; font-size: 0.9rem; }
     .wrap { max-width: 640px; margin: 0 auto; padding: 20px 16px 80px; }
     .steps {
       display: flex; align-items: center; justify-content: center; gap: 0; margin: 8px 0 24px; flex-wrap: wrap;
@@ -39,7 +39,7 @@ html { color-scheme: dark; background-color: #0f0f14; }
       display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 64px;
     }
     .step-dot .n {
-      width: 28px; height: 28px; border-radius: 50%; background: #2a2a36; color: var(--muted);
+      width: 28px; height: 28px; border-radius: 50%; background: var(--zuh-border, #393941); color: var(--muted);
       display: flex; align-items: center; justify-content: center; font-size: 0.8rem; font-weight: 700;
     }
     .step-dot.active .n, .step-dot.done .n { background: var(--primary); color: #fff; }
@@ -60,7 +60,7 @@ html { color-scheme: dark; background-color: #0f0f14; }
       font-weight: 600; user-select: none;
     }
     .acc-head .ico {
-      width: 36px; height: 36px; border-radius: 10px; background: var(--primary-soft); color: var(--primary);
+      width: 36px; height: 36px; border-radius: 10px; background: var(--primary-soft); color: var(--zuh-ink-accent, #ffc463);
       display: flex; align-items: center; justify-content: center; flex-shrink: 0;
     }
     .acc-head .check { margin-left: auto; color: var(--ok); font-size: 0.85rem; display: none; }
@@ -85,7 +85,7 @@ html { color-scheme: dark; background-color: #0f0f14; }
       border: 2px solid var(--border); border-radius: 12px; padding: 12px 8px; text-align: center;
       cursor: pointer; font-size: 0.8rem;
     }
-    .model-opt i { display: block; font-size: 1.2rem; margin-bottom: 6px; color: var(--primary); }
+    .model-opt i { display: block; font-size: 1.2rem; margin-bottom: 6px; color: var(--zuh-ink-accent, #ffc463); }
     .model-opt.sel { border-color: var(--primary); background: var(--primary-soft); }
     .vis-opt, .plan-opt {
       border: 2px solid var(--border); border-radius: 12px; padding: 14px; margin-bottom: 10px; cursor: pointer;
@@ -98,7 +98,7 @@ html { color-scheme: dark; background-color: #0f0f14; }
     .vis-opt ul li::before, .plan-opt ul li::before { content: "✓ "; color: var(--ok); font-weight: 700; }
     .badge-fee {
       display: inline-block; margin-top: 8px; font-size: 0.75rem; font-weight: 700;
-      background: var(--primary-soft); color: #c4b5fd; padding: 3px 8px; border-radius: 999px;
+      background: var(--primary-soft); color: #a9dcff; padding: 3px 8px; border-radius: 999px;
     }
     .btn {
       display: inline-flex; align-items: center; justify-content: center; gap: 8px;
@@ -142,7 +142,7 @@ html { color-scheme: dark; background-color: #0f0f14; }
   display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; font-weight:700; font-size:0.9rem;
 }
 .dyn-card .dyn-badge {
-  display:inline-block; background:var(--primary-soft); color:#c4b5fd; font-size:0.75rem; padding:2px 8px; border-radius:999px; margin-left:6px;
+  display:inline-block; background:var(--primary-soft); color:#a9dcff; font-size:0.75rem; padding:2px 8px; border-radius:999px; margin-left:6px;
 }
 .dyn-card label { display:block; font-size:0.8rem; color:var(--muted); margin-bottom:4px; }
 .dyn-card input { width:100%; padding:10px 12px; border:1px solid var(--border); border-radius:10px; font-size:0.95rem; background:var(--bg); color:var(--text); }
@@ -171,9 +171,9 @@ html { color-scheme: dark; background-color: #0f0f14; }
   <link rel="preload" as="image" href="assets/bloxzuh-logo.png" fetchpriority="high">
   <link rel="icon" type="image/png" href="assets/bloxzuh-favicon.png">
   <link rel="stylesheet" href="css/brand.css">
-  <link rel="stylesheet" href="css/ad-frame.css?v=5">
-  <link rel="stylesheet" href="css/ad-create.css?v=moderation-queue-3">
-<link rel="stylesheet" href="/css/storefront-spacing.css?v=2">
+  <link rel="stylesheet" href="css/ad-frame.css?v=graphite-1">
+  <link rel="stylesheet" href="css/ad-create.css?v=graphite-1">
+<link rel="stylesheet" href="/css/storefront-spacing.css?v=graphite-1">
 </head>
 <body data-wide-page="anunciar">
   <div class="top">

@@ -83,3 +83,21 @@ body[data-wide-page="index"] .home-shortcuts img { object-fit: cover; border-rad
   from { opacity: .7; }
   to { opacity: 1; }
 }
+:root {
+  --zuh-base: #181719;
+  --zuh-panel: #25252d;
+  --zuh-border: #393941;
+  --zuh-action: #84510b;
+  --zuh-focus: #54bfff;
+  --zuh-ink-accent: #ffc463;
+}
+
+body[data-wide-page] :focus-visible {
+  outline-color: var(--zuh-focus);
+}
+
+.home-page .hero-tag span { color: var(--zuh-focus); }
+.home-page .home-roblox { background: linear-gradient(115deg, #30313b, var(--zuh-base)); border-color: var(--zuh-border); }
+.home-page .home-roblox-art::after { background: linear-gradient(90deg, transparent, #25252dcc); }
+.home-page .home-shortcuts a { background: var(--zuh-panel); }
+.home-page .home-shortcuts a:hover { border-color: var(--zuh-focus); background: #303744; }

@@ -1,16 +1,16 @@
 /* CSS / home-refresh.css / navegador / home Bloxzuh para PC e celular. */
 body{font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif}.container{max-width:1180px}.header-content{height:76px}.header .logo{gap:10px}.header .icon-btn{width:40px;height:40px;border-radius:11px}
-.hero{padding:78px 0 48px;background:radial-gradient(ellipse at 50% 0,rgba(124,58,237,.1),transparent 70%)}.home-eyebrow{display:block;font-size:10px;font-weight:750;letter-spacing:2.4px;color:#b5a2db;margin-bottom:18px}.hero-tag{font-size:clamp(30px,4vw,48px);letter-spacing:-1.9px;line-height:1.15;margin-bottom:16px}.hero-tag span{color:#b398fa}.hero-sub{font-size:15px;color:#b3aec0;line-height:1.6;margin-bottom:30px}.search-box{max-width:670px;min-height:62px;border-radius:15px;padding-left:20px;border-color:#4a3d61;background:#17161f;box-shadow:0 0 0 6px #a78bfa07,0 12px 30px #0002}.search-box input{min-width:0;font-size:15px;padding:16px 0}.home-shortcuts{display:flex;justify-content:center;gap:9px;flex-wrap:wrap;margin:23px auto 26px}.home-shortcuts a{padding:7px 12px;border:1px solid #ffffff17;background:#1b1924;color:#ccc5dc;font-size:12px;border-radius:8px;transition:background .15s}.home-shortcuts a span{margin-left:12px;color:#a78bfa}.home-shortcuts a:hover{background:#30223f;border-color:#8b5cf6}.hero-link{font-size:12px;color:#aaa2bd}
-.section{padding:30px 0}.section-header{margin-bottom:23px}.section-title{font-size:22px;letter-spacing:-.6px}.categories-scroll{gap:16px;padding:4px 2px 12px}.category-card{flex-basis:calc((100% - 96px)/7);border-radius:14px;min-width:130px}.category-img{height:172px}.category-card h3{font-size:12px;min-height:50px;display:flex;align-items:center;justify-content:center;padding:12px 6px}.category-card:hover{transform:translateY(-3px)}.btn-all-cats{margin-top:18px}.btn-all-cats::before,.btn-all-cats::after{content:'';height:1px;background:#ffffff14;flex:1;align-self:center}.btn-all-cats{gap:20px}.btn-all-cats a{border:1px solid #39303f;background:#211c2c;border-radius:10px;padding:11px 18px;font-size:12px}.section-nav button,.scroll-btns button{width:34px;height:34px;border:1px solid #ffffff1a;border-radius:50%;background:#201c2a;color:#c8c1d7;cursor:pointer}.product-card{border-radius:14px}.cta{margin-top:28px;padding:44px 16px}.footer{margin-top:32px}.hero :focus-visible,.section :focus-visible{outline:2px solid #c4b5fd;outline-offset:4px}
-body.exp-bg .home-eyebrow,body.exp-bg .hero-tag,body.exp-bg .hero-sub,body.exp-bg .hero-link,body.exp-bg .section-title{color:#fff;text-shadow:0 2px 8px #000,0 1px 24px #000}body.exp-bg .hero{background:transparent}body.exp-bg .search-box{background:#101016f5}body.exp-bg .home-shortcuts a{background:#14111dea;border-color:#ffffff2b}body.exp-bg .hero>.container,body.exp-bg .section>.container{background:transparent;border:0;box-shadow:none}
+.hero{padding:78px 0 48px;background:radial-gradient(ellipse at 50% 0,rgba(132, 81, 11,.1),transparent 70%)}.home-eyebrow{display:block;font-size:10px;font-weight:750;letter-spacing:2.4px;color:#b5a2db;margin-bottom:18px}.hero-tag{font-size:clamp(30px,4vw,48px);letter-spacing:-1.9px;line-height:1.15;margin-bottom:16px}.hero-tag span{color:#b398fa}.hero-sub{font-size:15px;color:#b3aec0;line-height:1.6;margin-bottom:30px}.search-box{max-width:670px;min-height:62px;border-radius:15px;padding-left:20px;border-color:#4a3d61;background:var(--zuh-panel, #25252d);box-shadow:0 0 0 6px #54bfff07,0 12px 30px #0002}.search-box input{min-width:0;font-size:15px;padding:16px 0}.home-shortcuts{display:flex;justify-content:center;gap:9px;flex-wrap:wrap;margin:23px auto 26px}.home-shortcuts a{padding:7px 12px;border:1px solid #ffffff17;background:#29282e;color:#ccc5dc;font-size:12px;border-radius:8px;transition:background .15s}.home-shortcuts a span{margin-left:12px;color:var(--zuh-focus, #54bfff)}.home-shortcuts a:hover{background:#30223f;border-color:#a86913}.hero-link{font-size:12px;color:#aaa2bd}
+.section{padding:30px 0}.section-header{margin-bottom:23px}.section-title{font-size:22px;letter-spacing:-.6px}.categories-scroll{gap:16px;padding:4px 2px 12px}.category-card{flex-basis:calc((100% - 96px)/7);border-radius:14px;min-width:130px}.category-img{height:172px}.category-card h3{font-size:12px;min-height:50px;display:flex;align-items:center;justify-content:center;padding:12px 6px}.category-card:hover{transform:translateY(-3px)}.btn-all-cats{margin-top:18px}.btn-all-cats::before,.btn-all-cats::after{content:'';height:1px;background:#ffffff14;flex:1;align-self:center}.btn-all-cats{gap:20px}.btn-all-cats a{border:1px solid #39303f;background:#211c2c;border-radius:10px;padding:11px 18px;font-size:12px}.section-nav button,.scroll-btns button{width:34px;height:34px;border:1px solid #ffffff1a;border-radius:50%;background:#201c2a;color:#c8c1d7;cursor:pointer}.product-card{border-radius:14px}.cta{margin-top:28px;padding:44px 16px}.footer{margin-top:32px}.hero :focus-visible,.section :focus-visible{outline:2px solid #a9dcff;outline-offset:4px}
+body.exp-bg .home-eyebrow,body.exp-bg .hero-tag,body.exp-bg .hero-sub,body.exp-bg .hero-link,body.exp-bg .section-title{color:#fff;text-shadow:0 2px 8px #000,0 1px 24px #000}body.exp-bg .hero{background:transparent}body.exp-bg .search-box{background:#1b1a1df5}body.exp-bg .home-shortcuts a{background:#14111dea;border-color:#ffffff2b}body.exp-bg .hero>.container,body.exp-bg .section>.container{background:transparent;border:0;box-shadow:none}
 @media(max-width:900px){.container{padding-left:24px;padding-right:24px}.category-card{flex-basis:150px}.category-img{height:174px}.hero{padding-top:58px}.section-title{font-size:20px}}
 @media(max-width:600px){.container{padding-left:18px;padding-right:18px}.header-content{height:64px;gap:8px}.header .logo{font-size:20px}.header .btn-anunciar{padding:9px 11px}.hero{padding:44px 0 25px}.home-eyebrow{font-size:8px;letter-spacing:1.8px;margin-bottom:16px}.hero-tag{font-size:32px;letter-spacing:-1.25px;max-width:340px}.hero-sub{font-size:13px;max-width:310px;margin:0 auto 24px}.search-box{min-height:56px;border-radius:12px;padding-left:14px}.search-box input{font-size:14px}.home-shortcuts{gap:7px;margin:20px auto}.home-shortcuts a{font-size:11px;padding:7px 10px}.home-shortcuts a span{margin-left:5px}.section{padding:23px 0}.section-title{font-size:18px}.section-header{margin-bottom:17px}.categories-scroll{gap:12px;margin-right:-18px;padding-right:18px}.category-card{flex-basis:132px;min-width:132px}.category-img{height:157px}.category-card h3{min-height:45px;font-size:11px}.btn-all-cats{gap:12px;margin-top:14px}.btn-all-cats a{padding:10px 13px;white-space:nowrap}.cta{padding:30px 18px}.home-contrast{max-width:180px;font-size:11px!important}#bgChangeBtn{font-size:11px;padding:10px 12px}}
 @media(prefers-reduced-motion:reduce){.category-card,.category-img img,.home-shortcuts a{transition:none}}
 @media(max-width:600px){.home-page .hero-tag{font-size:32px;max-width:320px;line-height:1.18}.home-page .hero-sub{font-size:13px}.home-page .section-title{font-size:18px}.home-page .search-box input{font-size:14px}body.home-page.exp-bg .hero>.container{padding:16px 0}body.home-page.exp-bg .section>.container{padding:8px 0}body.home-page.exp-bg .section{padding:23px 18px}body.home-page.exp-bg .hero{padding:36px 18px 20px}}
 /* Descoberta do marketplace: favoritos, jogos, avaliações e universo Roblox. */
-.home-header-categories{font-size:13px;color:#c9c3d7;white-space:nowrap;margin-right:10px}.home-header-categories span{margin-left:8px;color:#9e94b5}.home-header-categories:hover{color:#fff}.home-section-kicker{display:block;font-size:9px;letter-spacing:1.7px;font-weight:750;color:#ad96d2;margin-bottom:7px}.home-text-link{font-size:12px;color:#c9c1d9;white-space:nowrap}.home-text-link:hover{color:#c4b5fd}.home-page .section{padding-top:36px;padding-bottom:36px}.home-page .category-card{flex-basis:calc((100% - 80px)/6)}.home-page .category-img{height:205px}.home-page .category-card h3{min-height:58px;font-size:13px}.home-page .products-scroll{gap:18px;padding:4px 2px 12px;scroll-snap-type:x proximity}.home-page .product-card{flex:0 0 230px;scroll-snap-align:start;border-color:#ffffff13;background:#191820;box-shadow:none}.home-page .product-card:hover{border-color:#8b5cf688;box-shadow:0 10px 32px #0003}.home-page .product-img{height:155px}.home-page .product-body{padding:15px}.home-page .product-body h3{font-size:14px;line-height:1.5;min-height:42px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.home-page .product-price{font-size:21px;margin:12px 0;color:#c4b5fd}.home-page .product-seller{flex-wrap:wrap;gap:5px;font-size:11px}.home-page .product-no-rating{font-size:10px;color:#9e96ac;width:100%;padding-left:29px}
-.home-empty{box-sizing:border-box;flex:1;min-width:0;width:100%;padding:28px 30px;border:1px dashed #ffffff21;border-radius:16px;background:#18151ee8;line-height:1.6;color:#b3acbf}.home-empty h3{font-size:17px;letter-spacing:-.3px;color:#f3f0f8;margin:0 0 7px}.home-empty p{font-size:13px;margin:0;max-width:560px}.home-empty a{display:inline-block;margin-top:16px;font-size:12px;font-weight:650;color:#c4b5fd}.home-favorites-section .home-empty{position:relative;padding:30px 36px 30px 78px;background:linear-gradient(110deg,#251a35e8,#17151ee8)}.home-favorites-section .home-empty:before{content:'♡';position:absolute;left:28px;top:30px;font-size:32px;color:#b590eb}.home-favorites-section .product-card:first-child{flex-basis:290px}.home-favorites-section .product-card:first-child .product-img{height:185px}
-.home-game-track{display:flex;gap:12px;overflow:auto;scrollbar-width:none;padding:3px 1px 8px}.home-game-track::-webkit-scrollbar{display:none}.home-game-track a{display:flex;align-items:center;gap:12px;flex:1 0 185px;padding:13px 15px;border:1px solid #ffffff15;border-radius:13px;background:#1c1925ed;font-size:13px;font-weight:650;color:#d6cfdf}.home-game-track a:hover{border-color:#8b5cf6}.home-game-track img,.home-game-icon{width:40px;height:40px;object-fit:cover;border-radius:10px;background:#31213f;display:grid;place-items:center;font-size:25px;color:#c4b5fd}.home-game-track a>span:last-child{margin-left:auto;color:#a88bd8}
+.home-header-categories{font-size:13px;color:#c9c3d7;white-space:nowrap;margin-right:10px}.home-header-categories span{margin-left:8px;color:#9e94b5}.home-header-categories:hover{color:#fff}.home-section-kicker{display:block;font-size:9px;letter-spacing:1.7px;font-weight:750;color:#ad96d2;margin-bottom:7px}.home-text-link{font-size:12px;color:#c9c1d9;white-space:nowrap}.home-text-link:hover{color:#a9dcff}.home-page .section{padding-top:36px;padding-bottom:36px}.home-page .category-card{flex-basis:calc((100% - 80px)/6)}.home-page .category-img{height:205px}.home-page .category-card h3{min-height:58px;font-size:13px}.home-page .products-scroll{gap:18px;padding:4px 2px 12px;scroll-snap-type:x proximity}.home-page .product-card{flex:0 0 230px;scroll-snap-align:start;border-color:#ffffff13;background:#191820;box-shadow:none}.home-page .product-card:hover{border-color:#a8691388;box-shadow:0 10px 32px #0003}.home-page .product-img{height:155px}.home-page .product-body{padding:15px}.home-page .product-body h3{font-size:14px;line-height:1.5;min-height:42px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.home-page .product-price{font-size:21px;margin:12px 0;color:#a9dcff}.home-page .product-seller{flex-wrap:wrap;gap:5px;font-size:11px}.home-page .product-no-rating{font-size:10px;color:#9e96ac;width:100%;padding-left:29px}
+.home-empty{box-sizing:border-box;flex:1;min-width:0;width:100%;padding:28px 30px;border:1px dashed #ffffff21;border-radius:16px;background:#18151ee8;line-height:1.6;color:#b3acbf}.home-empty h3{font-size:17px;letter-spacing:-.3px;color:#f3f0f8;margin:0 0 7px}.home-empty p{font-size:13px;margin:0;max-width:560px}.home-empty a{display:inline-block;margin-top:16px;font-size:12px;font-weight:650;color:#a9dcff}.home-favorites-section .home-empty{position:relative;padding:30px 36px 30px 78px;background:linear-gradient(110deg,#251a35e8,#17151ee8)}.home-favorites-section .home-empty:before{content:'♡';position:absolute;left:28px;top:30px;font-size:32px;color:#b590eb}.home-favorites-section .product-card:first-child{flex-basis:290px}.home-favorites-section .product-card:first-child .product-img{height:185px}
+.home-game-track{display:flex;gap:12px;overflow:auto;scrollbar-width:none;padding:3px 1px 8px}.home-game-track::-webkit-scrollbar{display:none}.home-game-track a{display:flex;align-items:center;gap:12px;flex:1 0 185px;padding:13px 15px;border:1px solid #ffffff15;border-radius:13px;background:#29282eed;font-size:13px;font-weight:650;color:#d6cfdf}.home-game-track a:hover{border-color:#a86913}.home-game-track img,.home-game-icon{width:40px;height:40px;object-fit:cover;border-radius:10px;background:#31213f;display:grid;place-items:center;font-size:25px;color:#a9dcff}.home-game-track a>span:last-child{margin-left:auto;color:#a88bd8}
 .home-review-track{display:flex;gap:18px;overflow:auto;padding:4px 2px 12px;scrollbar-width:thin;scrollbar-color:#50435c transparent}.home-review {
   position: relative;
   box-sizing: border-box;
@@ -20,7 +20,7 @@ body.exp-bg .home-eyebrow,body.exp-bg .hero-tag,body.exp-bg .hero-sub,body.exp-b
   padding: 22px 18px 16px;
   border: 1px solid #ffffff15;
   border-radius: 15px;
-  background: #1a1721ed;
+  background: #25252ded;
   display: flex;
   flex-direction: column;
   text-align: center;
@@ -66,9 +66,9 @@ body.exp-bg .home-eyebrow,body.exp-bg .hero-tag,body.exp-bg .hero-sub,body.exp-b
   line-height: 1.45;
   -webkit-line-clamp: 2;
 }
-.home-review a:focus-visible { outline: 2px solid #c4b5fd; outline-offset: 3px; border-radius: 3px; }
+.home-review a:focus-visible { outline: 2px solid #a9dcff; outline-offset: 3px; border-radius: 3px; }
 .home-loading{font-size:13px;color:#b1a7be;padding:24px}
-.home-roblox{display:grid;grid-template-columns:minmax(240px,.85fr) 1.4fr;min-height:370px;border:1px solid #78539755;border-radius:22px;overflow:hidden;background:linear-gradient(115deg,#2d1746f5,#16151df5)}.home-roblox-art{position:relative;overflow:hidden;min-height:100%}.home-roblox-art img{width:100%;height:100%;object-fit:cover;position:absolute;inset:0;opacity:.6;filter:saturate(.8)}.home-roblox-art:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent,#231632cc)}.home-roblox-art>span{position:absolute;bottom:28px;left:30px;z-index:1;font-size:48px;font-weight:900;letter-spacing:-3px;color:#fff;transform:rotate(-5deg);text-shadow:0 5px 25px #0008}.home-roblox-copy{padding:40px;position:relative}.home-roblox-copy h2{font-size:34px;line-height:1.18;letter-spacing:-1px;color:#f8f5ff;margin:14px 0}.home-roblox-copy p{font-size:13px;line-height:1.8;color:#bab0c9;max-width:440px}.home-roblox-links{display:flex;flex-wrap:wrap;gap:8px;margin:22px 0}.home-roblox-links a{border:1px solid #ffffff1c;padding:8px 11px;border-radius:8px;color:#d7cbe5;font-size:11px;background:#ffffff04}.home-roblox-links a:hover{background:#7c3aed33}.home-roblox-cta{display:inline-flex;align-items:center;gap:40px;padding:12px 17px;border-radius:9px;background:#7c3aed;color:#fff;font-size:12px;font-weight:700}.home-roblox-cta:hover{background:#8b5cf6}.home-page.exp-bg .home-section-kicker,.home-page.exp-bg .home-text-link{color:#e5d5ff;text-shadow:0 2px 8px #000}.home-page .how-steps{border-top:1px solid #ffffff15;padding-top:30px}
+.home-roblox{display:grid;grid-template-columns:minmax(240px,.85fr) 1.4fr;min-height:370px;border:1px solid #78539755;border-radius:22px;overflow:hidden;background:linear-gradient(115deg,#2d1746f5,#16151df5)}.home-roblox-art{position:relative;overflow:hidden;min-height:100%}.home-roblox-art img{width:100%;height:100%;object-fit:cover;position:absolute;inset:0;opacity:.6;filter:saturate(.8)}.home-roblox-art:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent,#231632cc)}.home-roblox-art>span{position:absolute;bottom:28px;left:30px;z-index:1;font-size:48px;font-weight:900;letter-spacing:-3px;color:#fff;transform:rotate(-5deg);text-shadow:0 5px 25px #0008}.home-roblox-copy{padding:40px;position:relative}.home-roblox-copy h2{font-size:34px;line-height:1.18;letter-spacing:-1px;color:#f8f5ff;margin:14px 0}.home-roblox-copy p{font-size:13px;line-height:1.8;color:#bab0c9;max-width:440px}.home-roblox-links{display:flex;flex-wrap:wrap;gap:8px;margin:22px 0}.home-roblox-links a{border:1px solid #ffffff1c;padding:8px 11px;border-radius:8px;color:#d7cbe5;font-size:11px;background:#ffffff04}.home-roblox-links a:hover{background:#84510b33}.home-roblox-cta{display:inline-flex;align-items:center;gap:40px;padding:12px 17px;border-radius:9px;background:var(--zuh-action, #84510b);color:#fff;font-size:12px;font-weight:700}.home-roblox-cta:hover{background:#a86913}.home-page.exp-bg .home-section-kicker,.home-page.exp-bg .home-text-link{color:#e5d5ff;text-shadow:0 2px 8px #000}.home-page .how-steps{border-top:1px solid #ffffff15;padding-top:30px}
 @media(max-width:900px){.home-page .category-card{flex-basis:155px}.home-page .category-img{height:190px}.home-roblox-copy{padding:28px}.home-roblox-copy h2{font-size:28px}.home-header-categories{display:none}}
 @media(max-width:600px){.home-page .section,body.home-page.exp-bg .section{padding:27px 18px}.home-page .section>.container,body.home-page.exp-bg .section>.container{padding-left:0;padding-right:0}.home-page .category-card{flex-basis:136px}.home-page .category-img{height:170px}.home-page .category-card h3{min-height:47px;font-size:11px}.home-section-kicker{font-size:8px;letter-spacing:1.25px;margin-bottom:6px}.home-text-link{font-size:10px}.home-page .product-card{flex-basis:210px}.home-favorites-section .product-card:first-child{flex-basis:240px}.home-page .product-img{height:145px}.home-page .product-body h3{font-size:13px}.home-page .product-price{font-size:19px}.home-empty{padding:23px}.home-empty h3{font-size:15px}.home-empty p{font-size:12px}.home-favorites-section .home-empty{padding:26px 22px}.home-favorites-section .home-empty:before{display:none}.home-game-track{margin-right:-18px;padding-right:18px}.home-game-track a{flex-basis:170px;padding:11px 12px;font-size:12px}.home-review{flex-basis:265px;padding:21px}.home-roblox{grid-template-columns:1fr;border-radius:17px}.home-roblox-art{min-height:150px;max-height:150px}.home-roblox-art:after{background:linear-gradient(0deg,#231632,transparent)}.home-roblox-art>span{font-size:38px;bottom:18px;left:24px}.home-roblox-copy{padding:25px 23px 28px}.home-roblox-copy h2{font-size:29px}.home-roblox-copy p{font-size:12px}.home-roblox-links{gap:7px}.home-roblox-cta{justify-content:space-between;width:100%;box-sizing:border-box}.home-review-track,.home-page .products-scroll{margin-right:-18px;padding-right:18px}}
 
@@ -95,13 +95,13 @@ body.exp-bg .home-eyebrow,body.exp-bg .hero-tag,body.exp-bg .hero-sub,body.exp-b
   justify-content: center;
   flex: 0 0 42px;
   min-height: 34px;
-  border: 1px solid #a78bfa44;
+  border: 1px solid #54bfff44;
   border-radius: 8px;
-  background: #a78bfa15;
+  background: #54bfff15;
   color: #e0d5ff;
   cursor: pointer;
 }
-.home-search-key:hover { background: #a78bfa30; }
+.home-search-key:hover { background: #54bfff30; }
 .home-search-key kbd { font-size: 16px; }
 
 @media (min-width: 901px) {
@@ -112,8 +112,8 @@ body.exp-bg .home-eyebrow,body.exp-bg .hero-tag,body.exp-bg .hero-sub,body.exp-b
     max-width: 770px;
     min-height: 70px;
     padding-inline: 22px 12px;
-    border-color: #a78bfa69;
-    box-shadow: 0 0 0 5px #a78bfa16, 0 12px 30px #0003;
+    border-color: #54bfff69;
+    box-shadow: 0 0 0 5px #54bfff16, 0 12px 30px #0003;
   }
   .home-page .search-box input { font-size: 17px; }
   .home-page .home-shortcuts a { font-size: 14px; padding: 8px 14px; }
@@ -168,9 +168,9 @@ body.exp-bg .home-eyebrow,body.exp-bg .hero-tag,body.exp-bg .hero-sub,body.exp-b
 .home-page .hero .search-box {
   position: relative;
   isolation: isolate;
-  border: 1px solid #7954bb;
-  background: #181326;
-  box-shadow: 0 0 0 1px #a56aff1a;
+  border: 1px solid #4a7796;
+  background: #1c2027;
+  box-shadow: 0 0 0 1px #54bfff1a;
   padding-right: 16px;
 }
 .home-page .hero .search-box::before {
@@ -178,17 +178,17 @@ body.exp-bg .home-eyebrow,body.exp-bg .hero-tag,body.exp-bg .hero-sub,body.exp-b
   position: absolute;
   inset: 6px;
   z-index: -1;
-  background: #292435;
+  background: var(--zuh-panel, #25252d);
   border-radius: 9px;
   pointer-events: none;
 }
 .home-page .hero .search-box:hover,
 .home-page .hero .search-box:focus-within {
-  border-color: #c7aaff;
-  box-shadow: 0 0 10px #a56aff44;
+  border-color: #8fd6ff;
+  box-shadow: 0 0 10px #54bfff44;
 }
 .home-page .hero .search-box input { background: transparent !important; }
-.home-page .hero .search-box input::placeholder { color: #c6bfd3; }
+.home-page .hero .search-box input::placeholder { color: #c5c8d1; }
 .home-category-menu summary {
   display: flex;
   align-items: center;
@@ -202,7 +202,7 @@ body.exp-bg .home-eyebrow,body.exp-bg .hero-tag,body.exp-bg .hero-sub,body.exp-b
 }
 .home-category-menu summary::-webkit-details-marker { display: none; }
 .home-category-menu summary i { display: none; }
-.home-category-menu[open] summary { background: #342449; color: #fff; }
+.home-category-menu[open] summary { background: #303541; color: #fff; }
 .home-category-menu[open] .home-category-chevron { transform: rotate(180deg); }
 .home-category-panel {
   position: absolute;
@@ -215,9 +215,9 @@ body.exp-bg .home-eyebrow,body.exp-bg .hero-tag,body.exp-bg .hero-sub,body.exp-b
   overflow: auto;
   overscroll-behavior: contain;
   padding: 16px;
-  border: 1px solid #624788;
+  border: 1px solid #435f73;
   border-radius: 14px;
-  background: #21192c;
+  background: var(--zuh-panel, #25252d);
   box-shadow: 0 18px 42px #090511aa;
 }
 .home-category-filter {
@@ -228,10 +228,10 @@ body.exp-bg .home-eyebrow,body.exp-bg .hero-tag,body.exp-bg .hero-sub,body.exp-b
   gap: 10px;
   min-height: 54px;
   padding: 0 16px;
-  border: 1px solid #7954bb;
+  border: 1px solid #4a7796;
   border-radius: 12px;
-  color: #c6bfd3;
-  background: #181326;
+  color: #c5c8d1;
+  background: #1c2027;
 }
 .home-category-filter::before {
   content: "";
@@ -239,12 +239,12 @@ body.exp-bg .home-eyebrow,body.exp-bg .hero-tag,body.exp-bg .hero-sub,body.exp-b
   inset: 5px;
   z-index: -1;
   border-radius: 8px;
-  background: #292435;
+  background: var(--zuh-panel, #25252d);
   pointer-events: none;
 }
 .home-category-filter:focus-within {
-  border-color: #bc96ff;
-  box-shadow: 0 0 0 4px #9c65f64d, 0 0 16px #a56aff50;
+  border-color: var(--zuh-focus, #54bfff);
+  box-shadow: 0 0 0 4px #54bfff4d, 0 0 16px #54bfff50;
 }
 #homeCategoryFilter {
   appearance: none;
@@ -258,7 +258,7 @@ body.exp-bg .home-eyebrow,body.exp-bg .hero-tag,body.exp-bg .hero-sub,body.exp-b
   color: #fff;
   font-size: 16px;
 }
-#homeCategoryFilter::placeholder { color: #c6bfd3; }
+#homeCategoryFilter::placeholder { color: #c5c8d1; }
 .home-category-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(164px, 1fr));
@@ -275,14 +275,14 @@ body.exp-bg .home-eyebrow,body.exp-bg .hero-tag,body.exp-bg .hero-sub,body.exp-b
   font-size: 14px;
 }
 .home-category-grid a[hidden] { display: none; }
-.home-category-grid a:hover { background: #39274d; }
+.home-category-grid a:hover { background: #303846; }
 .home-category-grid img { border-radius: 8px; object-fit: cover; flex: none; }
 .home-category-all {
   display: block;
   padding: 12px 8px 2px;
   border-top: 1px solid #ffffff20;
   text-align: center;
-  color: #dbbfff;
+  color: #a9dcff;
   font-size: 14px;
 }
 #homeCategoryEmpty { margin: 12px 0; color: #d0c5da; font-size: 14px; }

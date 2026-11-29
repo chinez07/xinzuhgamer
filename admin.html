@@ -6,14 +6,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Admin | ZuhStore</title>
 <style>
-html { color-scheme: dark; background-color: #0f0f14; }
-:root{--p:#7c3aed;--bg:#0f0f14;--card:#16161f;--text:#f3f4f6;--muted:#9ca3af;--border:#2a2a36}
+html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
+:root{--p:var(--zuh-action, #84510b);--bg:var(--zuh-base, #181719);--card:var(--zuh-panel, #25252d);--text:#f3f4f6;--muted:#9ca3af;--border:var(--zuh-border, #393941)}
 *{box-sizing:border-box;margin:0;padding:0}
 body {
-  font-family:system-ui,sans-serif;background-color: #0f0f14;
+  font-family:system-ui,sans-serif;background-color: var(--zuh-base, #181719);
   background: var(--bg);color:var(--text)}
 .top{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;background:var(--card);border-bottom:1px solid var(--border)}
-.top a{color:#c4b5fd;text-decoration:none}
+.top a{color:#a9dcff;text-decoration:none}
 .wrap{max-width:960px;margin:0 auto;padding:16px}
 .tabs{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
 .tabs button{padding:8px 14px;border-radius:999px;border:1px solid var(--border);background:transparent;color:var(--text);cursor:pointer;font-weight:600}
@@ -25,7 +25,7 @@ body {
 .muted{color:var(--muted);font-size:.85rem}
 .btn{padding:8px 12px;border:0;border-radius:8px;background:var(--p);color:#fff;font-weight:700;cursor:pointer;font-size:.85rem}
 .btn-ghost{background:transparent;border:1px solid var(--border);color:var(--text)}
-.badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:.75rem;background:#2a2a36;text-transform:lowercase}
+.badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:.75rem;background:var(--zuh-border, #393941);text-transform:lowercase}
 .badge-ok{background:#14532d;color:#bbf7d0}
 .badge-wait{background:#713f12;color:#fde68a}
 .err{color:#fca5a5;padding:12px;background:#3f1d1d;border-radius:10px;margin-bottom:10px}
@@ -46,7 +46,7 @@ body {
   } catch(e){}
 })();
 </script>
-<link rel="stylesheet" href="/css/storefront-spacing.css?v=2">
+<link rel="stylesheet" href="/css/storefront-spacing.css?v=graphite-1">
 </head>
 <body data-wide-page="admin">
 <div class="top">

@@ -17,14 +17,14 @@
 .acc-head .check {margin-left:auto;}
 .acc-head.done .chev {margin-left:0;}
 .acc.open .chev {transform:rotate(180deg);}
-.acc-head:focus-visible,.btn:focus-visible,.faq-remove:focus-visible {outline:2px solid #a78bfa;outline-offset:-3px;}
+.acc-head:focus-visible,.btn:focus-visible,.faq-remove:focus-visible {outline:2px solid var(--zuh-focus, #54bfff);outline-offset:-3px;}
 .acc-body {padding:0 22px 22px;}
 .acc.open .acc-body {padding-top:22px;}
 .acc-body > .hint {margin:0 0 18px;line-height:1.6;}
 label {font-size:.9rem;}
 input,select,textarea {font:inherit;min-width:0;}
 input:not([type=checkbox]):not([type=range]):not([type=color]),select {min-height:46px;}
-input:focus,select:focus,textarea:focus {outline:2px solid #a78bfa;outline-offset:2px;}
+input:focus,select:focus,textarea:focus {outline:2px solid var(--zuh-focus, #54bfff);outline-offset:2px;}
 .hint {line-height:1.6;}
 .model-opt {line-height:1.6;padding:18px 12px;}
 .footer-nav {padding-top:8px;}

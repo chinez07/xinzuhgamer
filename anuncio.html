@@ -7,23 +7,23 @@
   <title>Anúncio | ZuhStore</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <style>
-html { color-scheme: dark; background-color: #0f0f14; }
+html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
     :root {
-      --primary: #7c3aed;
-      --primary-soft: rgba(124,58,237,.12);
-      --bg: #0f0f14;
-      --card: #16161f;
+      --primary: var(--zuh-action, #84510b);
+      --primary-soft: rgba(132, 81, 11,.12);
+      --bg: var(--zuh-base, #181719);
+      --card: var(--zuh-panel, #25252d);
       --text: #f3f4f6;
       --muted: #9ca3af;
-      --border: #2a2a36;
+      --border: var(--zuh-border, #393941);
       --ok: #22c55e;
     }
     [data-mode="light"] {
-      --bg: #0f0f14; --card: #16161f; --text: #f3f4f6; --muted: #9ca3af; --border: #2a2a36;
+      --bg: var(--zuh-base, #181719); --card: var(--zuh-panel, #25252d); --text: #f3f4f6; --muted: #9ca3af; --border: var(--zuh-border, #393941);
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-  font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background-color: #0f0f14;
+  font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background-color: var(--zuh-base, #181719);
   background: var(--bg); color: var(--text); }
     a { color: inherit; }
     .top {
@@ -34,7 +34,7 @@ html { color-scheme: dark; background-color: #0f0f14; }
     .logo { display: flex; align-items: center; gap: 8px; text-decoration: none; font-weight: 800; color: var(--text); }
     .logo-i {
       width: 36px; height: 36px; border-radius: 10px;
-      background: linear-gradient(135deg,#7c3aed,#a855f7); color:#fff;
+      background: linear-gradient(135deg,var(--zuh-action, #84510b),#c68832); color:#fff;
       display:flex; align-items:center; justify-content:center;
     }
     .top-actions { display: flex; gap: 8px; align-items: center; }
@@ -48,11 +48,11 @@ html { color-scheme: dark; background-color: #0f0f14; }
     }
     .wrap { max-width: 720px; margin: 0 auto; padding: 16px 14px 80px; }
     .cover {
-      width: 100%; border-radius: 16px; overflow: hidden; background: #1e1b4b;
+      width: 100%; border-radius: 16px; overflow: hidden; background: #2a3040;
       aspect-ratio: 16/10; display:flex; align-items:center; justify-content:center;
     }
     .cover img { width: 100%; height: 100%; object-fit: cover; }
-    .cover-carousel { position: relative; width: 100%; border-radius: 16px; overflow: hidden; background: #1e1b4b; aspect-ratio: 16/10; }
+    .cover-carousel { position: relative; width: 100%; border-radius: 16px; overflow: hidden; background: #2a3040; aspect-ratio: 16/10; }
     .cover-carousel .slides {
       display: flex; width: 100%; height: 100%;
       transition: transform .28s ease; will-change: transform;
@@ -83,7 +83,7 @@ html { color-scheme: dark; background-color: #0f0f14; }
     .badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
     .badge {
       font-size: 0.7rem; font-weight: 700; padding: 3px 8px; border-radius: 6px;
-      background: var(--primary-soft); color: var(--primary); text-transform: none;
+      background: var(--primary-soft); color: var(--zuh-ink-accent, #ffc463); text-transform: none;
     }
     .badge.dim { background: #1d4ed8; color: #fff; }
     .stats {
@@ -136,7 +136,7 @@ html { color-scheme: dark; background-color: #0f0f14; }
     .q-meta { font-size: 0.75rem; color: var(--muted); }
     .q-meta strong { color: var(--text); font-size: 0.88rem; }
     .q-text { margin-top: 4px; font-size: 0.9rem; }
-    .q-reply { margin: 8px 0 0 46px; padding: 10px; background: rgba(124,58,237,.08); border-radius: 10px; }
+    .q-reply { margin: 8px 0 0 46px; padding: 10px; background: rgba(132, 81, 11,.08); border-radius: 10px; }
     .ask-box textarea {
       width: 100%; min-height: 80px; border-radius: 10px; border: 1px solid var(--border);
       background: var(--bg); color: var(--text); padding: 12px; margin: 10px 0; resize: vertical;
@@ -152,10 +152,10 @@ html { color-scheme: dark; background-color: #0f0f14; }
     .rev-item { display: flex; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--border); }
     .rev-item:last-child { border-bottom: none; }
     .seller-card { text-align: center; padding: 20px 16px; }
-    .seller-card .big-av { width:72px;height:72px;border-radius:50%;background:#7c3aed;color:#fff;display:flex;align-items:center;justify-content:center;font-size:1.6rem;font-weight:800;margin:0 auto 10px;overflow:hidden;padding:0; }
+    .seller-card .big-av { width:72px;height:72px;border-radius:50%;background:var(--zuh-action, #84510b);color:#fff;display:flex;align-items:center;justify-content:center;font-size:1.6rem;font-weight:800;margin:0 auto 10px;overflow:hidden;padding:0; }
     .seller-card .big-av img { width:100%; height:100%; object-fit:cover; }
     .seller-card a.name {
-      color: var(--primary); font-weight: 800; font-size: 1.05rem; text-decoration: none;
+      color: var(--zuh-ink-accent, #ffc463); font-weight: 800; font-size: 1.05rem; text-decoration: none;
     }
     .on { display:inline-block; background:#22c55e; color:#fff; font-size:0.65rem; font-weight:800;
       padding:2px 6px; border-radius:999px; margin-left:6px; vertical-align:middle; }
@@ -164,17 +164,17 @@ html { color-scheme: dark; background-color: #0f0f14; }
     .verify-row:last-child { border-bottom: none; }
     .verify-row span:last-child { color: var(--ok); font-weight: 700; }
     .guarantee { text-align: center; padding: 20px; }
-    .guarantee i { font-size: 1.6rem; color: var(--primary); margin-bottom: 8px; }
+    .guarantee i { font-size: 1.6rem; color: var(--zuh-ink-accent, #ffc463); margin-bottom: 8px; }
     .back { display:inline-block; margin-bottom: 12px; color: var(--muted); text-decoration:none; font-size:0.9rem; }
     .loading { text-align:center; padding: 48px 16px; color: var(--muted); }
   
 .dyn-pick { display:flex; flex-direction:column; gap:8px; margin:12px 0; }
 .dyn-pick-item {
-  text-align:left; padding:12px 14px; border-radius:12px; border:1px solid var(--border,#2a2a36);
-  background: var(--card,#16161f); color: var(--text,#f3f4f6); cursor:pointer; width:100%;
+  text-align:left; padding:12px 14px; border-radius:12px; border:1px solid var(--border,var(--zuh-border, #393941));
+  background: var(--card,var(--zuh-panel, #25252d)); color: var(--text,#f3f4f6); cursor:pointer; width:100%;
 }
-.dyn-pick-item:hover:not(:disabled) { border-color:#7c3aed; }
-.dyn-pick-item.is-sel { border-color:#7c3aed; background:rgba(124,58,237,.15); }
+.dyn-pick-item:hover:not(:disabled) { border-color:var(--zuh-action, #84510b); }
+.dyn-pick-item.is-sel { border-color:var(--zuh-action, #84510b); background:rgba(132, 81, 11,.15); }
 .dyn-pick-item.is-out, .dyn-pick-item:disabled { opacity:.45; cursor:not-allowed; }
 .dyn-pick-name { display:block; font-weight:700; font-size:0.95rem; }
 .dyn-pick-meta { display:block; font-size:0.8rem; color:#9ca3af; margin-top:4px; }
@@ -198,12 +198,12 @@ html { color-scheme: dark; background-color: #0f0f14; }
   <link rel="preload" as="image" href="assets/bloxzuh-logo.png" fetchpriority="high">
   <link rel="icon" type="image/png" href="assets/bloxzuh-favicon.png">
   <link rel="stylesheet" href="css/brand.css">
-  <link rel="stylesheet" href="css/ad-frame.css?v=5">
-  <link rel="stylesheet" href="css/ad-layout.css?v=faq-2">
-  <link rel="stylesheet" href="/css/cart.css?v=2">
+  <link rel="stylesheet" href="css/ad-frame.css?v=graphite-1">
+  <link rel="stylesheet" href="css/ad-layout.css?v=graphite-1">
+  <link rel="stylesheet" href="/css/cart.css?v=graphite-1">
 <link rel="stylesheet" href="/css/review-reputation.css?v=2">
 <script src="/js/review-reputation.js?v=2"></script>
-<link rel="stylesheet" href="/css/storefront-spacing.css?v=2">
+<link rel="stylesheet" href="/css/storefront-spacing.css?v=graphite-1">
 </head>
 <body data-wide-page="anuncio">
   <div class="top">

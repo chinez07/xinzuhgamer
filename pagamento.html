@@ -7,15 +7,15 @@
   <title>Pagamento Pix | ZuhStore</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <style>
-html { color-scheme: dark; background-color: #0f0f14; }
-    :root { --p:#7c3aed; --bg:#0f0f14; --card:#16161f; --text:#f3f4f6; --muted:#9ca3af; --border:#2a2a36; }
+html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
+    :root { --p:var(--zuh-action, #84510b); --bg:var(--zuh-base, #181719); --card:var(--zuh-panel, #25252d); --text:#f3f4f6; --muted:#9ca3af; --border:var(--zuh-border, #393941); }
     *{box-sizing:border-box;margin:0;padding:0}
     body {
-  font-family:system-ui,sans-serif;background-color: #0f0f14;
+  font-family:system-ui,sans-serif;background-color: var(--zuh-base, #181719);
   background: var(--bg);color:var(--text)}
     .top{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:var(--card);border-bottom:1px solid var(--border)}
     .logo{display:flex;align-items:center;gap:8px;text-decoration:none;color:#fff;font-weight:800}
-    .logo-i{width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,#7c3aed,#a855f7);display:flex;align-items:center;justify-content:center}
+    .logo-i{width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,var(--zuh-action, #84510b),#c68832);display:flex;align-items:center;justify-content:center}
     .wrap{max-width:520px;margin:0 auto;padding:20px 14px 60px}
     .box{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:18px;margin-bottom:14px}
     h1{font-size:1.25rem;margin-bottom:8px}
@@ -23,15 +23,15 @@ html { color-scheme: dark; background-color: #0f0f14; }
     .qr{width:220px;height:220px;margin:16px auto;background:#fff;border-radius:12px;display:flex;align-items:center;justify-content:center;padding:12px}
     .qr img{width:100%;height:100%;object-fit:contain}
     .copy{display:flex;gap:8px;margin-top:12px}
-    .copy input{flex:1;padding:10px;border-radius:8px;border:1px solid var(--border);background:#0f0f14;color:var(--text);font-size:0.7rem}
+    .copy input{flex:1;padding:10px;border-radius:8px;border:1px solid var(--border);background:var(--zuh-base, #181719);color:var(--text);font-size:0.7rem}
     .btn{padding:12px 14px;border:none;border-radius:10px;background:var(--p);color:#fff;font-weight:700;cursor:pointer}
     .btn-ghost{background:transparent;border:1px solid var(--border);color:var(--text)}
     .ok{color:#4ade80;font-weight:700;text-align:center;margin-top:12px}
     .exp{color:#f87171;font-weight:800;text-align:center;font-size:1.1rem;margin:12px 0}
     .timer{
       text-align:center;margin:12px 0 4px;padding:12px;border-radius:12px;
-      background:rgba(124,58,237,.12);border:1px solid rgba(124,58,237,.35);
-      font-weight:800;font-size:1.35rem;letter-spacing:0.04em;color:#c4b5fd;
+      background:rgba(132, 81, 11,.12);border:1px solid rgba(132, 81, 11,.35);
+      font-weight:800;font-size:1.35rem;letter-spacing:0.04em;color:#a9dcff;
     }
     .timer.warn{background:rgba(245,158,11,.12);border-color:rgba(245,158,11,.4);color:#fbbf24}
     .timer.danger{background:rgba(239,68,68,.12);border-color:rgba(239,68,68,.4);color:#f87171}
@@ -55,7 +55,7 @@ html { color-scheme: dark; background-color: #0f0f14; }
   <link rel="preload" as="image" href="assets/bloxzuh-logo.png" fetchpriority="high">
   <link rel="icon" type="image/png" href="assets/bloxzuh-favicon.png">
   <link rel="stylesheet" href="css/brand.css">
-<link rel="stylesheet" href="/css/storefront-spacing.css?v=2">
+<link rel="stylesheet" href="/css/storefront-spacing.css?v=graphite-1">
 </head>
 <body data-wide-page="pagamento">
   <div class="top">
