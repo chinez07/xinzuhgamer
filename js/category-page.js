@@ -38,7 +38,7 @@
   function artworkSource(value) {
     var experience=Object.hasOwn(experienceCovers,value)?experienceCovers[value]:'';
     var illustration=Object.hasOwn(productIllustrations,value)?productIllustrations[value]:'';
-    return value==='Robux'?'/assets/roblox-experiences/robux-gold.png':
+    return value==='Robux'?'/assets/roblox-experiences/robux-silver.png':
       experience?'/assets/roblox-experiences/'+experience+'.png':
       illustration?'/assets/product-art/'+illustration+'.svg?v=2':'';
   }

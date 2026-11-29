@@ -5,7 +5,7 @@ const defaults={cat:'roblox',q:'',product:'',experience:'',min:'',max:'',sort:'r
 test('a imagem do cabeçalho acompanha a experiência ou o produto selecionado',()=>{
   assert.equal(page.headerArtwork(defaults),'/assets/categorias/roblox.jpg');
   assert.equal(page.headerArtwork({...defaults,product:'Conta',experience:'Blox Fruits'}),'/assets/roblox-experiences/fruits.png');
-  assert.equal(page.headerArtwork({...defaults,product:'Robux',experience:'Blox Fruits'}),'/assets/roblox-experiences/robux-gold.png');
+  assert.equal(page.headerArtwork({...defaults,product:'Robux',experience:'Blox Fruits'}),'/assets/roblox-experiences/robux-silver.png');
   assert.equal(page.headerArtwork({...defaults,cat:'freefire',product:'Diamantes',experience:'Blox Fruits'}),'/assets/product-art/diamantes.svg?v=2');
   assert.equal(page.headerArtwork({...defaults,cat:'',product:'desconhecido'}),'');
 });

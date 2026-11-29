@@ -19,5 +19,5 @@ body.category-page.exp-bg .category-identity h1,body.category-page.exp-bg .categ
   object-fit: cover;
   border-radius: 4px;
 }
-.listing-option-icon.robux-cover { object-fit: contain; background: #343021; }
-.category-emblem img.robux-cover { object-fit: contain; padding: 8px; background: #343021; }
+.listing-option-icon.robux-cover,
+.category-emblem img.robux-cover { object-fit: contain; background: #000; }

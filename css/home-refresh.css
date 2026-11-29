@@ -310,8 +310,7 @@ body.exp-bg .home-eyebrow,body.exp-bg .hero-tag,body.exp-bg .hero-sub,body.exp-b
 }
 .home-roblox-links .robux-cover {
   object-fit: contain;
-  padding: 10%;
-  background: radial-gradient(circle, #594826, #251e2f 74%);
+  background: #000;
 }
 .home-roblox-links a {
   grid-template-rows: auto 1fr;
