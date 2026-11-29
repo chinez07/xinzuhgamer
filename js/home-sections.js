@@ -110,7 +110,37 @@
       });
     }catch(error){empty(container,'Avaliações dos compradores','Consulte as avaliações na página de cada vendedor.');}
   }
+  function wireCategoryMenu() {
+    var menu = document.getElementById('homeCategoryMenu');
+    if (!menu) return;
+    var trigger = menu.querySelector('summary');
+    var filter = document.getElementById('homeCategoryFilter');
+    var links = Array.from(document.querySelectorAll('#homeCategoryGrid a'));
+    var empty = document.getElementById('homeCategoryEmpty');
+    var normalize = function (text) {
+      return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+    };
+    filter.addEventListener('input', function () {
+      var query = normalize(filter.value);
+      links.forEach(function (link) { link.hidden = !normalize(link.textContent).includes(query); });
+      empty.hidden = links.some(function (link) { return !link.hidden; });
+    });
+    document.addEventListener('pointerdown', function (event) {
+      if (menu.open && !menu.contains(event.target)) menu.open = false;
+    });
+    menu.addEventListener('focusout', function (event) {
+      if (event.relatedTarget && !menu.contains(event.relatedTarget)) menu.open = false;
+    });
+    menu.addEventListener('keydown', function (event) {
+      if (event.key !== 'Escape' || !menu.open) return;
+      event.preventDefault();
+      menu.open = false;
+      trigger.focus();
+    });
+  }
+
   function boot(){
+    wireCategoryMenu();
     refreshShortcuts();setInterval(function(){if(!document.hidden)refreshShortcuts();},300000);
     document.querySelectorAll('[data-home-scroll]').forEach(function(button){button.addEventListener('click',function(){var track=document.getElementById(button.dataset.homeScroll);if(track)track.scrollBy({left:Number(button.dataset.direction)*(track.clientWidth*.8),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});});});
     root.addEventListener('bloxzuh:home-ready',function(){renderFavorites();renderPopular();});
