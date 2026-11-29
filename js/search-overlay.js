@@ -122,8 +122,8 @@
   }
 
   function categoryIcon(id) {
-    var symbols = {roblox:'roblox.svg', freefire:'free-fire.svg', valorant:'valorant.svg'};
-    return '/assets/icons/' + (Object.hasOwn(symbols,id) ? symbols[id] : 'category-' + id + '.svg');
+    var covers = {outros:'outros-jogos-v3.png', premium:'assinaturas.jpg'};
+    return '/assets/categorias/' + (Object.hasOwn(covers,id) ? covers[id] : id + '.jpg');
   }
 
   function showEmpty() {

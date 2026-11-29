@@ -39,6 +39,28 @@
     'Valorant Points':'coin', 'Riot Points':'coin', 'V-Bucks':'coin',
     'Moedas':'coin', 'Skin':'skin', 'Assinatura':'subscription', 'Gift card':'gift'
   };
+  var experienceCovers = {
+    'Blox Fruits':'fruits', 'Grow a Garden':'garden', 'Brookhaven':'brookhaven',
+    'Adopt Me':'adopt', 'Pet Simulator':'pet', 'Murder Mystery 2':'mystery', 'Blade Ball':'blade'
+  };
+  function optionArtwork(value) {
+    if(Object.hasOwn(experienceCovers,value)){
+      var cover=document.createElement('img');
+      cover.className='listing-option-icon';
+      cover.src='/assets/roblox-experiences/'+experienceCovers[value]+'.png';
+      cover.alt='';
+      cover.loading='lazy';
+      return cover;
+    }
+    var icon=Object.hasOwn(optionIcons,value)?optionIcons[value]:'outros';
+    var svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    var use=document.createElementNS('http://www.w3.org/2000/svg','use');
+    svg.setAttribute('class','listing-option-icon');
+    svg.setAttribute('aria-hidden','true');
+    use.setAttribute('href','/assets/icons/roblox-subcategories.svg?v=game-icons-1#'+icon);
+    svg.append(use);
+    return svg;
+  }
   function renderOptions(container,select){
     var options=Array.from(select.options),key=JSON.stringify(options.map(function(option){return option.value;}));
     if(container.dataset.options!==key){
@@ -47,14 +69,7 @@
         var button=document.createElement('button');
         button.type='button';
         button.dataset.value=option.value;
-        var icon=Object.hasOwn(optionIcons,option.value)?optionIcons[option.value]:'outros';
-        var svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
-        var use=document.createElementNS('http://www.w3.org/2000/svg','use');
-        svg.setAttribute('class','listing-option-icon');
-        svg.setAttribute('aria-hidden','true');
-        use.setAttribute('href','/assets/icons/roblox-subcategories.svg?v=game-icons-1#'+icon);
-        svg.append(use);
-        button.append(svg,option.value||'Todos');
+        button.append(optionArtwork(option.value),option.value||'Todos');
         button.onclick=function(){selectValue(select.id,option.value);};
         container.append(button);
       });

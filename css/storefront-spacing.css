@@ -19,10 +19,25 @@
 
   body[data-wide-page="compras"] .wrap,
   body[data-wide-page="vendas"] .wrap,
-  body[data-wide-page="notificacoes"] .wrap {
+  body[data-wide-page="notificacoes"] .wrap,
+  body[data-wide-page="admin"] .wrap,
+  body:is([data-wide-page="ajuda"], [data-wide-page="atualizacoes"], [data-wide-page="suporte"], [data-wide-page="termos"], [data-wide-page="privacidade"], [data-wide-page="reembolso"], [data-wide-page="plano-max"], [data-wide-page="niveis"], [data-wide-page="revisao-anuncios"]) .shell {
     box-sizing: border-box;
     width: 100%;
     max-width: 1320px;
+    padding-inline: clamp(28px, 4vw, 64px);
+  }
+
+  body[data-wide-page="checkout"] .wrap,
+  body[data-wide-page="pagamento"] .wrap,
+  body[data-wide-page="conta"] .conta-page,
+  body[data-wide-page="config-pix"] {
+    max-width: 760px;
+    padding-inline: 36px;
+  }
+
+  body:is([data-wide-page="login"], [data-wide-page="cadastro"], [data-wide-page="conta"]) .header .container {
+    max-width: 1680px;
     padding-inline: clamp(28px, 4vw, 64px);
   }
 }
@@ -32,4 +47,39 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 24px;
   }
+}
+
+body[data-wide-page="index"] .home-shortcuts img { object-fit: cover; border-radius: 5px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  body[data-wide-page] { animation: storefront-page-in 240ms ease-out; }
+
+  :is(.product-card, .category-card, .card[href], .home-review, .info-card, .cart-item, .order-card,
+      .home-shortcuts a, .home-game-track a, .home-roblox-links a, .home-category-grid a,
+      .bz-item, .listing-option, .listing-option-icon, .community-nav a, .header-icon-btn,
+      .listing-sidebar button, #categoryQuickLinks button, #categoryProducts button,
+      #categoryExperiences button) {
+    transition: translate 160ms ease, scale 160ms ease;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    :is(.product-card, .category-card, .info-card, .cart-item, .order-card,
+        .home-shortcuts a, .home-game-track a, .home-roblox-links a, .home-category-grid a,
+        .bz-item, .community-nav a, .header-icon-btn, #categoryQuickLinks button,
+        #categoryProducts button, #categoryExperiences button):hover {
+      translate: 0 -2px;
+    }
+  }
+
+  :is(.product-card a, .category-card, .card[href], .home-review a, .home-shortcuts a, .home-game-track a,
+      .home-roblox-links a, .home-category-grid a, .bz-item, .community-nav a,
+      .header-icon-btn, #categoryQuickLinks button, #categoryProducts button,
+      #categoryExperiences button):active {
+    scale: .98;
+  }
+}
+
+@keyframes storefront-page-in {
+  from { opacity: .7; }
+  to { opacity: 1; }
 }

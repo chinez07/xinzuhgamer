@@ -29,7 +29,7 @@ test('resposta lenta anterior não substitui a pesquisa mais recente',async()=>{
  let finish,calls=0;const s=context(()=>++calls===1?new Promise(r=>finish=r):Promise.resolve([]));
  const old=s.c.runSearch('antigo');await s.c.runSearch('roblox');const latest=s.body.innerHTML;
  assert.match(latest,/categoria\/roblox/);
- assert.ok(latest.includes('/assets/icons/roblox.svg'));
+ assert.ok(latest.includes('/assets/categorias/roblox.jpg'));
  finish([{title:'antigo',status:'ativo',id:'old'}]);await old;
  assert.equal(s.body.innerHTML,latest);
 });

@@ -23,3 +23,4 @@ body.category-page.exp-bg .category-identity h1,body.category-page.exp-bg .categ
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+img.listing-option-icon { object-fit: cover; border-radius: 4px; }
