@@ -18,6 +18,7 @@ test('a imagem do cabeçalho acompanha a experiência ou o produto selecionado',
   assert.equal(page.headerArtwork({...defaults,product:'Conta',experience:'Blox Fruits'}),'/assets/roblox-experiences/fruits.png');
   assert.equal(page.headerArtwork({...defaults,product:'Robux',experience:'Blox Fruits'}),'/assets/roblox-experiences/robux-silver.png');
   assert.equal(page.headerArtwork({...defaults,cat:'freefire',product:'Diamantes',experience:'Blox Fruits'}),'/assets/product-art/diamantes-free-fire.webp');
+  assert.equal(page.headerArtwork({...defaults,cat:'valorant',product:'Valorant Points'}),'/assets/product-art/valorant-points.webp');
   assert.equal(page.headerArtwork({...defaults,cat:'',product:'desconhecido'}),'');
 });
 test('links preservam filtros e textos em português ao compartilhar e recarregar',()=>{
