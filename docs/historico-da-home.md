@@ -4,6 +4,8 @@ O código da loja fica no repositório `chinez07/xinzuhgamer`. O Cloudflare Page
 
 ## Mudanças acordadas
 
+- **Espaçamento das abas.** Cabeçalhos e áreas de navegação internas se alinham à largura da home a partir de 901 px. Favoritos e categorias usam cartões maiores no computador e duas colunas no celular. Login, cadastro e pagamentos têm campos alinhados e largura adequada à leitura.
+
 - **Paleta da ZuhStore.** Grafite `#181719` no fundo, âmbar `#84510B` nas ações principais e azul elétrico `#54BFFF` na busca e no foco.
 
 - **Arte dos atalhos de produtos.** O Robux usa a moeda prateada enviada pelo dono da loja. Cada tipo de produto e cada atalho genérico tem uma ilustração própria. As experiências usam suas miniaturas individuais. O cabeçalho acompanha a experiência ou o produto escolhido.

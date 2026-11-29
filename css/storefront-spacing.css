@@ -1,4 +1,9 @@
-@media (min-width: 1200px) {
+:root {
+  --zuh-content-width: 1680px;
+  --zuh-page-gutter: clamp(24px, 4vw, 64px);
+}
+
+@media (min-width: 901px) {
   body[data-wide-page="anuncios"] .container,
   body[data-wide-page="categorias"] .wrap,
   body[data-wide-page="favoritos"] .wrap,
@@ -10,22 +15,22 @@
   body[data-wide-page="carrinho"] .shell,
   body[data-wide-page="carrinho"] .cart-page,
   body[data-wide-page="pedido"] .order-layout,
-  body[data-wide-page="anunciar"] .wrap {
+  body[data-wide-page="anunciar"] .wrap,
+  body:is([data-wide-page="ajuda"], [data-wide-page="atualizacoes"], [data-wide-page="suporte"], [data-wide-page="termos"], [data-wide-page="privacidade"], [data-wide-page="reembolso"], [data-wide-page="plano-max"], [data-wide-page="niveis"], [data-wide-page="revisao-anuncios"]) .shell {
     box-sizing: border-box;
     width: 100%;
-    max-width: 1680px;
-    padding-inline: clamp(28px, 4vw, 64px);
+    max-width: var(--zuh-content-width);
+    padding-inline: var(--zuh-page-gutter);
   }
 
   body[data-wide-page="compras"] .wrap,
   body[data-wide-page="vendas"] .wrap,
   body[data-wide-page="notificacoes"] .wrap,
-  body[data-wide-page="admin"] .wrap,
-  body:is([data-wide-page="ajuda"], [data-wide-page="atualizacoes"], [data-wide-page="suporte"], [data-wide-page="termos"], [data-wide-page="privacidade"], [data-wide-page="reembolso"], [data-wide-page="plano-max"], [data-wide-page="niveis"], [data-wide-page="revisao-anuncios"]) .shell {
+  body[data-wide-page="admin"] .wrap {
     box-sizing: border-box;
     width: 100%;
     max-width: 1320px;
-    padding-inline: clamp(28px, 4vw, 64px);
+    padding-inline: var(--zuh-page-gutter);
   }
 
   body[data-wide-page="checkout"] .wrap,
@@ -37,9 +42,32 @@
   }
 
   body:is([data-wide-page="login"], [data-wide-page="cadastro"], [data-wide-page="conta"]) .header .container {
-    max-width: 1680px;
-    padding-inline: clamp(28px, 4vw, 64px);
+    max-width: var(--zuh-content-width);
+    padding-inline: var(--zuh-page-gutter);
   }
+
+  body[data-wide-page] > .top,
+  body[data-wide-page] > .order-top {
+    padding-inline: max(var(--zuh-page-gutter), calc((100% - var(--zuh-content-width)) / 2 + var(--zuh-page-gutter)));
+  }
+
+  body:is([data-wide-page="login"], [data-wide-page="cadastro"]) .auth-card {
+    max-width: 520px;
+    padding: 36px 40px;
+  }
+
+  body:is([data-wide-page="compras"], [data-wide-page="vendas"], [data-wide-page="notificacoes"], [data-wide-page="categorias"], [data-wide-page="favoritos"]) .wrap {
+    padding-block: 36px 64px;
+  }
+
+  body[data-wide-page="favoritos"] .grid {
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 22px;
+  }
+  body[data-wide-page="favoritos"] .product-img { height: clamp(150px, 12vw, 200px); }
+  body[data-wide-page="favoritos"] .product-body { padding: 16px; }
+  body[data-wide-page="categorias"] .grid { gap: 22px; }
+  body[data-wide-page="categorias"] .search-wrap { max-width: 560px; }
 }
 
 @media (min-width: 1440px) {
@@ -47,6 +75,33 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 24px;
   }
+  body[data-wide-page="categorias"] .grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  body[data-wide-page="loja"] .max-store-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 22px; }
+}
+
+@media (max-width: 600px) {
+  body[data-wide-page="categorias"] .grid,
+  body[data-wide-page="favoritos"] .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  body[data-wide-page="favoritos"] .product-card { min-width: 0; overflow-wrap: anywhere; }
+  body[data-wide-page="favoritos"] .product-img { height: auto; aspect-ratio: 4 / 3; }
+  body[data-wide-page="anuncios"] .listing-tools { flex-wrap: wrap; }
+  body[data-wide-page="anuncios"] .listing-search { min-width: min(100%, 180px); }
+  body:is([data-wide-page="login"], [data-wide-page="cadastro"]) .auth-page { padding: 24px 16px; }
+  body:is([data-wide-page="login"], [data-wide-page="cadastro"]) .auth-card { box-sizing: border-box; padding: 24px 18px; }
+  body[data-wide-page="painel"] .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  body[data-wide-page="painel"] .stat-card { min-width: 0; overflow-wrap: anywhere; }
+  body[data-wide-page] > .top { gap: 8px; }
+}
+
+@media (max-width: 380px) {
+  body[data-wide-page="painel"] .stats-grid { grid-template-columns: minmax(0, 1fr); }
+  body[data-wide-page="anuncio"] > .top { padding-inline: 10px; }
+  body[data-wide-page="anuncio"] .top-actions { gap: 4px; }
+  body[data-wide-page="anuncio"] .top-actions .icon-btn { width: 34px; height: 38px; }
+  body[data-wide-page="anuncio"] .top-actions .btn-announce { padding-inline: 9px; }
 }
 
 body[data-wide-page="index"] .home-shortcuts img { object-fit: cover; border-radius: 5px; }
