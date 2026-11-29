@@ -36,6 +36,7 @@
     'Gift card':'gift'
   };
   function artworkSource(value, category) {
+    if(value==='V-Bucks'&&category==='fortnite')return '/assets/product-art/vbucks-fortnite.webp';
     if(value==='Diamantes'&&category==='freefire')return '/assets/product-art/diamantes-free-fire.webp?v=2';
     if(value==='Valorant Points'&&category==='valorant')return '/assets/product-art/valorant-points.webp?v=2';
     if(value==='Conta'&&category==='roblox')return '/assets/roblox-experiences/contas-roblox.webp';
