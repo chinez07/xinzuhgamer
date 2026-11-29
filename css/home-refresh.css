@@ -299,3 +299,19 @@ body.exp-bg .home-eyebrow,body.exp-bg .hero-tag,body.exp-bg .hero-sub,body.exp-b
   .home-category-chevron { display: none; }
   .home-category-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+.home-roblox-links a:has(.roblox-experience-cover) { padding: 4px 4px 8px; }
+.home-roblox-links .roblox-experience-cover {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 8px;
+}
+.home-roblox-links a {
+  grid-template-rows: auto 1fr;
+  align-items: center;
+}
+@media (max-width: 600px) {
+  .home-roblox-links { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

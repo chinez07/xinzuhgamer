@@ -4,6 +4,8 @@ O código da loja fica no repositório `chinez07/xinzuhgamer`. O Cloudflare Page
 
 ## Mudanças acordadas
 
+- **Capas do Roblox e largura das páginas internas.** Sete experiências usam miniaturas do próprio Roblox. No celular, os atalhos do Roblox ficam em três colunas. No computador, o espaçamento mais amplo também se aplica às páginas de navegação, anúncios, perfis, loja, painel e pedidos.
+
 - **Página inicial.** Layout mais largo no computador, seções com mais espaço e capas maiores. Na seção Roblox, 14 atalhos com ícones próprios levam a filtros por produto ou experiência.
 - **Busca principal.** Sugestões alternam enquanto o campo está vazio e inativo. A tecla `/` abre a busca. O painel espera o CSS carregar para evitar o piscar e abre alinhado à barra. A moldura roxa é discreta no repouso e acende quando a busca está ativa.
 - **Categorias.** O botão no cabeçalho abre um painel flutuante com ícones, busca por nome e um link para a página completa. A busca interna usa a mesma moldura da busca principal.

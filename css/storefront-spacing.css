@@ -1,0 +1,35 @@
+@media (min-width: 1200px) {
+  body[data-wide-page="anuncios"] .container,
+  body[data-wide-page="categorias"] .wrap,
+  body[data-wide-page="favoritos"] .wrap,
+  body[data-wide-page="anuncio"] #page.wrap,
+  body[data-wide-page="perfil"] .wrap,
+  body[data-wide-page="loja"] .shell,
+  body[data-wide-page="painel"] .header .container,
+  body[data-wide-page="painel"] .painel-layout,
+  body[data-wide-page="carrinho"] .shell,
+  body[data-wide-page="carrinho"] .cart-page,
+  body[data-wide-page="pedido"] .order-layout,
+  body[data-wide-page="anunciar"] .wrap {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 1680px;
+    padding-inline: clamp(28px, 4vw, 64px);
+  }
+
+  body[data-wide-page="compras"] .wrap,
+  body[data-wide-page="vendas"] .wrap,
+  body[data-wide-page="notificacoes"] .wrap {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 1320px;
+    padding-inline: clamp(28px, 4vw, 64px);
+  }
+}
+
+@media (min-width: 1440px) {
+  body[data-wide-page="anuncios"] .products-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 24px;
+  }
+}

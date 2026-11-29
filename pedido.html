@@ -1,7 +1,8 @@
 <!DOCTYPE html>
 <html lang="pt-BR" data-mode="dark"><head>
   <script src="/js/routes.js?v=1"></script><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Pedido | ZuhStore</title><link rel="icon" href="assets/bloxzuh-favicon.png"><link rel="stylesheet" href="css/order-chat.css?v=review-votes-1"><link rel="stylesheet" href="/css/review-reputation.css?v=2">
-</head><body>
+<link rel="stylesheet" href="/css/storefront-spacing.css?v=1">
+</head><body data-wide-page="pedido">
 <header class="order-top"><a href="index.html" class="order-logo"><img src="assets/bloxzuh-logo.png" alt="" width="36" height="36">ZuhStore</a><a href="compras.html">Minhas negociações</a></header>
 <main class="order-layout" id="orderApp" hidden>
 <aside class="order-summary"><details id="summaryDetails" open><summary>Resumo do pedido <span id="orderCode"></span></summary><div class="summary-content"><img id="orderCover" alt="Capa do produto" hidden><h1 id="orderTitle"></h1><p id="orderStatus" class="status-tag"></p><dl id="orderFacts"></dl><a id="adLink" href="anuncios.html">Ver anúncio</a><div id="orderActions" class="action-stack"></div><p id="orderNotice" class="muted"></p></div></details><section id="reviewBox" class="support-card" hidden><h2 id="reviewTitle">Avaliar negociação</h2><form id="reviewForm"><fieldset class="review-choices"><legend>Como foi a negociação?</legend><label><input type="radio" name="reviewVote" value="positive" required><span class="review-vote review-vote-positive">Positiva</span></label><label><input type="radio" name="reviewVote" value="negative" required><span class="review-vote review-vote-negative">Negativa</span></label></fieldset><label>Comentário<textarea id="reviewComment" maxlength="500" rows="3"></textarea></label><button type="submit">Enviar avaliação</button></form><p id="reviewResult" role="status"></p></section></aside>
