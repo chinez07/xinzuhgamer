@@ -30,7 +30,7 @@
 .ad-frame-editor .ad-frame-caption {text-align:center; font-size:.8rem;}
 .ad-frame-links {display:flex; flex-wrap:wrap; align-items:center; gap:12px;}
 .ad-frame-links a {color:#a9dcff;}
-.ad-frame-upload {margin-top:16px; padding:14px; border:1px dashed #6d568f; border-radius:12px;}
+.ad-frame-upload {margin-top:16px; padding:14px; border:1px dashed #6b9dbd; border-radius:12px;}
 .ad-frame-upload input[type="file"] {max-width:100%; font-size:.85rem;}
 .ad-frame-upload .ad-frame-fields {margin-top:14px;}
 .ad-frame-stage {position:relative; isolation:isolate; padding:20px 10px; margin-top:16px; border-radius:18px; overflow:hidden;}

@@ -503,7 +503,7 @@ img { max-width: 100%; display: block; }
 .cat-valorant { background: linear-gradient(135deg, #ff4655, #0f1923); color: #fff; }
 .cat-freefire { background: linear-gradient(135deg, #f39c12, #e67e22); color: #fff; }
 .cat-genshin { background: linear-gradient(135deg, #5dade2, #2e86ab); color: #fff; }
-.cat-fortnite { background: linear-gradient(135deg, #9b59b6, #8e44ad); color: #fff; }
+.cat-fortnite { background: linear-gradient(135deg, #6b9dbd, #6b9dbd); color: #fff; }
 .cat-lol { background: linear-gradient(135deg, #3498db, #2980b9); color: #fff; }
 .cat-cs2 { background: linear-gradient(135deg, #e67e22, #d35400); color: #fff; }
 .cat-steam { background: linear-gradient(135deg, #2c3e50, #1a252f); color: #fff; }
@@ -1378,9 +1378,9 @@ img { max-width: 100%; display: block; }
     @media(max-width:560px){.seller-dashboard-heading{padding:18px}.seller-welcome{gap:12px}.seller-avatar-wrap{width:56px;height:56px;flex-basis:56px}.seller-profile-link{width:100%}}
   </style>
   <link rel="stylesheet" href="css/painel-settings.css?v=graphite-1">
-<link rel="stylesheet" href="/css/review-reputation.css?v=2">
+<link rel="stylesheet" href="/css/review-reputation.css?v=graphite-2">
 <script src="/js/review-reputation.js?v=2"></script>
-<link rel="stylesheet" href="/css/storefront-spacing.css?v=graphite-1">
+<link rel="stylesheet" href="/css/storefront-spacing.css?v=graphite-2">
 </head>
 <body data-wide-page="painel">
   <header class="header">
@@ -1568,9 +1568,9 @@ img { max-width: 100%; display: block; }
   <script src="js/firebase-auth.js?v=privacy-chat-1"></script>
   <script src="js/max-client.js?v=max-benefits-2"></script>
   <script src="/js/background-settings.js?v=2"></script>
-  <script src="/js/experimental.js?v=backgrounds-3"></script>
+  <script src="/js/experimental.js?v=graphite-2"></script>
   <script src="js/content-policy.js?v=moderation-queue-3"></script><script src="js/ad-catalog.js?v=moderation-queue-3"></script><script src="js/ad-moderation.js?v=moderation-queue-3"></script><script src="js/firestore-db.js?v=privacy-chat-1"></script>
-  <script src="js/photos.js?v=privacy-chat-1"></script>
+  <script src="js/photos.js?v=graphite-2"></script>
   <script src="js/notificacoes.js"></script>
   <script src="js/painel-settings.js?v=settings-1"></script>
   <script>
@@ -1699,7 +1699,7 @@ img { max-width: 100%; display: block; }
         var nm = s.buyer || 'Comprador';
         var av = s.buyerPhoto
           ? ('<img src="'+escapeHtml(s.buyerPhoto)+'" alt="" style="width:40px;height:40px;border-radius:50%;object-fit:cover;flex-shrink:0">')
-          : ('<div style="width:40px;height:40px;border-radius:50%;background:#7c3aed;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0">'+escapeHtml((nm||'?').charAt(0).toUpperCase())+'</div>');
+          : ('<div style="width:40px;height:40px;border-radius:50%;background:#84510b;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0">'+escapeHtml((nm||'?').charAt(0).toUpperCase())+'</div>');
         return '<a class="sale-item" href="pedido.html?id='+encodeURIComponent(s.id)+'" style="display:flex;gap:12px;align-items:center;text-decoration:none;color:inherit">' +
           av +
           '<div style="flex:1;min-width:0"><strong>' + escapeHtml(s.title) + '</strong><br>' +
@@ -1833,7 +1833,7 @@ img { max-width: 100%; display: block; }
         var uid = r.buyerUid || r.fromUid || '';
         var av = ph
           ? ('<img src="'+escapeHtml(ph)+'" alt="" style="width:40px;height:40px;border-radius:50%;object-fit:cover">')
-          : ('<div style="width:40px;height:40px;border-radius:50%;background:#7c3aed;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700">'+escapeHtml((nm||'?').charAt(0).toUpperCase())+'</div>');
+          : ('<div style="width:40px;height:40px;border-radius:50%;background:#84510b;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700">'+escapeHtml((nm||'?').charAt(0).toUpperCase())+'</div>');
         var nameLink = uid
           ? ('<a href="perfil.html?uid='+encodeURIComponent(uid)+'" style="color:inherit;font-weight:700;text-decoration:none">'+escapeHtml(nm)+'</a>')
           : ('<strong>'+escapeHtml(nm)+'</strong>');

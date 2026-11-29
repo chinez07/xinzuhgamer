@@ -82,7 +82,7 @@ window.BloxzuhPhotos = (function () {
       return '<span class="bz-av" style="width:' + size + 'px;height:' + size + 'px;border-radius:50%;overflow:hidden;display:inline-flex;flex-shrink:0;background:#2a2a36">' +
         '<img src="' + String(photo).replace(/"/g, '') + '" alt="" style="width:100%;height:100%;object-fit:cover;display:block" onerror="this.parentNode.textContent=\'' + letter + '\'"></span>';
     }
-    return '<span class="bz-av" style="width:' + size + 'px;height:' + size + 'px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:#7c3aed;color:#fff;font-weight:700;font-size:' + Math.max(11, size * 0.4) + 'px;flex-shrink:0">' + letter + '</span>';
+    return '<span class="bz-av" style="width:' + size + 'px;height:' + size + 'px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:#84510b;color:#fff;font-weight:700;font-size:' + Math.max(11, size * 0.4) + 'px;flex-shrink:0">' + letter + '</span>';
   }
 
   async function syncFromCloud(user) {

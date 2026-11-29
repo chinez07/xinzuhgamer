@@ -104,16 +104,16 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
   <link rel="icon" type="image/png" href="assets/bloxzuh-favicon.png">
   <link rel="stylesheet" href="css/brand.css">
   <link rel="stylesheet" href="css/levels.css?v=graphite-1">
-  <link rel="stylesheet" href="css/max.css?v=graphite-1" data-bloxzuh-max-css="1">
+  <link rel="stylesheet" href="css/max.css?v=graphite-2" data-bloxzuh-max-css="1">
   <link rel="stylesheet" href="css/profile-max.css?v=graphite-1">
-<link rel="stylesheet" href="/css/review-reputation.css?v=2">
+<link rel="stylesheet" href="/css/review-reputation.css?v=graphite-2">
 <script src="/js/review-reputation.js?v=2"></script>
-<link rel="stylesheet" href="/css/storefront-spacing.css?v=graphite-1">
+<link rel="stylesheet" href="/css/storefront-spacing.css?v=graphite-2">
 </head>
 <body class="profile-page" data-wide-page="perfil">
   <div class="top">
     <a class="logo" href="index.html"><div class="logo-i"><img src="assets/bloxzuh-logo.png" width="36" height="36" alt="" decoding="async" fetchpriority="high"></div> ZuhStore</a>
-    <a href="anuncios.html" style="color:#c4b5fd;text-decoration:none;font-weight:600;font-size:0.9rem">Anúncios</a>
+    <a href="anuncios.html" style="color:#a9dcff;text-decoration:none;font-weight:600;font-size:0.9rem">Anúncios</a>
   </div>
   <div class="wrap" id="page"><p class="empty">Carregando perfil…</p></div>
 
@@ -124,7 +124,7 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
   <script src="js/max-client.js?v=max-benefits-2"></script>
   <script src="js/content-policy.js?v=moderation-queue-3"></script><script src="js/ad-catalog.js?v=moderation-queue-3"></script><script src="js/ad-moderation.js?v=moderation-queue-3"></script><script src="js/firestore-db.js?v=privacy-chat-1"></script>
   <script src="js/levels.js?v=gems-3"></script>
-  <script src="js/photos.js?v=privacy-chat-1"></script>
+  <script src="js/photos.js?v=graphite-2"></script>
   <script src="js/store-theme.js?v=panel-style-1"></script>
   <script src="js/profile-theme.js?v=profile-design-1"></script>
   <script>
@@ -326,7 +326,7 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
         var buid = isBuyerRev ? (r.fromUid || r.sellerUid || '') : (r.buyerUid || r.fromUid || '');
         var av2 = ph
           ? ('<img src="'+esc(ph)+'" alt="" style="width:36px;height:36px;border-radius:50%;object-fit:cover">')
-          : ('<span style="width:36px;height:36px;border-radius:50%;background:#7c3aed;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:700">'+esc((nm||'?').charAt(0).toUpperCase())+'</span>');
+          : ('<span style="width:36px;height:36px;border-radius:50%;background:#84510b;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:700">'+esc((nm||'?').charAt(0).toUpperCase())+'</span>');
         var nameH = buid
           ? ('<a href="perfil.html?uid='+encodeURIComponent(buid)+'" style="color:inherit;font-weight:700;text-decoration:none">'+esc(nm)+'</a>')
           : ('<strong>'+esc(nm)+'</strong>');

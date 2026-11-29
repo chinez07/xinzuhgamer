@@ -31,7 +31,7 @@
       searchStylesReady = new Promise(function (resolve) {
         var style = document.createElement('link');
         style.rel = 'stylesheet';
-        style.href = '/css/search-overlay.css?v=graphite-1';
+        style.href = '/css/search-overlay.css?v=graphite-2';
         style.onload = function () { resolve(true); };
         style.onerror = function () {
           style.remove();
