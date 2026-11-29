@@ -37,6 +37,7 @@
   };
   function artworkSource(value, category) {
     if(value==='Codiguin'&&category==='freefire')return '/assets/product-art/codiguin-free-fire.webp';
+    if(value==='Likes / Curtidas'&&category==='freefire')return '/assets/product-art/curtidas-free-fire.png';
     if(value==='Conta'&&category==='freefire')return '/assets/product-art/contas-free-fire.webp';
     if(value==='Moedas'&&category==='outros')return '/assets/product-art/moedas-outros-jogos.webp';
     if(value==='Assinatura'&&category==='premium')return '/assets/product-art/assinaturas.webp';
