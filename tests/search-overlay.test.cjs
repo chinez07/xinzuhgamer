@@ -5,7 +5,7 @@ function section(name,next){return source.slice(source.indexOf('  function '+nam
 function context(loadAds){
  const body={innerHTML:''},overlay={open:true};
  const c=vm.createContext({searchVersion:0,document:{getElementById:id=>id==='bzSearchBody'?body:overlay},loadAds,loadProfiles:async()=>[],CATS:[{id:'roblox',name:'Roblox',href:'/categoria/roblox'}],console});
- vm.runInContext(section('esc','ensureOverlay')+section('visOf','wireTriggers'),c);
+ vm.runInContext(section('esc','loadSearchStyles')+section('categoryIcon','showEmpty')+section('visOf','wireTriggers'),c);
  return {c,body,overlay};
 }
 test('a busca só aparece depois que o estilo termina de carregar',async()=>{
@@ -28,7 +28,9 @@ test('a busca só aparece depois que o estilo termina de carregar',async()=>{
 test('resposta lenta anterior não substitui a pesquisa mais recente',async()=>{
  let finish,calls=0;const s=context(()=>++calls===1?new Promise(r=>finish=r):Promise.resolve([]));
  const old=s.c.runSearch('antigo');await s.c.runSearch('roblox');const latest=s.body.innerHTML;
- assert.match(latest,/categoria\/roblox/);finish([{title:'antigo',status:'ativo',id:'old'}]);await old;
+ assert.match(latest,/categoria\/roblox/);
+ assert.ok(latest.includes('/assets/icons/roblox.svg'));
+ finish([{title:'antigo',status:'ativo',id:'old'}]);await old;
  assert.equal(s.body.innerHTML,latest);
 });
 test('resultados atrasados não alteram a janela após fechar',async()=>{
