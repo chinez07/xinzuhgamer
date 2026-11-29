@@ -9,6 +9,8 @@ test('a imagem do cabeçalho acompanha a experiência ou o produto selecionado',
   assert.equal(page.headerArtwork({...defaults,product:'Serviço'}),'/assets/roblox-experiences/servicos-roblox.webp');
   assert.equal(page.headerArtwork({...defaults,product:'Conta',experience:'Roblox geral'}),'/assets/roblox-experiences/roblox-geral.webp');
   assert.equal(page.headerArtwork({...defaults,experience:'Outros jogos'}),'/assets/roblox-experiences/outros-jogos-roblox.webp');
+  assert.equal(page.headerArtwork({...defaults,product:'Outros'}),'/assets/roblox-experiences/outros-produtos-roblox.webp');
+  assert.equal(page.headerArtwork({...defaults,cat:'freefire',product:'Outros'}),'/assets/product-art/outros.svg?v=2');
   assert.equal(page.headerArtwork({...defaults,cat:'outros'}),'/assets/categorias/outros-jogos-v3.png');
   assert.equal(page.headerArtwork({...defaults,cat:'freefire',product:'Serviço'}),'/assets/product-art/servico.svg?v=2');
   assert.equal(page.headerArtwork({...defaults,cat:'freefire',product:'Item'}),'/assets/product-art/item.svg?v=2');
