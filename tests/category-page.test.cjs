@@ -56,6 +56,14 @@ test('links preservam filtros e textos em português ao compartilhar e recarrega
   const params=new URLSearchParams(page.filterParams('?release=test&q=antigo',{...defaults,q:'Conta com raça V4',product:'Conta',experience:'Blox Fruits',min:'20.5',max:'200',sort:'price_asc'}));
   assert.equal(params.get('release'),'test');assert.equal(params.get('q'),'Conta com raça V4');assert.equal(params.get('produto'),'Conta');assert.equal(params.get('experiencia'),'Blox Fruits');assert.equal(params.get('min'),'20.5');assert.equal(params.get('ordem'),'price_asc');
 });
+test('o título usa a subcategoria selecionada e acompanha experiências do Roblox',()=>{
+  assert.equal(page.headerTitle(defaults,''),'Contas, Robux e itens de Roblox');
+  assert.equal(page.headerTitle({...defaults,product:'Robux',experience:'Blox Fruits'},'Robux'),'Robux');
+  assert.equal(page.headerTitle({...defaults,product:'Conta',experience:'Blox Fruits'},'Contas Roblox'),'Contas Roblox em Blox Fruits');
+  assert.equal(page.headerTitle({...defaults,experience:'Brookhaven'},''),'Brookhaven');
+  assert.equal(page.headerTitle({...defaults,cat:'freefire',product:'Diamantes',experience:'Brookhaven'},'Diamantes Free Fire'),'Diamantes Free Fire');
+  assert.equal(page.headerArtwork({...defaults,cat:'cs2',product:'Caixas'}),'/assets/product-art/item.svg?v=2');
+});
 test('trocar de categoria remove experiência incompatível e limpar remove filtros antigos',()=>{
   const params=new URLSearchParams(page.filterParams('?produto=Conta&experiencia=Blox+Fruits&q=antigo&min=10&max=20&ordem=sales',{...defaults,cat:'freefire'}));
   assert.deepEqual([...params.entries()],[['cat','freefire']]);

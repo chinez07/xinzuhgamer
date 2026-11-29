@@ -49,6 +49,14 @@
     var icons=Object.hasOwn(categoryIcons,category)?categoryIcons[category]:null;
     return icons&&Object.hasOwn(icons,value)?'/assets/category-icons/'+category+'-'+icons[value]+'.png':'';
   }
+  function selectedExperience(current) {
+    return current.cat==='roblox'&&current.product!=='Robux'?current.experience:'';
+  }
+  function headerTitle(current, productLabel) {
+    var experience=selectedExperience(current);
+    if(experience&&experience!=='Roblox geral')return productLabel?productLabel+' em '+experience:experience;
+    return productLabel||experience||info(current.cat).title;
+  }
   function artworkSource(value, category) {
     if(value==='Passe Booyah'&&category==='freefire')return '/assets/product-art/passe-booyah.webp';
     if(value==='Codiguin'&&category==='freefire')return '/assets/product-art/codiguin-free-fire.webp';
@@ -70,17 +78,18 @@
     if(value==='Outros jogos'&&category==='roblox')return '/assets/roblox-experiences/outros-jogos-roblox.webp';
     if(value==='Outros'&&category==='roblox')return '/assets/roblox-experiences/outros-produtos-roblox.webp';
     var experience=Object.hasOwn(experienceCovers,value)?experienceCovers[value]:'';
-    var illustration=Object.hasOwn(productIllustrations,value)?productIllustrations[value]:'';
+    var legacyType=root.BloxzuhAdCatalog?.productGroup(category)?.sections;
+    var illustrationKey=legacyType&&Object.hasOwn(legacyType,value)?legacyType[value]:value;
+    var illustration=Object.hasOwn(productIllustrations,illustrationKey)?productIllustrations[illustrationKey]:'';
     if(value==='Robux')return '/assets/roblox-experiences/robux-silver.png';
     if(experience)return '/assets/roblox-experiences/'+experience+'.png';
     return categoryIcon(value,category)||(illustration?'/assets/product-art/'+illustration+'.svg?v=2':'');
   }
   function headerArtwork(current) {
-    var experience=current.cat==='roblox'&&current.product!=='Robux'?current.experience:'';
     var image=info(current.cat).image;
-    return artworkSource(experience,current.cat)||artworkSource(current.product,current.cat)||(image?'/assets/categorias/'+image:'');
+    return artworkSource(selectedExperience(current),current.cat)||artworkSource(current.product,current.cat)||(image?'/assets/categorias/'+image:'');
   }
-  var api={info:info,filterParams:filterParams,headerArtwork:headerArtwork,categoryIcon:categoryIcon};
+  var api={info:info,filterParams:filterParams,headerTitle:headerTitle,headerArtwork:headerArtwork,categoryIcon:categoryIcon};
   if(typeof module==='object'&&module.exports)module.exports=api;
   if(!root.document)return;
   var document=root.document,$=function(id){return document.getElementById(id);},apply=function(){},initialized=false;
@@ -140,7 +149,10 @@
     var current=values(),entry=info(current.cat);
     if(current.cat==='roblox'&&current.product==='Robux'){$('fExperience').value='';current.experience='';}
     $('fExperienceLabel').hidden=current.cat!=='roblox'||current.product==='Robux';
-    $('categoryTitle').textContent=entry.title;$('categoryDescription').textContent=entry.description;$('categoryCrumb').textContent=entry.name;document.title=entry.name+' | ZuhStore';
+    var productLabel=current.product?$('fProduct').selectedOptions[0].textContent:'';
+    var title=headerTitle(current,productLabel);
+    $('categoryTitle').textContent=title;$('categoryDescription').textContent=entry.description;$('categoryCrumb').textContent=entry.name;
+    document.title=(productLabel||selectedExperience(current)?title:entry.name)+' | ZuhStore';
     var img=$('categoryImage'),src=headerArtwork(current);
     img.classList.toggle('robux-cover',current.product==='Robux');
     img.hidden=!src;$('categoryFallback').hidden=!!src;if(src&&img.getAttribute('src')!==src)img.src=src;
