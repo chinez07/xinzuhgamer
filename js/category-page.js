@@ -36,6 +36,7 @@
     'Gift card':'gift'
   };
   function artworkSource(value, category) {
+    if(value==='Diamantes'&&category==='freefire')return '/assets/product-art/diamantes-free-fire.webp';
     if(value==='Conta'&&category==='roblox')return '/assets/roblox-experiences/contas-roblox.webp';
     if(value==='Item'&&category==='roblox')return '/assets/roblox-experiences/itens-roblox.webp';
     if(value==='Serviço'&&category==='roblox')return '/assets/roblox-experiences/servicos-roblox.webp';
