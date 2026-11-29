@@ -3,16 +3,22 @@ const {test}=require('node:test'),assert=require('node:assert/strict'),fs=requir
 const page=require('../js/category-page.js');
 const catalog=require('../js/ad-catalog.js');
 const defaults={cat:'roblox',q:'',product:'',experience:'',min:'',max:'',sort:'rel'};
-test('Free Fire mantém os tipos aceitos na publicação e separa as novas subcategorias na busca',()=>{
-  assert.deepEqual(Object.values(catalog.freeFireLabels),['Codiguin','Contas Free Fire','Diamantes Free Fire','Likes / Curtidas','Outros','Passe Booyah']);
-  for(const selection of Object.keys(catalog.freeFireLabels)){
-    const saved=catalog.freeFireFields(selection,'');
-    assert.equal(catalog.validate({category:'Jogos',subcategory:'Free Fire',...saved}),'');
-    assert.equal(catalog.freeFireSelection(saved.productType,saved.section),selection);
+test('as subcategorias de cada jogo mantêm os tipos aceitos na publicação',()=>{
+  assert.deepEqual(Object.values(catalog.productGroup('freefire').labels),['Codiguin','Contas Free Fire','Diamantes Free Fire','Likes / Curtidas','Outros','Passe Booyah']);
+  for(const [game,config] of Object.entries(catalog.games)){
+    for(const selection of Object.keys(catalog.productGroup(config.id).labels)){
+      const section=game==='Roblox'?'Roblox geral':'';
+      const saved=catalog.productFields(config.id,selection,section);
+      assert.equal(catalog.validate({category:config.id==='premium'?'Assinaturas':'Jogos',subcategory:game,gameName:'Jogo de teste',...saved}),'');
+      assert.equal(catalog.productFilter(config.id,saved.productType,saved.section),selection);
+    }
   }
-  assert.equal(catalog.freeFireSelection('Item','Coleção especial'),'Outros');
-  assert.equal(catalog.freeFireSelection('Serviço','Treino'),'Outros');
-  assert.equal(catalog.freeFireLabel('Conta',''),'Contas Free Fire');
+  assert.equal(catalog.productFilter('freefire','Item','Coleção especial'),'Outros');
+  assert.equal(catalog.productFilter('freefire','Serviço','Treino'),'Outros');
+  assert.equal(catalog.productLabel('freefire','Conta',''),'Contas Free Fire');
+  assert.equal(catalog.productFilter('fortnite','Item','Clube Fortnite'),'Clube Fortnite');
+  assert.equal(catalog.productFilter('valorant','Item','Clube Fortnite'),'Item');
+  assert.equal(catalog.productFilter('cs2','Skin','AK-47'),'Skin');
 });
 test('a imagem do cabeçalho acompanha a experiência ou o produto selecionado',()=>{
   assert.equal(page.headerArtwork(defaults),'/assets/categorias/roblox.jpg');
@@ -29,6 +35,7 @@ test('a imagem do cabeçalho acompanha a experiência ou o produto selecionado',
   assert.equal(page.headerArtwork({...defaults,cat:'freefire',product:'Conta'}),'/assets/product-art/contas-free-fire.webp');
   assert.equal(page.headerArtwork({...defaults,cat:'freefire',product:'Codiguin'}),'/assets/product-art/codiguin-free-fire.webp');
   assert.equal(page.headerArtwork({...defaults,cat:'freefire',product:'Likes / Curtidas'}),'/assets/product-art/curtidas-free-fire.png');
+  assert.equal(page.headerArtwork({...defaults,cat:'freefire',product:'Passe Booyah'}),'/assets/product-art/passe-booyah.webp');
   assert.equal(page.headerArtwork({...defaults,cat:'valorant',product:'Conta'}),'/assets/product-art/conta.svg?v=2');
   assert.equal(page.headerArtwork({...defaults,product:'Conta',experience:'Blox Fruits'}),'/assets/roblox-experiences/fruits.png');
   assert.equal(page.headerArtwork({...defaults,product:'Robux',experience:'Blox Fruits'}),'/assets/roblox-experiences/robux-silver.png');

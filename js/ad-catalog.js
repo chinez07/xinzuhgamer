@@ -13,22 +13,55 @@
     'Assinatura': {id:'premium', sections:[], products:['Assinatura','Gift card','Outros']}
   };
   function get(game) {return games[game] || games['Outros jogos'];}
-  var freeFireLabels = {
-    'Codiguin':'Codiguin', 'Conta':'Contas Free Fire', 'Diamantes':'Diamantes Free Fire',
-    'Likes / Curtidas':'Likes / Curtidas', 'Outros':'Outros', 'Passe Booyah':'Passe Booyah'
+  // O catálogo público detalha a seção e conserva os tipos aceitos pela publicação.
+  var productGroups = {
+    roblox:{labels:{Conta:'Contas Roblox',Robux:'Robux',Item:'Itens Roblox','Serviço':'Serviços Roblox',Outros:'Outros produtos Roblox'}},
+    freefire:{
+      labels:{Codiguin:'Codiguin',Conta:'Contas Free Fire',Diamantes:'Diamantes Free Fire','Likes / Curtidas':'Likes / Curtidas',Outros:'Outros','Passe Booyah':'Passe Booyah'},
+      sections:{Codiguin:'Item','Likes / Curtidas':'Serviço','Passe Booyah':'Item'}
+    },
+    valorant:{
+      labels:{Conta:'Contas Valorant','Valorant Points':'Valorant Points','Skins de armas':'Skins de armas','Passe de Batalha':'Passe de Batalha',Acessórios:'Acessórios',Item:'Outros itens','Serviço':'Serviços Valorant',Outros:'Outros'},
+      sections:{'Skins de armas':'Item','Passe de Batalha':'Item',Acessórios:'Item'}
+    },
+    lol:{
+      labels:{Conta:'Contas League of Legends','Riot Points':'Riot Points','Skins de campeões':'Skins de campeões','Passes de evento':'Passes de evento',Item:'Outros itens','Serviço':'Serviços League of Legends',Outros:'Outros'},
+      sections:{'Skins de campeões':'Item','Passes de evento':'Item'}
+    },
+    fortnite:{
+      labels:{Conta:'Contas Fortnite','V-Bucks':'V-Bucks','Passe de Batalha':'Passe de Batalha','Clube Fortnite':'Clube Fortnite','Trajes e cosméticos':'Trajes e cosméticos',Item:'Outros itens','Serviço':'Serviços Fortnite',Outros:'Outros'},
+      sections:{'Passe de Batalha':'Item','Clube Fortnite':'Item','Trajes e cosméticos':'Item'}
+    },
+    genshin:{
+      labels:{Conta:'Contas Genshin Impact','Cristais Gênesis':'Cristais Gênesis','Bênção da Lua Nova':'Bênção da Lua Nova','Passe de Batalha':'Passe de Batalha',Item:'Outros itens','Serviço':'Serviços Genshin Impact',Outros:'Outros'},
+      sections:{'Bênção da Lua Nova':'Item','Passe de Batalha':'Item'}
+    },
+    cs2:{
+      labels:{Conta:'Contas CS2',Skin:'Skins CS2',Caixas:'Caixas',Adesivos:'Adesivos',Chaveiros:'Chaveiros',Item:'Outros itens','Serviço':'Serviços CS2',Outros:'Outros'},
+      sections:{Caixas:'Item',Adesivos:'Item',Chaveiros:'Item'}
+    },
+    outros:{labels:{Conta:'Contas de outros jogos',Moedas:'Moedas de jogos',Item:'Itens de outros jogos','Serviço':'Serviços de outros jogos',Outros:'Outros'}},
+    premium:{labels:{Assinatura:'Assinaturas digitais','Gift card':'Gift cards',Outros:'Outros produtos digitais'}}
   };
-  var freeFireTypes = {'Codiguin':'Item', 'Likes / Curtidas':'Serviço', 'Passe Booyah':'Item'};
-  function freeFireSelection(type, section) {
-    if (Object.hasOwn(freeFireTypes, section) && freeFireTypes[section]===type) return section;
-    if (Object.hasOwn(freeFireLabels, type)) return type;
-    if (type==='Item' || type==='Serviço') return 'Outros';
-    return '';
+  function productGroup(category) {
+    return Object.hasOwn(productGroups,category)?productGroups[category]:null;
   }
-  function freeFireFields(selection, section) {
-    if (Object.hasOwn(freeFireTypes, selection)) return {productType:freeFireTypes[selection],section:selection};
-    return {productType:selection,section:Object.hasOwn(freeFireTypes,section)?'':section};
+  function productFilter(category, type, section) {
+    var group=productGroup(category);
+    if (!group) return type;
+    if (group.sections&&Object.hasOwn(group.sections,section)&&group.sections[section]===type) return section;
+    if (Object.hasOwn(group.labels,type)) return type;
+    return category==='freefire'&&(type==='Item'||type==='Serviço')?'Outros':'';
   }
-  function freeFireLabel(type, section) {return freeFireLabels[freeFireSelection(type,section)]||type;}
+  function productFields(category, selection, section) {
+    var sections=productGroup(category)?.sections;
+    if (sections&&Object.hasOwn(sections,selection)) return {productType:sections[selection],section:selection};
+    return {productType:selection,section:sections&&Object.hasOwn(sections,section)?'':section};
+  }
+  function productLabel(category, type, section) {
+    var labels=productGroup(category)?.labels,filter=productFilter(category,type,section);
+    return labels&&Object.hasOwn(labels,filter)?labels[filter]:type;
+  }
   function validate(data) {
     if(data.category && !['Jogos','Assinaturas'].includes(data.category)) return 'Selecione Jogos ou Assinaturas.';
     if(data.category && (data.category==='Assinaturas') !== (data.subcategory==='Assinatura')) return 'O tipo de categoria não corresponde ao produto selecionado.';
@@ -56,6 +89,6 @@
     return {decision:'approved',reason:'Verificações básicas do texto concluídas; a compatibilidade detalhada ainda depende da análise e revisão.'};
   }
   root.BloxzuhAdCatalog = {games:games, get:get, validate:validate,reviewText:reviewText,
-    freeFireLabels:freeFireLabels,freeFireSelection:freeFireSelection,freeFireFields:freeFireFields,freeFireLabel:freeFireLabel};
+    productGroup:productGroup,productFilter:productFilter,productFields:productFields,productLabel:productLabel};
   if (typeof module === 'object' && module.exports) module.exports = root.BloxzuhAdCatalog;
 })(typeof window !== 'undefined' ? window : globalThis);

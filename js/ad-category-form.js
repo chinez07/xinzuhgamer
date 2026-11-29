@@ -5,9 +5,10 @@
     var gameName=document.getElementById('gameName'),experience=document.getElementById('experienceSelect'),experienceName=document.getElementById('experienceName');
     var origin=document.getElementById('origin'),account=document.getElementById('accountInfo');
     var catalog=root.BloxzuhAdCatalog,legacyFreeFireType='';
+    function categoryId(){return game.value?catalog.get(game.value).id:'';}
     function options(select,values,value,labels){select.replaceChildren();[''].concat(values).forEach(function(v){var opt=document.createElement('option');opt.value=v;opt.textContent=v?((labels&&labels[v])||(v==='Conta'?'Contas':v)):'Selecione';select.append(opt);});select.value=values.includes(value)?value:'';}
     function productOptions(value){
-      var labels=game.value==='Free Fire'?catalog.freeFireLabels:null;
+      var labels=catalog.productGroup(categoryId())?.labels;
       options(type,labels?Object.keys(labels):catalog.get(game.value).products,value,labels);
     }
     function field(el,show){var label=el.closest('label');if(label)label.hidden=!show;else{el.hidden=!show;var before=el.previousElementSibling;if(before&&before.tagName==='LABEL')before.hidden=!show;}el.disabled=!show;}
@@ -16,7 +17,9 @@
       field(game,selected);field(gameName,hasGame&&game.value==='Outros jogos');field(experience,roblox);
       field(experienceName,roblox&&experience.value==='Outros jogos');
       var ready=hasGame&&(game.value!=='Outros jogos'||!!gameName.value.trim())&&(!roblox||(!!experience.value&&(experience.value!=='Outros jogos'||!!experienceName.value.trim())));
-      field(type,ready);field(section,ready&&!!type.value&&!roblox&&game.value!=='Free Fire'&&(type.value!=='Conta'||!!origin.value&&!!account.value));
+      var subcategory=catalog.productGroup(categoryId())?.sections;
+      var sectionPreset=subcategory&&Object.hasOwn(subcategory,type.value);
+      field(type,ready);field(section,ready&&!!type.value&&!roblox&&game.value!=='Free Fire'&&!sectionPreset&&(type.value!=='Conta'||!!origin.value&&!!account.value));
       var accountProduct=ready&&type.value==='Conta';
       field(origin,accountProduct);field(account,accountProduct&&!!origin.value);
       if(roblox){section.value=experience.value;experience.disabled=type.value==='Robux';}
@@ -39,17 +42,14 @@
       cat.value=data.category||'Jogos';options(game,cat.value==='Assinaturas'?['Assinatura']:Object.keys(root.BloxzuhAdCatalog.games).filter(g=>g!=='Assinatura'),data.subcategory);
       var config=root.BloxzuhAdCatalog.get(game.value),value=data.section||'';
       options(experience,config.sections,config.sections.includes(value)?value:(value?'Outros jogos':''));gameName.value=data.gameName||'';experienceName.value=data.experienceName||(!config.sections.includes(value)?value:'');section.value=value;
-      var selectedType=game.value==='Free Fire'?catalog.freeFireSelection(data.productType,value):data.productType;
+      var selectedType=catalog.productFilter(categoryId(),data.productType,value);
       legacyFreeFireType=game.value==='Free Fire'&&selectedType==='Outros'&&['Item','Serviço'].includes(data.productType)?data.productType:'';
       productOptions(selectedType);origin.value=data.productType==='Conta'?(data.origin||''):'Não se aplica';account.value=data.productType==='Conta'?(data.accountInfo||''):'Não se aplica';
       if(game.value==='Roblox'&&type.value==='Robux'){experience.value='Roblox geral';experienceName.value='';}
       showFields();
     },read:function(){
-      var fields={productType:type.value,section:section.value.trim()};
-      if(game.value==='Free Fire'){
-        fields=catalog.freeFireFields(type.value,fields.section);
-        if(type.value==='Outros'&&legacyFreeFireType)fields.productType=legacyFreeFireType;
-      }
+      var fields=catalog.productFields(categoryId(),type.value,section.value.trim());
+      if(game.value==='Free Fire'&&type.value==='Outros'&&legacyFreeFireType)fields.productType=legacyFreeFireType;
       return {...fields,gameName:game.value==='Outros jogos'?gameName.value.trim():'',experienceName:game.value==='Roblox'&&experience.value==='Outros jogos'?experienceName.value.trim():''};
     }};
   };

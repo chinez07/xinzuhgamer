@@ -36,6 +36,7 @@
     'Gift card':'gift'
   };
   function artworkSource(value, category) {
+    if(value==='Passe Booyah'&&category==='freefire')return '/assets/product-art/passe-booyah.webp';
     if(value==='Codiguin'&&category==='freefire')return '/assets/product-art/codiguin-free-fire.webp';
     if(value==='Likes / Curtidas'&&category==='freefire')return '/assets/product-art/curtidas-free-fire.png';
     if(value==='Conta'&&category==='freefire')return '/assets/product-art/contas-free-fire.webp';

@@ -20,6 +20,7 @@ function context(ads, query = '', sort = 'rel') {
   for (const [id, value] of Object.entries({fSearch: query, fCat: '', fProduct:'', fExperience:'', fMin: '', fMax: '', fSort: sort})) elements[id] = {value};
   const sandbox = vm.createContext({
     window: {}, console, setTimeout() {},
+    BloxzuhAdCatalog: require('../js/ad-catalog.js'),
     localStorage: {getItem: () => 'premium'},
     document: {getElementById: id => elements[id]},
     fsGetPublicAds: async () => ads,
