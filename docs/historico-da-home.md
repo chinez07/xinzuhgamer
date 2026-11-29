@@ -1,0 +1,11 @@
+# Histórico da página inicial da Bloxzuh
+
+O código da loja fica no repositório `chinez07/xinzuhgamer`. O Cloudflare Pages publica a branch `main` em [xinzuhgamer.pages.dev](https://xinzuhgamer.pages.dev/). O Firebase cuida da autenticação e dos dados. O GGMAX serve de referência de interação e espaçamento, com identidade visual própria da Bloxzuh.
+
+## Mudanças acordadas
+
+- **Página inicial.** Layout mais largo no computador, seções com mais espaço e capas maiores. Na seção Roblox, 14 atalhos com ícones próprios levam a filtros por produto ou experiência.
+- **Busca principal.** Sugestões alternam enquanto o campo está vazio e inativo. A tecla `/` abre a busca. O painel espera o CSS carregar para evitar o piscar e abre alinhado à barra. A moldura roxa é discreta no repouso e acende quando a busca está ativa.
+- **Categorias.** O botão no cabeçalho abre um painel flutuante com ícones, busca por nome e um link para a página completa. A busca interna usa a mesma moldura da busca principal.
+- **Avaliações.** Cada novo voto é positivo ou negativo. O polegar é um ícone de contorno verde ou vermelho. As notas antigas de 4 e 5 aparecem como positivas, 1 e 2 como negativas e 3 como neutra. A aprovação exclui neutras e o XP antigo conserva a regra da nota máxima.
+- **Cartões de avaliações.** Foto, comentário e nome ficam centralizados. O nome leva ao perfil e o título abaixo leva ao anúncio. No desktop, o cartão sobe levemente ao passar o mouse e o título fica branco em foco ou ao passar o mouse. O canto direito fica livre.

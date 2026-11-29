@@ -221,25 +221,44 @@ body.exp-bg .home-eyebrow,body.exp-bg .hero-tag,body.exp-bg .hero-sub,body.exp-b
   box-shadow: 0 18px 42px #090511aa;
 }
 .home-category-filter {
+  position: relative;
+  isolation: isolate;
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 0 12px;
-  border: 1px solid #564067;
-  border-radius: 8px;
-  color: #d0b4f2;
-  background: #30243d;
+  min-height: 54px;
+  padding: 0 16px;
+  border: 1px solid #7954bb;
+  border-radius: 12px;
+  color: #c6bfd3;
+  background: #181326;
 }
-.home-category-filter input {
+.home-category-filter::before {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  z-index: -1;
+  border-radius: 8px;
+  background: #292435;
+  pointer-events: none;
+}
+.home-category-filter:focus-within {
+  border-color: #bc96ff;
+  box-shadow: 0 0 0 4px #9c65f64d, 0 0 16px #a56aff50;
+}
+#homeCategoryFilter {
+  appearance: none;
   width: 100%;
   min-width: 0;
   padding: 10px 0;
-  border: 0;
+  border: 0 !important;
   background: transparent !important;
+  box-shadow: none !important;
+  outline: 0;
   color: #fff;
   font-size: 16px;
 }
-.home-category-filter input::placeholder { color: #c2b4cd; }
+#homeCategoryFilter::placeholder { color: #c6bfd3; }
 .home-category-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(164px, 1fr));
