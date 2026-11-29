@@ -253,7 +253,7 @@ function normalizeAd(id, data) {
   };
 }
 
-async function fsGetPublicAds(limit) {
+async function fsGetPublicAds(limit, {throwOnError=false} = {}) {
   var list = [];
   try {
     var snap = await getDb().collection('ads').where('status', '==', 'ativo').limit(limit || 80).get();
@@ -270,6 +270,7 @@ async function fsGetPublicAds(limit) {
         if (st === 'ativo' || st === 'active') list.push(normalizeAd(doc.id, d));
       });
     } catch (e2) {
+      if (throwOnError) throw e2;
       console.warn('fsGetPublicAds fallback', e2);
     }
   }

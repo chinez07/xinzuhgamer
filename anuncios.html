@@ -113,7 +113,7 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
   <script src="js/firebase-auth.js?v=privacy-chat-1"></script>
   <script src="js/max-client.js?v=max-benefits-2"></script>
-  <script src="js/content-policy.js?v=moderation-queue-3"></script><script src="js/ad-catalog.js?v=subcategorias-ggmax-1"></script><script src="js/ad-moderation.js?v=moderation-queue-3"></script><script src="js/firestore-db.js?v=privacy-chat-1"></script>
+  <script src="js/content-policy.js?v=moderation-queue-3"></script><script src="js/ad-catalog.js?v=subcategorias-ggmax-1"></script><script src="js/ad-moderation.js?v=moderation-queue-3"></script><script src="js/firestore-db.js?v=listagem-reconexao-1"></script>
   <script src="js/photos.js?v=graphite-2"></script>
   <script src="js/favs.js"></script>
   <script src="/js/background-settings.js?v=2"></script>
@@ -122,7 +122,7 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
   <script>
   (function () {
     document.documentElement.setAttribute('data-mode', 'dark');
-    var adsData = [], adsLoading=true;
+    var adsData = [], adsState='loading';
 
     function esc(s) {
       return String(s == null ? '' : s)
@@ -172,7 +172,7 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
     document.getElementById('fCat').addEventListener('change',categoryFilters);
     function applyFilters() {
       if(window.BloxzuhCategoryUI)window.BloxzuhCategoryUI.sync();
-      if(typeof adsLoading!=='undefined'&&adsLoading)return;
+      if(adsState!=='ready')return;
       var q = (document.getElementById('fSearch').value || '').toLowerCase().trim();
       var cat = (document.getElementById('fCat').value || '').toLowerCase();
       var min = Number(document.getElementById('fMin').value) || 0;
@@ -219,42 +219,33 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
     }
 
     async function loadAds() {
+      var meta=document.getElementById('adsMeta'), grid=document.getElementById('adsList');
+      adsState='loading';
+      meta.textContent='Carregando…';
+      grid.replaceChildren();
       try {
-        if (typeof fsGetPublicAds !== 'function') {
-          document.getElementById('adsMeta').textContent = 'Não foi possível carregar as ofertas.';
-          document.getElementById('adsList').innerHTML='<div class="empty"><h3>Não foi possível carregar</h3><p>Atualize a página para tentar novamente.</p></div>';
-          return;
-        }
-        var live = await fsGetPublicAds(80);
+        if (typeof fsGetPublicAds !== 'function') throw new Error('Catálogo indisponível');
+        var live = await fsGetPublicAds(80, {throwOnError:true});
         if (typeof attachSellerPhotos === 'function') {
           try { live = await attachSellerPhotos(live); } catch (e) {}
         } else if (window.BloxzuhPhotos && BloxzuhPhotos.attachToAds) {
           try { live = await BloxzuhPhotos.attachToAds(live); } catch (e) {}
         }
-        adsData = live || [];adsLoading=false;
+        adsData = live || [];adsState='ready';
         document.getElementById('listingScope').hidden=adsData.length<80;
-        var params = new URLSearchParams(location.search);
-        var cat = BloxzuhRoutes.categoryId(location.pathname) || params.get('cat') || '';
-        if (cat && document.getElementById('fCat')) {
-          var opt = document.getElementById('fCat').querySelector('option[value="' + cat + '"]');
-          if (opt) document.getElementById('fCat').value = cat;
-        }
-        var q = params.get('q') || '';
-        if (q) document.getElementById('fSearch').value = q;
-        categoryFilters();
-        [['fProduct','produto'],['fExperience','experiencia'],['fSort','ordem']].forEach(function(pair){var value=params.get(pair[1]);if(cat&&pair[1]==='produto')value=BloxzuhAdCatalog.productFilter(cat,value,'');var select=document.getElementById(pair[0]);if(value&&Array.from(select.options).some(function(option){return option.value===value;}))select.value=value;});
-        ['fMin','fMax'].forEach(function(id){var value=params.get(id==='fMin'?'min':'max');if(value!==null&&Number.isFinite(Number(value))&&Number(value)>=0)document.getElementById(id).value=value;});
         applyFilters();
       } catch (e) {
         console.warn(e);
-        adsLoading=false;document.getElementById('adsMeta').textContent = 'Não foi possível carregar as ofertas.';
-        document.getElementById('adsList').innerHTML='<div class="empty"><h3>Não foi possível carregar</h3><p>Atualize a página para tentar novamente.</p></div>';
+        adsState='error';
+        meta.textContent='Não foi possível carregar as ofertas.';
+        grid.innerHTML='<div class="empty"><h3>Ofertas temporariamente indisponíveis</h3><button type="button" id="retryListing">Tentar novamente</button></div>';
+        document.getElementById('retryListing').addEventListener('click',loadAds);
       }
     }
 
     ['fSearch','fCat','fProduct','fExperience','fMin','fMax','fSort'].forEach(function (id) {
       var el = document.getElementById(id);
-      if (el) el.addEventListener('input', applyFilters);
+      if (el && id!=='fCat') el.addEventListener('input', applyFilters);
       if (el) el.addEventListener('change', applyFilters);
     });
 

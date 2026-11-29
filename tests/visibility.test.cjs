@@ -25,6 +25,7 @@ function context(ads, query = '', sort = 'rel') {
     document: {getElementById: id => elements[id]},
     fsGetPublicAds: async () => ads,
     adsData: ads,
+    adsState: 'ready',
     createProductCard: a => '[' + a.id + ']'
   });
   vm.runInContext(helpers + '\n' + homeLoader + '\n' + filters, sandbox);
@@ -38,6 +39,32 @@ test('Prata never fills empty home highlights or home category carousel', async 
   assert.doesNotMatch(elements.premiumScroll.innerHTML, /\[silver\]/);
   vm.runInContext('applyFilters()', sandbox);
   assert.equal(elements.adsList.innerHTML, '[silver]');
+});
+
+test('a listagem distingue falha de conexão de um catálogo vazio e permite tentar novamente', async () => {
+  const {sandbox,elements}=context([]);
+  const dbLoader=dbSource.slice(dbSource.indexOf('async function fsGetPublicAds('),dbSource.indexOf('async function fsGetAdById('));
+  const listingLoader=listingSource.slice(listingSource.indexOf('    async function loadAds()'),listingSource.indexOf("    ['fSearch','fCat'"));
+  let offline=true, retry;
+  sandbox.console={warn(){}};
+  sandbox.getDb=()=>{
+    if(offline)throw Error('offline');
+    const query={where:()=>query,limit:()=>query,get:async()=>[{id:'back-online',data:()=>({})}]};
+    return {collection:()=>query};
+  };
+  sandbox.normalizeAd=()=>ad('back-online','prata');
+  elements.adsList.replaceChildren=function(){this.innerHTML='';};
+  elements.listingScope={};
+  elements.retryListing={addEventListener(_,callback){retry=callback;}};
+  vm.runInContext(dbLoader+'\n'+listingLoader,sandbox);
+  await sandbox.loadAds();
+  assert.match(elements.adsList.innerHTML,/Tentar novamente/);
+  sandbox.applyFilters();
+  assert.match(elements.adsMeta.textContent,/Não foi possível/);
+  offline=false;
+  await retry();
+  assert.equal(elements.adsList.innerHTML,'[back-online]');
+  assert.match(elements.adsMeta.textContent,/1 anúncio/);
 });
 
 test('Home includes only active Ouro and Diamante, with Diamante first', async () => {
