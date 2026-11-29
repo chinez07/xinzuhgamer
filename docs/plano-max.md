@@ -1,4 +1,4 @@
-# Clube MAX Bloxzuh
+# Clube MAX ZuhStore
 
 ## Oferta e benefícios
 

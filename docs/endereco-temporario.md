@@ -1,4 +1,4 @@
-# Endereço temporário Bloxzuh
+# Endereço temporário da ZuhStore
 
 Endereço principal: https://xinzuhgamer.pages.dev
 

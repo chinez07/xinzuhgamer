@@ -105,7 +105,7 @@
     var current=values(),entry=info(current.cat);
     if(current.cat==='roblox'&&current.product==='Robux'){$('fExperience').value='';current.experience='';}
     $('fExperienceLabel').hidden=current.cat!=='roblox'||current.product==='Robux';
-    $('categoryTitle').textContent=entry.title;$('categoryDescription').textContent=entry.description;$('categoryCrumb').textContent=entry.name;document.title=entry.name+' | zuhstore';
+    $('categoryTitle').textContent=entry.title;$('categoryDescription').textContent=entry.description;$('categoryCrumb').textContent=entry.name;document.title=entry.name+' | ZuhStore';
     var img=$('categoryImage'),src=headerArtwork(current);
     img.classList.toggle('robux-cover',current.product==='Robux');
     img.hidden=!src;$('categoryFallback').hidden=!!src;if(src&&img.getAttribute('src')!==src)img.src=src;
