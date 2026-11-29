@@ -6,6 +6,7 @@
     var origin=document.getElementById('origin'),account=document.getElementById('accountInfo');
     var catalog=root.BloxzuhAdCatalog,legacyFreeFireType='';
     function categoryId(){return game.value?catalog.get(game.value).id:'';}
+    function isAccountProduct(){return catalog.productFields(categoryId(),type.value,'').productType==='Conta';}
     function options(select,values,value,labels){select.replaceChildren();[''].concat(values).forEach(function(v){var opt=document.createElement('option');opt.value=v;opt.textContent=v?((labels&&labels[v])||(v==='Conta'?'Contas':v)):'Selecione';select.append(opt);});select.value=values.includes(value)?value:'';}
     function productOptions(value){
       var labels=catalog.productGroup(categoryId())?.labels;
@@ -19,8 +20,8 @@
       var ready=hasGame&&(game.value!=='Outros jogos'||!!gameName.value.trim())&&(!roblox||(!!experience.value&&(experience.value!=='Outros jogos'||!!experienceName.value.trim())));
       var subcategory=catalog.productGroup(categoryId())?.sections;
       var sectionPreset=subcategory&&Object.hasOwn(subcategory,type.value);
-      field(type,ready);field(section,ready&&!!type.value&&!roblox&&game.value!=='Free Fire'&&!sectionPreset&&(type.value!=='Conta'||!!origin.value&&!!account.value));
-      var accountProduct=ready&&type.value==='Conta';
+      var accountProduct=ready&&isAccountProduct();
+      field(type,ready);field(section,ready&&!!type.value&&!roblox&&game.value!=='Free Fire'&&!sectionPreset&&(!accountProduct||!!origin.value&&!!account.value));
       field(origin,accountProduct);field(account,accountProduct&&!!origin.value);
       if(roblox){section.value=experience.value;experience.disabled=type.value==='Robux';}
     }
@@ -30,7 +31,7 @@
     experience.addEventListener('change',function(){experienceName.value='';resetProducts();showFields();});
     type.addEventListener('change',function(){
       if(game.value==='Roblox'&&type.value==='Robux'){experience.value='Roblox geral';experienceName.value='';}
-      if(type.value!=='Conta'){if(!Array.from(origin.options).some(o=>o.value==='Não se aplica')){var opt=document.createElement('option');opt.value=opt.textContent='Não se aplica';origin.append(opt);}origin.value=account.value='Não se aplica';}else{origin.value='';account.value='';}
+      if(!isAccountProduct()){if(!Array.from(origin.options).some(o=>o.value==='Não se aplica')){var opt=document.createElement('option');opt.value=opt.textContent='Não se aplica';origin.append(opt);}origin.value=account.value='Não se aplica';}else{origin.value='';account.value='';}
       showFields();
     });
     origin.addEventListener('change',showFields);gameName.addEventListener('input',showFields);experienceName.addEventListener('input',showFields);

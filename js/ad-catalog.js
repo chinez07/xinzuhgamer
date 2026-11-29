@@ -21,24 +21,24 @@
       sections:{Codiguin:'Item','Likes / Curtidas':'Serviço','Passe Booyah':'Item'}
     },
     valorant:{
-      labels:{Conta:'Contas Valorant','Valorant Points':'Valorant Points','Skins de armas':'Skins de armas','Passe de Batalha':'Passe de Batalha',Acessórios:'Acessórios',Item:'Outros itens','Serviço':'Serviços Valorant',Outros:'Outros'},
-      sections:{'Skins de armas':'Item','Passe de Batalha':'Item',Acessórios:'Item'}
+      labels:{Conta:'Contas Valorant','Valorant Points':'Valorant Points','Skins de armas':'Skins de armas','Passe de Batalha':'Passe de Batalha',Acessórios:'Acessórios',Elojob:'Elojob',Coach:'Coach','Guias e eBooks':'Guias e eBooks',Item:'Outros itens','Serviço':'Outros serviços Valorant',Outros:'Outros'},
+      sections:{'Skins de armas':'Item','Passe de Batalha':'Item',Acessórios:'Item',Elojob:'Serviço',Coach:'Serviço','Guias e eBooks':'Item'}
     },
     lol:{
-      labels:{Conta:'Contas League of Legends','Riot Points':'Riot Points','Skins de campeões':'Skins de campeões','Passes de evento':'Passes de evento',Item:'Outros itens','Serviço':'Serviços League of Legends',Outros:'Outros'},
-      sections:{'Skins de campeões':'Item','Passes de evento':'Item'}
+      labels:{Conta:'Contas League of Legends','Riot Points':'Riot Points','Skins de campeões':'Skins de campeões','Passes de evento':'Passes de evento',Boosting:'Boosting',Coach:'Coach','Guias e eBooks':'Guias e eBooks',Item:'Outros itens','Serviço':'Outros serviços League of Legends',Outros:'Outros'},
+      sections:{'Skins de campeões':'Item','Passes de evento':'Item',Boosting:'Serviço',Coach:'Serviço','Guias e eBooks':'Item'}
     },
     fortnite:{
-      labels:{Conta:'Contas Fortnite','V-Bucks':'V-Bucks','Passe de Batalha':'Passe de Batalha','Clube Fortnite':'Clube Fortnite','Trajes e cosméticos':'Trajes e cosméticos',Item:'Outros itens','Serviço':'Serviços Fortnite',Outros:'Outros'},
+      labels:{Conta:'Contas Fortnite','V-Bucks':'V-Bucks Fortnite','Passe de Batalha':'Passe de Batalha','Clube Fortnite':'Clube Fortnite','Trajes e cosméticos':'Skins e cosméticos Fortnite',Item:'Outros itens','Serviço':'Serviços Fortnite',Outros:'Outros'},
       sections:{'Passe de Batalha':'Item','Clube Fortnite':'Item','Trajes e cosméticos':'Item'}
     },
     genshin:{
-      labels:{Conta:'Contas Genshin Impact','Cristais Gênesis':'Cristais Gênesis','Bênção da Lua Nova':'Bênção da Lua Nova','Passe de Batalha':'Passe de Batalha',Item:'Outros itens','Serviço':'Serviços Genshin Impact',Outros:'Outros'},
-      sections:{'Bênção da Lua Nova':'Item','Passe de Batalha':'Item'}
+      labels:{Conta:'Contas Genshin Impact','Contas Reroll':'Contas Reroll','Cristais Gênesis':'Cristais Gênesis','Bênção da Lua Nova':'Bênção da Lua Nova','Passe de Batalha':'Passe de Batalha',Item:'Outros itens','Serviço':'Serviços Genshin Impact',Outros:'Outros'},
+      sections:{'Contas Reroll':'Conta','Bênção da Lua Nova':'Item','Passe de Batalha':'Item'}
     },
     cs2:{
-      labels:{Conta:'Contas CS2',Skin:'Skins CS2',Caixas:'Caixas',Adesivos:'Adesivos',Chaveiros:'Chaveiros',Item:'Outros itens','Serviço':'Serviços CS2',Outros:'Outros'},
-      sections:{Caixas:'Item',Adesivos:'Item',Chaveiros:'Item'}
+      labels:{Conta:'Contas CS2',Skin:'Skins CS2',Caixas:'Caixas',Adesivos:'Adesivos',Chaveiros:'Chaveiros','Boost de Patente':'Boost de Patente',Item:'Outros itens','Serviço':'Outros serviços CS2',Outros:'Outros'},
+      sections:{Caixas:'Item',Adesivos:'Item',Chaveiros:'Item','Boost de Patente':'Serviço'}
     },
     outros:{labels:{Conta:'Contas de outros jogos',Moedas:'Moedas de jogos',Item:'Itens de outros jogos','Serviço':'Serviços de outros jogos',Outros:'Outros'}},
     premium:{labels:{Assinatura:'Assinaturas digitais','Gift card':'Gift cards',Outros:'Outros produtos digitais'}}
