@@ -14,7 +14,8 @@ test('a imagem do cabeçalho acompanha a experiência ou o produto selecionado',
   assert.equal(page.headerArtwork({...defaults,cat:'outros'}),'/assets/categorias/outros-jogos-v3.png');
   assert.equal(page.headerArtwork({...defaults,cat:'freefire',product:'Serviço'}),'/assets/product-art/servico.svg?v=2');
   assert.equal(page.headerArtwork({...defaults,cat:'freefire',product:'Item'}),'/assets/product-art/item.svg?v=2');
-  assert.equal(page.headerArtwork({...defaults,cat:'freefire',product:'Conta'}),'/assets/product-art/conta.svg?v=2');
+  assert.equal(page.headerArtwork({...defaults,cat:'freefire',product:'Conta'}),'/assets/product-art/contas-free-fire.webp');
+  assert.equal(page.headerArtwork({...defaults,cat:'valorant',product:'Conta'}),'/assets/product-art/conta.svg?v=2');
   assert.equal(page.headerArtwork({...defaults,product:'Conta',experience:'Blox Fruits'}),'/assets/roblox-experiences/fruits.png');
   assert.equal(page.headerArtwork({...defaults,product:'Robux',experience:'Blox Fruits'}),'/assets/roblox-experiences/robux-silver.png');
   assert.equal(page.headerArtwork({...defaults,cat:'freefire',product:'Diamantes',experience:'Blox Fruits'}),'/assets/product-art/diamantes-free-fire.webp?v=2');
