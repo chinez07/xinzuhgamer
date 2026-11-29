@@ -40,6 +40,7 @@
     if(value==='Item'&&category==='roblox')return '/assets/roblox-experiences/itens-roblox.webp';
     if(value==='Serviço'&&category==='roblox')return '/assets/roblox-experiences/servicos-roblox.webp';
     if(value==='Roblox geral'&&category==='roblox')return '/assets/roblox-experiences/roblox-geral.webp';
+    if(value==='Outros jogos'&&category==='roblox')return '/assets/roblox-experiences/outros-jogos-roblox.webp';
     var experience=Object.hasOwn(experienceCovers,value)?experienceCovers[value]:'';
     var illustration=Object.hasOwn(productIllustrations,value)?productIllustrations[value]:'';
     return value==='Robux'?'/assets/roblox-experiences/robux-silver.png':
