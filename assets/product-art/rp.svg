@@ -8,5 +8,7 @@
   <path d="M0 93 120 61M0 107 120 76M18 120 120 92" stroke="#ffe6ad" stroke-opacity=".15"/>
   <ellipse cx="60" cy="98" rx="41" ry="9" fill="#120e23" opacity=".28"/>
   <path d="m19 25 2 4 4 2-4 2-2 4-2-4-4-2 4-2zm78 1 2 3 3 2-3 2-2 3-2-3-3-2 3-2z" fill="#ffe6ad" opacity=".7"/>
-  <circle cx="60" cy="62" r="34" fill="#cc9f50"/><circle cx="60" cy="62" r="26" fill="#7d5a35" stroke="#ffe2a0" stroke-width="2"/><path d="M48 78V45h14c15 0 17 18 5 21l9 12h-9l-8-11h-4v11zm7-26v8h7c6 0 6-8 0-8z" fill="#ffe4a5"/>
+  <path d="m60 25 31 16v38L60 97 29 79V41z" fill="#c89d55"/>
+  <path d="m60 33 24 12v30L60 89 36 75V45z" fill="#213647" stroke="#f3ce85" stroke-width="2"/>
+  <path d="M43 73V48h9c11 0 13 13 5 16l6 9h-6l-5-8h-4v8zm5-20v7h4c5 0 5-7 0-7zm16 20V48h8c12 0 12 17 0 17h-3v8zm5-20v7h3c5 0 5-7 0-7z" fill="#ffe4a5"/>
 </svg>

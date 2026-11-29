@@ -46,7 +46,7 @@
     var illustration=Object.hasOwn(productIllustrations,value)?productIllustrations[value]:'';
     var photo=value==='Robux'?'/assets/roblox-experiences/robux-gold.png':
       experience?'/assets/roblox-experiences/'+experience+'.png':
-      illustration?'/assets/product-art/'+illustration+'.svg':'';
+      illustration?'/assets/product-art/'+illustration+'.svg?v=2':'';
     if(!photo)return null;
     var cover=document.createElement('img');
     cover.className='listing-option-icon'+(value==='Robux'?' robux-cover':'');
