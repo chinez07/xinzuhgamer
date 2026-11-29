@@ -36,6 +36,7 @@
     'Gift card':'gift'
   };
   function artworkSource(value, category) {
+    if(value==='Assinatura'&&category==='premium')return '/assets/product-art/assinaturas.webp';
     if(value==='Gift card'&&category==='premium')return '/assets/product-art/gift-card.webp';
     if(value==='Skin'&&category==='cs2')return '/assets/product-art/skins-cs2.webp';
     if(value==='Cristais Gênesis'&&category==='genshin')return '/assets/product-art/cristais-genesis.webp';

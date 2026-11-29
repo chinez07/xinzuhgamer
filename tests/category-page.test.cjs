@@ -24,6 +24,7 @@ test('a imagem do cabeçalho acompanha a experiência ou o produto selecionado',
   assert.equal(page.headerArtwork({...defaults,cat:'genshin',product:'Cristais Gênesis'}),'/assets/product-art/cristais-genesis.webp');
   assert.equal(page.headerArtwork({...defaults,cat:'cs2',product:'Skin'}),'/assets/product-art/skins-cs2.webp');
   assert.equal(page.headerArtwork({...defaults,cat:'premium',product:'Gift card'}),'/assets/product-art/gift-card.webp');
+  assert.equal(page.headerArtwork({...defaults,cat:'premium',product:'Assinatura'}),'/assets/product-art/assinaturas.webp');
   assert.equal(page.headerArtwork({...defaults,cat:'',product:'desconhecido'}),'');
 });
 test('links preservam filtros e textos em português ao compartilhar e recarregar',()=>{
