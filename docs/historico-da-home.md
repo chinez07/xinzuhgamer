@@ -1,6 +1,6 @@
-# Histórico da página inicial da Bloxzuh
+# Histórico da página inicial da ZuhStore
 
-O código da loja fica no repositório `chinez07/xinzuhgamer`. O Cloudflare Pages publica a branch `main` em [xinzuhgamer.pages.dev](https://xinzuhgamer.pages.dev/). O Firebase cuida da autenticação e dos dados. O GGMAX serve de referência de interação e espaçamento, com identidade visual própria da Bloxzuh.
+O código da loja fica no repositório `chinez07/xinzuhgamer`. O Cloudflare Pages publica a branch `main` em [xinzuhgamer.pages.dev](https://xinzuhgamer.pages.dev/). O Firebase cuida da autenticação e dos dados. O GGMAX serve de referência de interação e espaçamento, com identidade visual própria da ZuhStore.
 
 ## Mudanças acordadas
 

@@ -143,7 +143,7 @@ async function maxUser(request, fetcher) {
   const data = await response.json();
   const user = data.users && data.users[0];
   if (!response.ok || !user || user.localId !== claims.sub || user.disabled) maxError('Sua sessão expirou. Entre novamente.', 401);
-  return {uid: user.localId, email: user.email || '', name: user.displayName || 'Assinante Bloxzuh'};
+  return {uid: user.localId, email: user.email || '', name: user.displayName || 'Assinante ZuhStore'};
 }
 function maxValidCPF(value) {
   const cpf = String(value || '').replace(/\D/g, '');
@@ -258,11 +258,11 @@ async function maxCheckout(request, env, user, fetcher) {
     const parts = user.name.split(/\s+/);
     const response = await fetcher('https://api.mercadopago.com/v1/payments', {
       method: 'POST', headers: {'Content-Type': 'application/json', Authorization: 'Bearer ' + env.MP_ACCESS_TOKEN, 'X-Idempotency-Key': key},
-      body: JSON.stringify({transaction_amount: MAX_PRICE, description: 'Clube MAX Bloxzuh · 30 dias', payment_method_id: 'pix',
+      body: JSON.stringify({transaction_amount: MAX_PRICE, description: 'Clube MAX ZuhStore · 30 dias', payment_method_id: 'pix',
         external_reference: reference, metadata: {bloxzuh_max_uid: user.uid},
         date_of_expiration: new Date(intent.created_at + 30 * 60000).toISOString(),
         notification_url: new URL('/max/webhook', request.url).href,
-        payer: {email: user.email, first_name: parts[0], last_name: parts.slice(1).join(' ') || 'Bloxzuh', identification: {type: 'CPF', number: String(body.cpf).replace(/\D/g, '')}}})
+        payer: {email: user.email, first_name: parts[0], last_name: parts.slice(1).join(' ') || 'ZuhStore', identification: {type: 'CPF', number: String(body.cpf).replace(/\D/g, '')}}})
     });
     payment = await response.json();
     if (!response.ok || !payment.id) maxError('Não foi possível gerar o Pix. Confira seus dados e tente novamente.', 502);
@@ -684,7 +684,7 @@ async function marketCreatePix(db,env,user,input,request,fetcher) {
   if(order.status!=='aguardando_pagamento') marketError('Pedido não está aguardando pagamento.',409);
   const cpf=String(input.cpf||order.payerCpf||'').replace(/\D/g,'');
   if(!maxValidCPF(cpf)||!user.email) marketError('Confira o CPF e o e-mail da conta.');
-  const response=await fetcher('https://api.mercadopago.com/v1/payments',{method:'POST',headers:{Authorization:'Bearer '+env.MP_ACCESS_TOKEN,'Content-Type':'application/json','X-Idempotency-Key':'market-'+id},body:JSON.stringify({transaction_amount:order.total,description:'Pedido Bloxzuh '+id,payment_method_id:'pix',external_reference:id,metadata:{bloxzuh_order:id,buyer_uid:user.uid},payer:{email:user.email,identification:{type:'CPF',number:cpf}},date_of_expiration:new Date(Date.now()+30*60000).toISOString(),notification_url:new URL('/webhook',request.url).href})});
+  const response=await fetcher('https://api.mercadopago.com/v1/payments',{method:'POST',headers:{Authorization:'Bearer '+env.MP_ACCESS_TOKEN,'Content-Type':'application/json','X-Idempotency-Key':'market-'+id},body:JSON.stringify({transaction_amount:order.total,description:'Pedido ZuhStore '+id,payment_method_id:'pix',external_reference:id,metadata:{bloxzuh_order:id,buyer_uid:user.uid},payer:{email:user.email,identification:{type:'CPF',number:cpf}},date_of_expiration:new Date(Date.now()+30*60000).toISOString(),notification_url:new URL('/webhook',request.url).href})});
   const payment=await response.json();
   if(!response.ok||!payment.id) marketError('Não foi possível gerar o Pix. Confira os dados e tente novamente.',502);
   const patch={mpPaymentId:String(payment.id),pixCopyPaste:payment.point_of_interaction?.transaction_data?.qr_code||'',pixQrBase64:payment.point_of_interaction?.transaction_data?.qr_code_base64||'',paymentExpiresAtMs:Date.parse(payment.date_of_expiration),payerCpf:cpf,updatedAtMs:Date.now()};

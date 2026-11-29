@@ -67,7 +67,7 @@ export async function maxUser(request, fetcher) {
   const data = await response.json();
   const user = data.users && data.users[0];
   if (!response.ok || !user || user.localId !== claims.sub || user.disabled) maxError('Sua sessão expirou. Entre novamente.', 401);
-  return {uid: user.localId, email: user.email || '', name: user.displayName || 'Assinante Bloxzuh'};
+  return {uid: user.localId, email: user.email || '', name: user.displayName || 'Assinante ZuhStore'};
 }
 export function maxValidCPF(value) {
   const cpf = String(value || '').replace(/\D/g, '');
@@ -182,11 +182,11 @@ async function maxCheckout(request, env, user, fetcher) {
     const parts = user.name.split(/\s+/);
     const response = await fetcher('https://api.mercadopago.com/v1/payments', {
       method: 'POST', headers: {'Content-Type': 'application/json', Authorization: 'Bearer ' + env.MP_ACCESS_TOKEN, 'X-Idempotency-Key': key},
-      body: JSON.stringify({transaction_amount: MAX_PRICE, description: 'Clube MAX Bloxzuh · 30 dias', payment_method_id: 'pix',
+      body: JSON.stringify({transaction_amount: MAX_PRICE, description: 'Clube MAX ZuhStore · 30 dias', payment_method_id: 'pix',
         external_reference: reference, metadata: {bloxzuh_max_uid: user.uid},
         date_of_expiration: new Date(intent.created_at + 30 * 60000).toISOString(),
         notification_url: new URL('/max/webhook', request.url).href,
-        payer: {email: user.email, first_name: parts[0], last_name: parts.slice(1).join(' ') || 'Bloxzuh', identification: {type: 'CPF', number: String(body.cpf).replace(/\D/g, '')}}})
+        payer: {email: user.email, first_name: parts[0], last_name: parts.slice(1).join(' ') || 'ZuhStore', identification: {type: 'CPF', number: String(body.cpf).replace(/\D/g, '')}}})
     });
     payment = await response.json();
     if (!response.ok || !payment.id) maxError('Não foi possível gerar o Pix. Confira seus dados e tente novamente.', 502);

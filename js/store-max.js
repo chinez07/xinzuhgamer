@@ -44,8 +44,8 @@
     if (!member.active) {head.textContent = 'A vitrine MAX desta conta não está disponível no momento. '; basicLink(); return;}
     BloxzuhStoreTheme.apply(document.body, member.theme);
     var profile = await fsGetProfile(uid) || {};
-    var name = member.shopName || profile.displayName || profile.name || 'Loja Bloxzuh';
-    document.title = name + ' · Loja MAX Bloxzuh'; head.textContent = '';
+    var name = member.shopName || profile.displayName || profile.name || 'Loja ZuhStore';
+    document.title = name + ' · Loja MAX ZuhStore'; head.textContent = '';
     var banner = node('div','store-cover');
     if (member.cover) {var cover = node('img'); cover.src = member.cover; cover.alt = 'Capa da loja ' + name; cover.onerror = function () {cover.remove();}; banner.appendChild(cover);}
     else {var mark = node('i','fas fa-crown store-cover-mark'); mark.setAttribute('aria-hidden','true'); banner.appendChild(mark);}
@@ -54,7 +54,7 @@
     var letter = node('span','',name.charAt(0).toUpperCase()); letter.setAttribute('aria-hidden','true'); avatar.appendChild(letter); avatar.setAttribute('role','img'); avatar.setAttribute('aria-label','Foto da loja ' + name);
     var photo = profile.photo || profile.photoURL || profile.avatar || '';
     if (photo) {var portrait = node('img'); portrait.src = photo; portrait.alt = ''; letter.hidden = true; portrait.onerror = function () {portrait.remove(); letter.hidden = false;}; avatar.appendChild(portrait);}
-    var copy = node('div','store-name'); copy.appendChild(node('span','store-eyebrow','Sua loja na Bloxzuh'));
+    var copy = node('div','store-name'); copy.appendChild(node('span','store-eyebrow','Sua loja na ZuhStore'));
     var heading = node('h1','',name); heading.appendChild(BloxzuhMax.badge()); copy.appendChild(heading);
     var sub = node('div','store-subline'), opening = BloxzuhMax.opening(member.schedule);
     sub.appendChild(node('span','store-online' + (opening.open ? ' is-open' : ''),opening.text)); copy.appendChild(sub);

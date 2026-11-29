@@ -63,7 +63,7 @@
                                                                                                                                                                          const name = String(body.name || 'Comprador').trim();
                                                                                                                                                                            const cpf = String(body.cpf || '').replace(/\D/g, '');
                                                                                                                                                                              const orderId = String(body.orderId || '');
-                                                                                                                                                                               const description = String(body.description || 'Pedido Bloxzuh').slice(0, 200);
+                                                                                                                                                                               const description = String(body.description || 'Pedido ZuhStore').slice(0, 200);
 
                                                                                                                                                                                  if (!amount || amount < 0.01) return json({ error: 'Valor inválido' }, 400);
                                                                                                                                                                                    if (!email) return json({ error: 'E-mail obrigatório' }, 400);
@@ -72,7 +72,7 @@
 
                                                                                                                                                                                          const parts = name.split(/\s+/);
                                                                                                                                                                                            const firstName = parts[0] || 'Comprador';
-                                                                                                                                                                                             const lastName = parts.slice(1).join(' ') || 'Bloxzuh';
+                                                                                                                                                                                             const lastName = parts.slice(1).join(' ') || 'ZuhStore';
 
                                                                                                                                                                                                const idempotency = crypto.randomUUID();
                                                                                                                                                                                                  const payload = {
