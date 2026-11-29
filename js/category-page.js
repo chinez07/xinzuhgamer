@@ -35,7 +35,8 @@
     'V-Bucks':'vbucks', 'Moedas':'moedas', 'Skin':'skin', 'Assinatura':'assinatura',
     'Gift card':'gift'
   };
-  function artworkSource(value) {
+  function artworkSource(value, category) {
+    if(value==='Conta'&&category==='roblox')return '/assets/roblox-experiences/contas-roblox.webp';
     var experience=Object.hasOwn(experienceCovers,value)?experienceCovers[value]:'';
     var illustration=Object.hasOwn(productIllustrations,value)?productIllustrations[value]:'';
     return value==='Robux'?'/assets/roblox-experiences/robux-silver.png':
@@ -45,7 +46,7 @@
   function headerArtwork(current) {
     var experience=current.cat==='roblox'&&current.product!=='Robux'?current.experience:'';
     var image=info(current.cat).image;
-    return artworkSource(experience)||artworkSource(current.product)||(image?'/assets/categorias/'+image:'');
+    return artworkSource(experience,current.cat)||artworkSource(current.product,current.cat)||(image?'/assets/categorias/'+image:'');
   }
   var api={info:info,filterParams:filterParams,headerArtwork:headerArtwork};
   if(typeof module==='object'&&module.exports)module.exports=api;
@@ -53,8 +54,8 @@
   var document=root.document,$=function(id){return document.getElementById(id);},apply=function(){},initialized=false;
   function values(){return {cat:$('fCat').value,q:$('fSearch').value,product:$('fProduct').value,experience:$('fExperience').value,min:$('fMin').value,max:$('fMax').value,sort:$('fSort').value};}
   function selectValue(id,value){$(id).value=value;apply();}
-  function optionArtwork(value) {
-    var photo=artworkSource(value);
+  function optionArtwork(value, category) {
+    var photo=artworkSource(value,category);
     if(!photo)return null;
     var cover=document.createElement('img');
     cover.className='listing-option-icon'+(value==='Robux'?' robux-cover':'');
@@ -64,14 +65,15 @@
     return cover;
   }
   function renderOptions(container,select){
-    var options=Array.from(select.options),key=JSON.stringify(options.map(function(option){return option.value;}));
+    var category=$('fCat').value;
+    var options=Array.from(select.options),key=JSON.stringify([category,options.map(function(option){return option.value;})]);
     if(container.dataset.options!==key){
       container.replaceChildren();container.dataset.options=key;
       options.forEach(function(option){
         var button=document.createElement('button');
         button.type='button';
         button.dataset.value=option.value;
-        var artwork=optionArtwork(option.value);
+        var artwork=optionArtwork(option.value,category);
         if(artwork)button.append(artwork);
         button.append(option.value||'Todos');
         button.onclick=function(){selectValue(select.id,option.value);};
