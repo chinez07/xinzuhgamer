@@ -16,11 +16,7 @@ body.category-page.exp-bg .category-identity h1,body.category-page.exp-bg .categ
   height: 1.35em;
   margin-inline-end: .4em;
   vertical-align: middle;
-  color: #d9baff;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 3;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  object-fit: cover;
+  border-radius: 4px;
 }
-img.listing-option-icon { object-fit: cover; border-radius: 4px; }
+.listing-option-icon.robux-cover { object-fit: contain; background: #343021; }

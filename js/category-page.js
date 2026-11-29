@@ -30,46 +30,35 @@
   var document=root.document,$=function(id){return document.getElementById(id);},apply=function(){},initialized=false;
   function values(){return {cat:$('fCat').value,q:$('fSearch').value,product:$('fProduct').value,experience:$('fExperience').value,min:$('fMin').value,max:$('fMax').value,sort:$('fSort').value};}
   function selectValue(id,value){$(id).value=value;apply();}
-  var optionIcons = {
-    'Roblox geral':'geral', 'Blox Fruits':'fruits', 'Grow a Garden':'garden',
-    'Brookhaven':'brookhaven', 'Adopt Me':'adopt', 'Pet Simulator':'pet',
-    'Murder Mystery 2':'mystery', 'Blade Ball':'blade', 'Outros jogos':'jogos',
-    'Conta':'conta', 'Robux':'robux', 'Item':'item', 'Serviço':'servico',
-    'Outros':'outros', 'Diamantes':'diamond', 'Cristais Gênesis':'diamond',
-    'Valorant Points':'coin', 'Riot Points':'coin', 'V-Bucks':'coin',
-    'Moedas':'coin', 'Skin':'skin', 'Assinatura':'subscription', 'Gift card':'gift'
-  };
   var experienceCovers = {
     'Blox Fruits':'fruits', 'Grow a Garden':'garden', 'Brookhaven':'brookhaven',
     'Adopt Me':'adopt', 'Pet Simulator':'pet', 'Murder Mystery 2':'mystery', 'Blade Ball':'blade'
   };
   function optionArtwork(value) {
-    if(Object.hasOwn(experienceCovers,value)){
-      var cover=document.createElement('img');
-      cover.className='listing-option-icon';
-      cover.src='/assets/roblox-experiences/'+experienceCovers[value]+'.png';
-      cover.alt='';
-      cover.loading='lazy';
-      return cover;
-    }
-    var icon=Object.hasOwn(optionIcons,value)?optionIcons[value]:'outros';
-    var svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
-    var use=document.createElementNS('http://www.w3.org/2000/svg','use');
-    svg.setAttribute('class','listing-option-icon');
-    svg.setAttribute('aria-hidden','true');
-    use.setAttribute('href','/assets/icons/roblox-subcategories.svg?v=game-icons-1#'+icon);
-    svg.append(use);
-    return svg;
+    var experience=Object.hasOwn(experienceCovers,value)?experienceCovers[value]:'';
+    var category=info($('fCat').value);
+    var photo=value==='Robux'?'/assets/roblox-experiences/robux-gold.png':
+      experience?'/assets/roblox-experiences/'+experience+'.png':
+      value&&category.image?'/assets/categorias/'+category.image:'';
+    if(!photo)return null;
+    var cover=document.createElement('img');
+    cover.className='listing-option-icon'+(value==='Robux'?' robux-cover':'');
+    cover.src=photo;
+    cover.alt='';
+    cover.loading='lazy';
+    return cover;
   }
   function renderOptions(container,select){
-    var options=Array.from(select.options),key=JSON.stringify(options.map(function(option){return option.value;}));
+    var options=Array.from(select.options),key=JSON.stringify([$('fCat').value,options.map(function(option){return option.value;})]);
     if(container.dataset.options!==key){
       container.replaceChildren();container.dataset.options=key;
       options.forEach(function(option){
         var button=document.createElement('button');
         button.type='button';
         button.dataset.value=option.value;
-        button.append(optionArtwork(option.value),option.value||'Todos');
+        var artwork=optionArtwork(option.value);
+        if(artwork)button.append(artwork);
+        button.append(option.value||'Todos');
         button.onclick=function(){selectValue(select.id,option.value);};
         container.append(button);
       });

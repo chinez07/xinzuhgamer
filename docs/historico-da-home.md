@@ -4,6 +4,8 @@ O código da loja fica no repositório `chinez07/xinzuhgamer`. O Cloudflare Page
 
 ## Mudanças acordadas
 
+- **Arte dos atalhos de produtos.** O Robux usa a moeda dourada do [pacote oficial do Roblox](https://devforum.roblox.com/t/theres-a-new-robux-icon/391639/1). Os atalhos genéricos do Roblox usam a capa da categoria, e as experiências usam suas miniaturas individuais. Os filtros de produto mostram a capa do jogo selecionado.
+
 - **Animações e miniaturas nas abas.** As páginas têm uma entrada suave. Cartões e atalhos sobem levemente ao passar o mouse e dão retorno visual ao toque. As animações novas respeitam a preferência de movimento reduzido. Miniaturas dos jogos aparecem nos atalhos, na busca, no menu de categorias e nos filtros de experiências.
 
 - **Capas do Roblox e largura das páginas internas.** Sete experiências usam miniaturas do próprio Roblox. No celular, os atalhos do Roblox ficam em três colunas. No computador, o espaçamento mais amplo também se aplica às páginas de navegação, anúncios, perfis, loja, painel e pedidos.
