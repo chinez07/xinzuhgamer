@@ -36,6 +36,7 @@
     'Gift card':'gift'
   };
   function artworkSource(value, category) {
+    if(value==='Skin'&&category==='cs2')return '/assets/product-art/skins-cs2.webp';
     if(value==='Cristais Gênesis'&&category==='genshin')return '/assets/product-art/cristais-genesis.webp';
     if(value==='Riot Points'&&category==='lol')return '/assets/product-art/riot-points.webp';
     if(value==='V-Bucks'&&category==='fortnite')return '/assets/product-art/vbucks-fortnite.webp';
