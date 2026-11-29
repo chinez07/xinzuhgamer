@@ -227,7 +227,7 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
   <script src="js/max-client.js?v=max-benefits-2"></script>
   <script src="js/store-theme.js?v=ad-panels-1"></script>
   <script src="js/ad-frame.js?v=4"></script>
-  <script src="js/content-policy.js?v=moderation-queue-3"></script><script src="js/ad-catalog.js?v=moderation-queue-3"></script><script src="js/ad-moderation.js?v=moderation-queue-3"></script><script src="js/firestore-db.js?v=privacy-chat-1"></script>
+  <script src="js/content-policy.js?v=moderation-queue-3"></script><script src="js/ad-catalog.js?v=free-fire-catalog-1"></script><script src="js/ad-moderation.js?v=moderation-queue-3"></script><script src="js/firestore-db.js?v=privacy-chat-1"></script>
   <script src="js/photos.js?v=graphite-2"></script>
   <script src="/js/cart.js?v=1"></script>
   <script src="js/favs.js"></script>
@@ -330,7 +330,7 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
       }
 
       const chars = [
-        ['Tipo do Anúncio', ad.productType || raw.productType || 'Conta'],
+        ['Tipo do Anúncio', ad.category==='freefire'?BloxzuhAdCatalog.freeFireLabel(ad.productType||raw.productType||'Conta',raw.section):ad.productType||raw.productType||'Conta'],
         ['Procedência', [raw.origin, raw.accountInfo].filter(Boolean).join(' > ') || '—'],
         ['Categoria', [ad.categoryLabel, raw.section].filter(Boolean).join(' > ') || ad.category],
         ['Modelo', modelLabel],

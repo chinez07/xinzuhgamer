@@ -1,7 +1,19 @@
 // JavaScript / category-page.test.cjs / Node.js / rotas, filtros e conteúdo das categorias.
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const page=require('../js/category-page.js');
+const catalog=require('../js/ad-catalog.js');
 const defaults={cat:'roblox',q:'',product:'',experience:'',min:'',max:'',sort:'rel'};
+test('Free Fire mantém os tipos aceitos na publicação e separa as novas subcategorias na busca',()=>{
+  assert.deepEqual(Object.values(catalog.freeFireLabels),['Codiguin','Contas Free Fire','Diamantes Free Fire','Likes / Curtidas','Outros','Passe Booyah']);
+  for(const selection of Object.keys(catalog.freeFireLabels)){
+    const saved=catalog.freeFireFields(selection,'');
+    assert.equal(catalog.validate({category:'Jogos',subcategory:'Free Fire',...saved}),'');
+    assert.equal(catalog.freeFireSelection(saved.productType,saved.section),selection);
+  }
+  assert.equal(catalog.freeFireSelection('Item','Coleção especial'),'Outros');
+  assert.equal(catalog.freeFireSelection('Serviço','Treino'),'Outros');
+  assert.equal(catalog.freeFireLabel('Conta',''),'Contas Free Fire');
+});
 test('a imagem do cabeçalho acompanha a experiência ou o produto selecionado',()=>{
   assert.equal(page.headerArtwork(defaults),'/assets/categorias/roblox.jpg');
   assert.equal(page.headerArtwork({...defaults,product:'Conta'}),'/assets/roblox-experiences/contas-roblox.webp');

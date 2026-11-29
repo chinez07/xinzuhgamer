@@ -81,16 +81,19 @@
   }
   function renderOptions(container,select){
     var category=$('fCat').value;
-    var options=Array.from(select.options),key=JSON.stringify([category,options.map(function(option){return option.value;})]);
+    var options=Array.from(select.options);
+    if(category==='freefire'&&container.id==='categoryProducts')options=options.filter(function(option){return option.value;});
+    var key=JSON.stringify([category,options.map(function(option){return [option.value,option.textContent];})]);
     if(container.dataset.options!==key){
       container.replaceChildren();container.dataset.options=key;
+      container.dataset.category=category;
       options.forEach(function(option){
         var button=document.createElement('button');
         button.type='button';
         button.dataset.value=option.value;
         var artwork=optionArtwork(option.value,category);
         if(artwork)button.append(artwork);
-        button.append(option.value||'Todos');
+        button.append(option.textContent);
         button.onclick=function(){selectValue(select.id,option.value);};
         container.append(button);
       });
@@ -105,7 +108,7 @@
   function chips(){
     var container=$('activeListingFilters'),current=values(),items=[];
     if(current.q.trim())items.push(['fSearch','Busca: '+current.q.trim()]);
-    if(current.product)items.push(['fProduct',current.product]);
+    if(current.product)items.push(['fProduct',$('fProduct').selectedOptions[0].textContent]);
     if(current.cat==='roblox'&&current.experience)items.push(['fExperience',current.experience]);
     if(current.min&&Number(current.min)>0)items.push(['fMin','A partir de R$ '+Number(current.min).toLocaleString('pt-BR')]);
     if(current.max)items.push(['fMax','Até R$ '+Number(current.max).toLocaleString('pt-BR')]);

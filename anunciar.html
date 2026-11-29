@@ -434,13 +434,13 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
   <script src="js/firebase-auth.js?v=privacy-chat-1"></script>
   <script src="js/max-client.js?v=max-benefits-2"></script>
-  <script src="js/content-policy.js?v=moderation-queue-3"></script><script src="js/ad-catalog.js?v=moderation-queue-3"></script><script src="js/ad-moderation.js?v=moderation-queue-3"></script><script src="js/firestore-db.js?v=privacy-chat-1"></script>
+  <script src="js/content-policy.js?v=moderation-queue-3"></script><script src="js/ad-catalog.js?v=free-fire-catalog-1"></script><script src="js/ad-moderation.js?v=moderation-queue-3"></script><script src="js/firestore-db.js?v=privacy-chat-1"></script>
   <script src="js/photos.js?v=graphite-2"></script>
   <script src="js/cover-worker-patch.js?v=images-hq-1"></script>
   <script src="js/store-theme.js?v=ad-panels-1"></script>
   <script src="js/ad-frame.js?v=4"></script>
   <script src="js/ad-faq.js?v=moderation-queue-3"></script>
-  <script src="js/ad-category-form.js?v=moderation-queue-4"></script>
+  <script src="js/ad-category-form.js?v=free-fire-catalog-1"></script>
 <script src="js/brand.js"></script>
   <script>
   (function () {
@@ -548,7 +548,7 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
         return true;
       }
       if (name === 'cat') {
-        var categoryError=BloxzuhAdCatalog.validate(Object.assign({subcategory:document.getElementById('subcategory').value,section:document.getElementById('section').value,productType:document.getElementById('productType').value},categoryForm.read()));
+        var categoryError=BloxzuhAdCatalog.validate(Object.assign({subcategory:document.getElementById('subcategory').value},categoryForm.read()));
         if(categoryError){showMsg(categoryError,'err');return false;}
         if (!document.getElementById('category').value) { showMsg('Selecione a categoria.', 'err'); return false; }
         if (!document.getElementById('subcategory').value) { showMsg('Selecione a subcategoria.', 'err'); return false; }
@@ -909,8 +909,6 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
           var stockVal = parseInt(document.getElementById('stock').value, 10) || 0;
           var originEl = document.getElementById('origin');
           var accEl = document.getElementById('accountInfo');
-          var sectionEl = document.getElementById('section');
-          var typeEl = document.getElementById('productType');
           if (originEl && !originEl.value) {
             showMsg('Selecione a Procedência.', 'err');
             openAcc('cat');
@@ -928,8 +926,6 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
             ...categoryForm.read(),
           category: document.getElementById('category').value || document.getElementById('subcategory').value || 'Jogos',
             subcategory: document.getElementById('subcategory').value || '',
-            section: sectionEl ? sectionEl.value.trim() : '',
-            productType: typeEl ? typeEl.value : '',
             origin: originEl ? originEl.value : '',
             accountInfo: accEl ? accEl.value : '',
             model: state.model || 'normal',
@@ -964,8 +960,6 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
           title: document.getElementById('title').value.trim(),
           category: document.getElementById('category').value || document.getElementById('subcategory').value || 'Jogos',
           subcategory: document.getElementById('subcategory').value,
-          section: document.getElementById('section').value.trim(),
-          productType: document.getElementById('productType').value,
           origin: document.getElementById('origin').value,
           accountInfo: document.getElementById('accountInfo').value,
           model: state.model,

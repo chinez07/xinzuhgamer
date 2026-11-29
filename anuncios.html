@@ -53,7 +53,7 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
   <link rel="preload" as="image" href="assets/bloxzuh-logo.png" fetchpriority="high">
   <link rel="icon" type="image/png" href="assets/bloxzuh-favicon.png">
   <link rel="stylesheet" href="css/brand.css">
-<style>[hidden]{display:none!important}.filters{flex-wrap:wrap}</style><link rel="stylesheet" href="/css/category-page.css?v=graphite-2"><link rel="stylesheet" href="/css/storefront-spacing.css?v=responsive-3">
+<style>[hidden]{display:none!important}.filters{flex-wrap:wrap}</style><link rel="stylesheet" href="/css/category-page.css?v=free-fire-catalog-1"><link rel="stylesheet" href="/css/storefront-spacing.css?v=responsive-3">
 </head>
 <body class="category-page" data-wide-page="anuncios">
   <header class="header">
@@ -113,12 +113,12 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
   <script src="js/firebase-auth.js?v=privacy-chat-1"></script>
   <script src="js/max-client.js?v=max-benefits-2"></script>
-  <script src="js/content-policy.js?v=moderation-queue-3"></script><script src="js/ad-catalog.js?v=moderation-queue-3"></script><script src="js/ad-moderation.js?v=moderation-queue-3"></script><script src="js/firestore-db.js?v=privacy-chat-1"></script>
+  <script src="js/content-policy.js?v=moderation-queue-3"></script><script src="js/ad-catalog.js?v=free-fire-catalog-1"></script><script src="js/ad-moderation.js?v=moderation-queue-3"></script><script src="js/firestore-db.js?v=privacy-chat-1"></script>
   <script src="js/photos.js?v=graphite-2"></script>
   <script src="js/favs.js"></script>
   <script src="/js/background-settings.js?v=2"></script>
   <script src="/js/experimental.js?v=graphite-2"></script>
-  <script src="/js/category-page.js?v=contas-free-fire-1"></script>
+  <script src="/js/category-page.js?v=free-fire-catalog-1"></script>
   <script>
   (function () {
     document.documentElement.setAttribute('data-mode', 'dark');
@@ -151,7 +151,7 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
             '<button class="' + favCls + '" type="button" data-id="' + esc(id) + '" onclick="event.preventDefault();event.stopPropagation();if(typeof toggleFav===\'function\')toggleFav(this.getAttribute(\'data-id\'),this);">' +
               '<i class="' + heart + '"></i></button>' +
           '</div>' +
-          '<div class="product-body"><div class="product-caption">' + esc(ad.categoryLabel || ad.category || 'Produto digital') + (ad.productType ? ' · ' + esc(ad.productType) : '') + '</div>' +
+          '<div class="product-body"><div class="product-caption">' + esc(ad.categoryLabel || ad.category || 'Produto digital') + (ad.productType ? ' · ' + esc(ad.category==='freefire'?BloxzuhAdCatalog.freeFireLabel(ad.productType,(ad.raw||{}).section):ad.productType) : '') + '</div>' +
             '<h3>' + esc(ad.title || 'Anúncio') + '</h3>' +
             '<div class="product-price">R$ ' + price + '</div>' +
             '<div class="product-seller">' + avatar + '<span data-max-uid="' + esc(ad.sellerUid || '') + '" data-max-name>' + esc(ad.seller || 'Vendedor') + '</span></div>' +
@@ -163,8 +163,9 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
     function categoryFilters() {
       var cat=document.getElementById('fCat').value,game=Object.keys(BloxzuhAdCatalog.games).find(function(g){return BloxzuhAdCatalog.get(g).id===cat;});
       var product=document.getElementById('fProduct'),experience=document.getElementById('fExperience');
-      function fill(select,values){select.replaceChildren();[''].concat(values).forEach(function(value){var option=document.createElement('option');option.value=value;option.textContent=value||'Todos';select.append(option);});}
-      fill(product,game?BloxzuhAdCatalog.get(game).products:[...new Set(Object.values(BloxzuhAdCatalog.games).flatMap(function(g){return g.products;}))]);
+      var productLabels=cat==='freefire'?BloxzuhAdCatalog.freeFireLabels:null;
+      function fill(select,values,labels){select.replaceChildren();[''].concat(values).forEach(function(value){var option=document.createElement('option');option.value=value;option.textContent=(labels&&labels[value])||value||'Todos';select.append(option);});}
+      fill(product,productLabels?Object.keys(productLabels):game?BloxzuhAdCatalog.get(game).products:[...new Set(Object.values(BloxzuhAdCatalog.games).flatMap(function(g){return g.products;}))],productLabels);
       fill(experience,BloxzuhAdCatalog.get('Roblox').sections);document.getElementById('fExperienceLabel').hidden=cat!=='roblox';
     }
     document.getElementById('fCat').addEventListener('change',categoryFilters);
@@ -177,10 +178,12 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
       var max = Number(document.getElementById('fMax').value);
       if (isNaN(max) || max <= 0) max = 1e12;
       var sort = document.getElementById('fSort').value;
+      var product = document.getElementById('fProduct').value;
       var list = adsData.filter(function (ad) {
         var status=(ad.raw&&ad.raw.status)||ad.status||'ativo';if(status!=='ativo'&&status!=='active')return false;
         if (cat && String(ad.category || '').toLowerCase() !== cat) return false;
-        if(document.getElementById('fProduct').value && ad.productType!==document.getElementById('fProduct').value)return false;
+        var adProduct=cat==='freefire'?BloxzuhAdCatalog.freeFireSelection(ad.productType,(ad.raw||{}).section):ad.productType;
+        if(product&&adProduct!==product)return false;
         if(cat==='roblox'&&document.getElementById('fExperience').value && (ad.raw||{}).section!==document.getElementById('fExperience').value)return false;
         var p = Number(ad.price) || 0;
         if (p < min || p > max) return false;
@@ -239,7 +242,7 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
         var q = params.get('q') || '';
         if (q) document.getElementById('fSearch').value = q;
         categoryFilters();
-        [['fProduct','produto'],['fExperience','experiencia'],['fSort','ordem']].forEach(function(pair){var value=params.get(pair[1]),select=document.getElementById(pair[0]);if(value&&Array.from(select.options).some(function(option){return option.value===value;}))select.value=value;});
+        [['fProduct','produto'],['fExperience','experiencia'],['fSort','ordem']].forEach(function(pair){var value=params.get(pair[1]);if(cat==='freefire'&&pair[1]==='produto')value=BloxzuhAdCatalog.freeFireSelection(value,'');var select=document.getElementById(pair[0]);if(value&&Array.from(select.options).some(function(option){return option.value===value;}))select.value=value;});
         ['fMin','fMax'].forEach(function(id){var value=params.get(id==='fMin'?'min':'max');if(value!==null&&Number.isFinite(Number(value))&&Number(value)>=0)document.getElementById(id).value=value;});
         applyFilters();
       } catch (e) {
@@ -259,7 +262,7 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
     if(Array.from(document.getElementById('fCat').options).some(function(option){return option.value===initialCategory;}))document.getElementById('fCat').value=initialCategory;
     categoryFilters();
     var initialParams=new URLSearchParams(location.search);document.getElementById('fSearch').value=initialParams.get('q')||'';
-    [['fProduct','produto'],['fExperience','experiencia'],['fSort','ordem']].forEach(function(pair){var select=document.getElementById(pair[0]),value=initialParams.get(pair[1]);if(value&&Array.from(select.options).some(function(option){return option.value===value;}))select.value=value;});
+    [['fProduct','produto'],['fExperience','experiencia'],['fSort','ordem']].forEach(function(pair){var select=document.getElementById(pair[0]),value=initialParams.get(pair[1]);if(initialCategory==='freefire'&&pair[1]==='produto')value=BloxzuhAdCatalog.freeFireSelection(value,'');if(value&&Array.from(select.options).some(function(option){return option.value===value;}))select.value=value;});
     ['fMin','fMax'].forEach(function(id){var value=initialParams.get(id==='fMin'?'min':'max');if(value!==null&&Number.isFinite(Number(value))&&Number(value)>=0)document.getElementById(id).value=value;});
     if(window.BloxzuhCategoryUI)window.BloxzuhCategoryUI.init(applyFilters);
     loadAds();

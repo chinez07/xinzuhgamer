@@ -13,6 +13,22 @@
     'Assinatura': {id:'premium', sections:[], products:['Assinatura','Gift card','Outros']}
   };
   function get(game) {return games[game] || games['Outros jogos'];}
+  var freeFireLabels = {
+    'Codiguin':'Codiguin', 'Conta':'Contas Free Fire', 'Diamantes':'Diamantes Free Fire',
+    'Likes / Curtidas':'Likes / Curtidas', 'Outros':'Outros', 'Passe Booyah':'Passe Booyah'
+  };
+  var freeFireTypes = {'Codiguin':'Item', 'Likes / Curtidas':'Serviço', 'Passe Booyah':'Item'};
+  function freeFireSelection(type, section) {
+    if (Object.hasOwn(freeFireTypes, section) && freeFireTypes[section]===type) return section;
+    if (Object.hasOwn(freeFireLabels, type)) return type;
+    if (type==='Item' || type==='Serviço') return 'Outros';
+    return '';
+  }
+  function freeFireFields(selection, section) {
+    if (Object.hasOwn(freeFireTypes, selection)) return {productType:freeFireTypes[selection],section:selection};
+    return {productType:selection,section:Object.hasOwn(freeFireTypes,section)?'':section};
+  }
+  function freeFireLabel(type, section) {return freeFireLabels[freeFireSelection(type,section)]||type;}
   function validate(data) {
     if(data.category && !['Jogos','Assinaturas'].includes(data.category)) return 'Selecione Jogos ou Assinaturas.';
     if(data.category && (data.category==='Assinaturas') !== (data.subcategory==='Assinatura')) return 'O tipo de categoria não corresponde ao produto selecionado.';
@@ -39,6 +55,7 @@
     if(desc.length<25 || /^(?:produto (?:bom|top)|teste|vendo conta|chama|mais informa[çc][õo]es|descri[çc][ãa]o)[.!\s]*$/i.test(desc))return {decision:'review',reason:'A descrição está vaga. Explique o que está incluído e como será entregue.'};
     return {decision:'approved',reason:'Verificações básicas do texto concluídas; a compatibilidade detalhada ainda depende da análise e revisão.'};
   }
-  root.BloxzuhAdCatalog = {games:games, get:get, validate:validate,reviewText:reviewText};
+  root.BloxzuhAdCatalog = {games:games, get:get, validate:validate,reviewText:reviewText,
+    freeFireLabels:freeFireLabels,freeFireSelection:freeFireSelection,freeFireFields:freeFireFields,freeFireLabel:freeFireLabel};
   if (typeof module === 'object' && module.exports) module.exports = root.BloxzuhAdCatalog;
 })(typeof window !== 'undefined' ? window : globalThis);
