@@ -27,6 +27,19 @@ function requireUser() {
   return u;
 }
 
+async function fsAdEligibility(user) {
+  if (!user?.emailVerified) return {allowed:false, reason:'email'};
+  const policy = await getDb().collection('settings').doc('security').get({source:'server'});
+  if (requireUser().uid !== user.uid) throw Error('Sua sessão mudou. Entre novamente.');
+  const config = policy.data();
+  if (!config?.requireSellerIdentity) return {allowed:true};
+  if (config.exemptOwner === true && user.uid === 'cQaqR7WBJVZGodL23p6Csi7vrEn2') return {allowed:true};
+  const identity = await getDb().collection('identityVerifications').doc(user.uid).get({source:'server'});
+  if (requireUser().uid !== user.uid) throw Error('Sua sessão mudou. Entre novamente.');
+  const status = identity.data()?.status;
+  return {allowed:status === 'approved',reason:status === 'in_review' ? 'review' : 'identity'};
+}
+
 /** Anúncios do vendedor logado */
 async function fsGetMyAds() {
   const u = requireUser();

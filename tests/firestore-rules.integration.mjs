@@ -35,6 +35,31 @@ test('Sellers can save a pending ad before analysis but cannot create an active 
   await assertFails(updateDoc(doc(db('seller'),'ads/NEW'),{status:'ativo',moderationReviewId:'IRAPPROVED'}));
   await assertFails(updateDoc(doc(db('seller'),'ads/NEW'),{moderationReason:'Aprovado'}));
 });
+test('New ads require the seller identity when the private publishing policy is enabled',async()=>{
+  const pending={...ad,status:'pendente',moderationReviewId:'',moderationRevision:'REV_policy_123456789',moderationReason:''};
+  const policy='settings/security';
+  const status='identityVerifications/seller';
+  await assertSucceeds(getDoc(doc(db('seller'),policy)));
+  await env.withSecurityRulesDisabled(async c=>{
+    await setDoc(doc(c.firestore(),policy),{requireSellerIdentity:true,exemptOwner:false});
+    await setDoc(doc(c.firestore(),status),{status:'in_review'});
+  });
+  await assertSucceeds(getDoc(doc(db('seller'),policy)));
+  await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(),policy)));
+  await assertFails(updateDoc(doc(db(admin),policy),{requireSellerIdentity:false}));
+  await assertFails(updateDoc(doc(db('seller'),status),{status:'approved'}));
+  await assertFails(setDoc(doc(db('seller'),'ads/PENDING_IDENTITY'),pending));
+  await assertFails(setDoc(doc(db(admin),'ads/OWNER_PENDING'),{...pending,sellerUid:admin}));
+  await env.withSecurityRulesDisabled(async c=>{
+    await setDoc(doc(c.firestore(),status),{status:'approved'});
+    await setDoc(doc(c.firestore(),policy),{requireSellerIdentity:true,exemptOwner:true});
+  });
+  await assertSucceeds(setDoc(doc(db('seller'),'ads/APPROVED_IDENTITY'),pending));
+  await assertFails(setDoc(doc(db('seller',{email_verified:false}),'ads/UNVERIFIED_EMAIL'),pending));
+  await assertFails(setDoc(doc(db('seller'),'ads/EXTRA_FIELDS'),{...pending,approvedIdentity:true}));
+  await assertFails(setDoc(doc(db('seller'),'ads/ALREADY_REVIEWED'),{...pending,moderationCheckedAtMs:100}));
+  await assertSucceeds(setDoc(doc(db(admin),'ads/EXEMPT_OWNER'),{...pending,sellerUid:admin}));
+});
 test('Pending ads cannot become public or active through the seller client',async()=>{
   const pending={...ad,status:'pendente',moderationReviewId:'',moderationRevision:'REV_pending_123456',moderationReason:''};
   await assertSucceeds(setDoc(doc(db('seller'),'ads/PENDING'),pending));

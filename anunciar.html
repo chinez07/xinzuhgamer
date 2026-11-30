@@ -437,7 +437,7 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
   <script src="js/firebase-auth.js?v=mensagens-1"></script>
   <script src="js/max-client.js?v=max-benefits-2"></script>
-  <script src="js/content-policy.js?v=moderation-queue-3"></script><script src="js/ad-catalog.js?v=subcategorias-ggmax-1"></script><script src="js/ad-moderation.js?v=moderation-queue-3"></script><script src="js/firestore-db.js?v=privacy-chat-1"></script>
+  <script src="js/content-policy.js?v=moderation-queue-3"></script><script src="js/ad-catalog.js?v=subcategorias-ggmax-1"></script><script src="js/ad-moderation.js?v=moderation-queue-3"></script><script src="js/firestore-db.js?v=verificacao-anuncio-1"></script>
   <script src="js/photos.js?v=graphite-2"></script>
   <script src="js/cover-worker-patch.js?v=images-hq-1"></script>
   <script src="js/store-theme.js?v=ad-panels-1"></script>
@@ -473,8 +473,23 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
     function clearMsg() { const el = document.getElementById('msg'); el.className = 'msg'; el.textContent = ''; }
     function escapeSummary(value) { return String(value == null ? '' : value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
+    let eligibleSellerUid = '';
+    const verificationText = {
+      email: 'Confirme seu e-mail para criar anúncios.',
+      review: 'Seus documentos estão em análise. Aguarde a aprovação para criar anúncios.',
+      identity: 'Envie o documento e a selfie na Central de Verificações e aguarde a aprovação.',
+      unavailable: 'Não foi possível conferir sua verificação. Atualize a página e tente novamente.'
+    };
+    function renderAdEligibility(user, result) {
+      const allowed = !!editAdId || result.allowed;
+      eligibleSellerUid = allowed ? user.uid : '';
+      document.getElementById('btnContaNext').disabled = !allowed;
+      document.getElementById('adVerificationLink').hidden = allowed;
+      document.getElementById('adVerificationStatus').textContent = allowed
+        ? (editAdId ? '' : 'Sua conta pode criar anúncios.') : verificationText[result.reason];
+    }
     function goStep(n) {
-      if(n>1&&!editAdId&&!firebase.auth().currentUser?.emailVerified){showMsg('Confirme seu e-mail na Central de Verificações para anunciar.','err');return;}
+      if(n>1&&!editAdId&&(!eligibleSellerUid||firebase.auth().currentUser?.uid!==eligibleSellerUid)){showMsg('Confira sua conta na primeira etapa.','err');return;}
       clearMsg();
       document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
       document.getElementById('step' + n).classList.add('active');
@@ -873,7 +888,7 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
 
     document.getElementById('btnPublish').addEventListener('click', async () => {
       const user=firebase.auth().currentUser;
-      if(!editAdId&&!user?.emailVerified){goStep(1);showMsg('Confirme seu e-mail na Central de Verificações para anunciar.','err');return;}
+      if(!user)return;
       if (!validateAcc('faq')) {goStep(2); openAcc('faq'); return;}
       var descVal = (document.getElementById('desc') && document.getElementById('desc').value || '').trim();
       if (!descVal) { showMsg('A descrição do anúncio é obrigatória.', 'err'); try { openAcc('desc'); } catch(e){} return; }
@@ -888,6 +903,9 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
           if(firebase.auth().currentUser?.uid!==user.uid||token.claims.email_verified!==true){
             throw new Error('Atualize sua confirmação de e-mail na Central de Verificações.');
           }
+          const eligibility=await fsAdEligibility(user);
+          renderAdEligibility(user,eligibility);
+          if(!eligibility.allowed){goStep(1);return;}
         }
         showMsg('Preparando imagem e publicando…', 'ok');
         let cover = '';
@@ -1158,10 +1176,12 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
       if (!user) { location.href = '/login?redirect=' + encodeURIComponent(location.pathname + location.search); return; }
       const name = user.displayName || (user.email && user.email.split('@')[0]) || 'Vendedor';
       document.getElementById('helloName').textContent = 'Olá, ' + name + '!';
-      const canContinue=!!editAdId||user.emailVerified;
-      document.getElementById('btnContaNext').disabled=!canContinue;
-      document.getElementById('adVerificationLink').hidden=canContinue;
-      document.getElementById('adVerificationStatus').textContent=canContinue?(editAdId?'':'E-mail confirmado. Você pode continuar.'):'Confirme seu e-mail para criar seu primeiro anúncio e os próximos.';
+      eligibleSellerUid='';
+      document.getElementById('btnContaNext').disabled=true;
+      if(editAdId){renderAdEligibility(user,{allowed:true});return;}
+      fsAdEligibility(user).catch(()=>({allowed:false,reason:'unavailable'})).then(result=>{
+        if(firebase.auth().currentUser?.uid===user.uid)renderAdEligibility(user,result);
+      });
     });
   })();
   </script>

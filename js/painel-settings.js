@@ -55,6 +55,21 @@
     verificationTag('sellerIdentityStatus','Consultando…',false);
     el('sellerIdentityStart').hidden=true;
     el('sellerIdentityNote').textContent='';
+    var continueLink=el('sellerVerificationContinue');
+    var publishNote=el('sellerPublishRequirements');
+    continueLink.hidden=true;
+    publishNote.textContent=user.emailVerified?'':'Confirme seu e-mail para continuar.';
+    if(user.emailVerified&&typeof fsAdEligibility==='function'){
+      fsAdEligibility(user).then(result=>{
+        if(!same(uid,version))return;
+        continueLink.hidden=!result.allowed;
+        publishNote.textContent=result.allowed?'Sua conta pode criar anúncios.':result.reason==='review'
+          ?'Aguarde a aprovação dos seus documentos para criar anúncios.'
+          :'A aprovação do documento e da selfie é necessária para criar anúncios.';
+      }).catch(()=>{
+        if(same(uid,version))publishNote.textContent='Não foi possível conferir a liberação para anunciar. Atualize a verificação e tente novamente.';
+      });
+    }
     try {
       var result=typeof bloxzuhMarketApi==='function'?await bloxzuhMarketApi('/market/identity/status').catch(()=>({available:false})):null;
       if(!same(uid,version))return;
@@ -98,7 +113,6 @@
     el('sellerEmailStatus').classList.toggle('verified', !!user.emailVerified);
     el('sellerVerificationNote').textContent = user.emailVerified ? 'O endereço de e-mail desta conta está confirmado.' : 'Confirme seu endereço pelo link enviado ao e-mail e depois atualize esta verificação.';
     el('sellerSendVerification').hidden = !user.email || user.emailVerified;
-    el('sellerVerificationContinue').hidden = !user.emailVerified;
     verificationTag('sellerProfileStatus',user.displayName?'Preenchidos':'Incompletos',!!user.displayName);
     verificationTag('sellerPhoneStatus',user.phoneNumber?'Confirmado':'Indisponível',!!user.phoneNumber);
     el('sellerPhoneNote').textContent=user.phoneNumber?'Número vinculado à sua conta da ZuhStore.':'A confirmação por SMS ainda não está disponível nesta central.';

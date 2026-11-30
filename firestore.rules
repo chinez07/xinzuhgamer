@@ -35,6 +35,7 @@ service cloud.firestore {
     function sellerAllowed() {
       return !exists(/databases/$(database)/documents/settings/security)
         || get(/databases/$(database)/documents/settings/security).data.get('requireSellerIdentity', false) == false
+        || (admin() && get(/databases/$(database)/documents/settings/security).data.get('exemptOwner', false) == true)
         || (exists(/databases/$(database)/documents/identityVerifications/$(request.auth.uid))
           && get(/databases/$(database)/documents/identityVerifications/$(request.auth.uid)).data.status == 'approved');
     }
@@ -43,7 +44,13 @@ service cloud.firestore {
       allow create: if signed() && own(request.resource.data.sellerUid) && request.auth.token.get('email_verified', false) == true && sellerAllowed()
         && queuedAd(request.resource.data)
         && request.resource.data.sales == 0 && request.resource.data.sold == 0
-        && !request.resource.data.keys().hasAny(['rating','ratingCount','secureRatingCount','secureRatingSum']);
+        && request.resource.data.get('moderationCheckedAtMs', 0) == 0
+        && request.resource.data.keys().hasOnly([
+          'sellerUid','sellerName','sellerPhoto','title','category','subcategory','gameName','experienceName','section',
+          'productType','origin','accountInfo','model','items','price','stock','desc','faq','visibility','plan','cover',
+          'gallery','imageFrame','status','sales','sold','feePercent','createdAt','createdAtMs','code',
+          'moderationRevision','moderationReviewId','moderationReason','moderationCheckedAtMs'
+        ]);
       allow update: if (admin() || own(resource.data.sellerUid))
         && request.resource.data.sellerUid == resource.data.sellerUid
         && (admin()
@@ -137,7 +144,12 @@ service cloud.firestore {
       allow read: if own(uid) || admin();
       allow write: if false;
     }
-    match /settings/{id} { allow read, write: if false; }
+    match /settings/{id} {
+      allow get: if signed() && id == 'security'
+        && (!exists(/databases/$(database)/documents/settings/security)
+          || resource.data.keys().hasOnly(['requireSellerIdentity','exemptOwner']));
+      allow list, write: if false;
+    }
     match /{document=**} { allow read, write: if false; }
   }
 }

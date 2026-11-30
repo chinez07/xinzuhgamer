@@ -1566,6 +1566,7 @@ img { max-width: 100%; display: block; }
             <button class="btn btn-outline" type="submit">Enviar para revisão</button>
           </form>
         </div>
+        <p id="sellerPublishRequirements" class="seller-settings-note" role="status"></p>
         <p><a href="/anunciar" id="sellerVerificationContinue" hidden>Criar anúncio <span aria-hidden="true">→</span></a></p>
       </section>
       <section class="painel-panel" id="panel-seguranca" aria-labelledby="sellerSecurityTitle">
@@ -1583,10 +1584,10 @@ img { max-width: 100%; display: block; }
   <script src="js/max-client.js?v=max-benefits-2"></script>
   <script src="/js/background-settings.js?v=2"></script>
   <script src="/js/experimental.js?v=graphite-2"></script>
-  <script src="js/content-policy.js?v=moderation-queue-3"></script><script src="js/ad-catalog.js?v=moderation-queue-3"></script><script src="js/ad-moderation.js?v=moderation-queue-3"></script><script src="js/firestore-db.js?v=privacy-chat-1"></script>
+  <script src="js/content-policy.js?v=moderation-queue-3"></script><script src="js/ad-catalog.js?v=moderation-queue-3"></script><script src="js/ad-moderation.js?v=moderation-queue-3"></script><script src="js/firestore-db.js?v=verificacao-anuncio-1"></script>
   <script src="js/photos.js?v=graphite-2"></script>
   <script src="js/notificacoes.js"></script>
-  <script src="js/painel-settings.js?v=mensagens-1"></script>
+  <script src="js/painel-settings.js?v=verificacao-anuncio-1"></script>
   <script>
   (function () {
     function msg(text, type) {
@@ -1935,7 +1936,6 @@ img { max-width: 100%; display: block; }
     }
 
     document.getElementById('btnCreateAd').addEventListener('click', async function () {
-      if(!firebase.auth().currentUser?.emailVerified){showPanel('verificacoes');return;}
       const title = document.getElementById('adTitle').value.trim();
       const cat = document.getElementById('adCat').value;
       const price = parseFloat(document.getElementById('adPrice').value);
@@ -1946,6 +1946,8 @@ img { max-width: 100%; display: block; }
       btn.disabled = true;
       btn.textContent = 'Publicando...';
       try {
+        const eligibility=await fsAdEligibility(firebase.auth().currentUser);
+        if(!eligibility.allowed){showPanel('verificacoes');return;}
         await fsCreateAd({ title: title, category: cat, price: price, desc: desc });
         document.getElementById('adTitle').value = '';
         document.getElementById('adPrice').value = '';
