@@ -1061,7 +1061,7 @@ img { max-width: 100%; display: block; }
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-storage-compat.js"></script>
-  <script src="js/firebase-auth.js?v=privacy-chat-1"></script>
+  <script src="js/firebase-auth.js?v=mensagens-1"></script>
   <script src="js/max-client.js?v=max-benefits-2"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
   <script src="js/content-policy.js?v=moderation-queue-3"></script><script src="js/ad-catalog.js?v=moderation-queue-3"></script><script src="js/ad-moderation.js?v=moderation-queue-3"></script><script src="js/firestore-db.js?v=privacy-chat-1"></script>
@@ -1150,7 +1150,7 @@ img { max-width: 100%; display: block; }
       } catch (err) {
         console.error(err);
         if (user && auth.currentUser && auth.currentUser.uid === user.uid) renderAvatar(user, previousPhoto || '');
-        msg(err.message || 'Erro ao salvar foto. Tente uma imagem menor.', 'err');
+        msg(publicErrorMessage(err, 'Não foi possível salvar a foto. Tente uma imagem menor.'), 'err');
       } finally {
         e.target.disabled = false;
         e.target.value = '';
@@ -1164,7 +1164,7 @@ img { max-width: 100%; display: block; }
         await updateDisplayName(name);
         msg('Perfil salvo!', 'ok');
       } catch (err) {
-        msg(err.message || 'Erro ao salvar.', 'err');
+        msg(publicErrorMessage(err, 'Não foi possível salvar.'), 'err');
       }
     });
 
@@ -1179,7 +1179,7 @@ img { max-width: 100%; display: block; }
         document.getElementById('newPass2').value = '';
         msg('Senha alterada com sucesso!', 'ok');
       } catch (err) {
-        let m = err.message;
+        let m = publicErrorMessage(err);
         if (err.code === 'auth/requires-recent-login') {
           m = 'Por segurança, saia e entre de novo; depois altere a senha.';
         }
@@ -1194,13 +1194,13 @@ img { max-width: 100%; display: block; }
         await saveBio(document.getElementById('bio').value);
         msg('Biografia salva!', 'ok');
       } catch (err) {
-        msg(err.message, 'err');
+        msg(publicErrorMessage(err), 'err');
       } finally { btn.disabled = false; }
     });
 
     document.getElementById('btnDeactivate').addEventListener('click', async function () {
       try { await deactivateAccountLocal(); }
-      catch (err) { msg(err.message || 'Não foi possível sair. Tente novamente.', 'err'); }
+      catch (err) { msg(publicErrorMessage(err, 'Não foi possível sair. Tente novamente.'), 'err'); }
     });
   
 </script>

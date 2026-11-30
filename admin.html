@@ -66,7 +66,7 @@ body {
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
-<script src="js/firebase-auth.js?v=privacy-chat-1"></script>
+<script src="js/firebase-auth.js?v=mensagens-1"></script>
   <script src="js/max-client.js?v=max-benefits-2"></script>
 <script src="js/admin-config.js"></script>
 <script>
@@ -223,7 +223,7 @@ body {
           cacheWithdrawals = []; // força reload
           await load();
         } catch (e) {
-          alert(e.message || 'Erro');
+          alert(publicErrorMessage(e));
           btn.disabled = false;
         }
       });
@@ -280,7 +280,7 @@ body {
           cacheAds = [];
           await load();
         } catch (e) {
-          alert(e.message || 'Erro');
+          alert(publicErrorMessage(e));
           btn.disabled = false;
         }
       });
@@ -294,7 +294,7 @@ body {
           cacheAds = [];
           await load();
         } catch (e) {
-          alert(e.message || 'Erro');
+          alert(publicErrorMessage(e));
           btn.disabled = false;
         }
       });
@@ -315,8 +315,7 @@ body {
       else await loadAds();
     } catch (e) {
       console.error(e);
-      panel.innerHTML = '<div class="err"><strong>Erro ao carregar</strong><br>' + esc(e.message || e) +
-        '<br><br>Publique as regras do arquivo FIRESTORE-RULES-ADMIN.txt no Firebase (permite o admin ler tudo).</div>';
+      panel.innerHTML = '<div class="err"><strong>Erro ao carregar</strong><br>' + esc(publicErrorMessage(e, 'Não foi possível carregar o painel. Tente novamente.')) + '</div>';
     } finally {
       loading = false;
     }

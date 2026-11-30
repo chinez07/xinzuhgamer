@@ -83,7 +83,7 @@
       var result=await bloxzuhMarketApi('/market/identity/submit',{document:photos[0],selfie:photos[1],noticeVersion:1});
       if(!same(user.uid,version))return;
       renderIdentity(result,user);
-    }catch(error){if(same(user.uid,version))el('sellerIdentityNote').textContent=error.message||'Não foi possível enviar. Tente novamente.';}
+    }catch(error){if(same(user.uid,version))el('sellerIdentityNote').textContent=publicErrorMessage(error, 'Não foi possível enviar. Tente novamente.');}
     finally{button.disabled=false;}
   });
   function render(user) {
@@ -96,12 +96,12 @@
     el('sellerVerificationEmail').textContent = user.email || 'Nenhum e-mail cadastrado.';
     el('sellerEmailStatus').textContent = user.emailVerified ? 'Confirmado' : 'Pendente';
     el('sellerEmailStatus').classList.toggle('verified', !!user.emailVerified);
-    el('sellerVerificationNote').textContent = user.emailVerified ? 'O Firebase confirmou o endereço de e-mail desta conta.' : 'Confirme seu endereço pelo link enviado ao e-mail e depois atualize esta verificação.';
+    el('sellerVerificationNote').textContent = user.emailVerified ? 'O endereço de e-mail desta conta está confirmado.' : 'Confirme seu endereço pelo link enviado ao e-mail e depois atualize esta verificação.';
     el('sellerSendVerification').hidden = !user.email || user.emailVerified;
     el('sellerVerificationContinue').hidden = !user.emailVerified;
     verificationTag('sellerProfileStatus',user.displayName?'Preenchidos':'Incompletos',!!user.displayName);
     verificationTag('sellerPhoneStatus',user.phoneNumber?'Confirmado':'Indisponível',!!user.phoneNumber);
-    el('sellerPhoneNote').textContent=user.phoneNumber?'Número vinculado à sua conta do Firebase.':'A confirmação por SMS ainda não está disponível nesta central.';
+    el('sellerPhoneNote').textContent=user.phoneNumber?'Número vinculado à sua conta da ZuhStore.':'A confirmação por SMS ainda não está disponível nesta central.';
     el('sellerPasswordCard').hidden = ids.indexOf('password') < 0;
     el('sellerGoogleSecurity').hidden = ids.indexOf('google.com') < 0;
   }

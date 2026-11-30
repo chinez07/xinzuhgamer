@@ -26,9 +26,9 @@
             if(ref)transaction.update(ref,{decision:value,reviewedBy:user.uid,reviewedAtMs:Date.now(),reason:input.value.trim()});
             transaction.update(adRef,{status:value==='approved'?(Number(current.stock)>0?'ativo':'pausado'):'reprovado',moderationReason:input.value.trim()});
           });result.textContent=value==='approved'?'Aprovado. Anúncio liberado conforme o estoque.':'Reprovado. O vendedor precisa corrigir e reenviar.';
-          }catch(e){result.textContent=e.message;card.querySelectorAll('button').forEach(b=>b.disabled=false);}
+          }catch(e){result.textContent=publicErrorMessage(e, 'Não foi possível registrar a decisão.');card.querySelectorAll('button').forEach(b=>b.disabled=false);}
         });card.append(button);});root.append(card);
       });
-    }catch(e){root.textContent=e.message||'Não foi possível carregar a revisão.';}
+    }catch(e){root.textContent=publicErrorMessage(e, 'Não foi possível carregar a revisão.');}
   });
 })();

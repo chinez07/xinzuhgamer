@@ -66,7 +66,7 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
-  <script src="js/firebase-auth.js?v=privacy-chat-1"></script>
+  <script src="js/firebase-auth.js?v=mensagens-1"></script>
   <script src="js/max-client.js?v=max-benefits-2"></script>
   <script>
   function esc(value){return String(value == null ? '' : value).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -90,7 +90,7 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
         return '<a class="card" href="pedido.html?id='+encodeURIComponent(o.id)+'"><div class="row">'+img+'<div><div class="title">'+esc((o.adTitle||'Pedido'))+'</div><div class="meta">#'+esc((o.code||''))+' · Vendedor: '+esc((o.sellerName||''))+'</div><div class="price">'+money(o.total||o.price)+'</div><span class="badge st-'+esc((o.status||''))+'">'+esc(label(o.status)) + reviewHint(o)+'</span></div></div></a>';
       }).join('');
     }catch(e){
-      el.innerHTML='<div class="empty">Erro: '+esc((e.message||''))+'</div>';
+      el.innerHTML='<div class="empty">Erro: '+esc(publicErrorMessage(e, 'Não foi possível carregar suas compras.'))+'</div>';
     }
   });
   </script>

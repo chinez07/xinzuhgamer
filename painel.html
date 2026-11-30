@@ -1571,7 +1571,7 @@ img { max-width: 100%; display: block; }
       <section class="painel-panel" id="panel-seguranca" aria-labelledby="sellerSecurityTitle">
         <h1 id="sellerSecurityTitle">Segurança</h1><p class="sub">Gerencie o acesso à sua conta.</p>
         <div class="seller-settings-card"><h2>Formas de login</h2><p id="sellerSecurityMethods" class="seller-settings-note">Carregando…</p><p id="sellerGoogleSecurity" class="seller-settings-note" hidden>Você usa o Google para entrar. Gerencie a senha e a proteção desse acesso na <a href="https://myaccount.google.com/security" target="_blank" rel="noopener noreferrer">segurança da sua Conta Google</a>.</p></div>
-        <div class="seller-settings-card" id="sellerPasswordCard" hidden><h2>Alterar senha</h2><form id="sellerPasswordForm" class="seller-settings-form"><label>Nova senha<input id="sellerNewPassword" type="password" minlength="6" autocomplete="new-password" required></label><label>Confirme a nova senha<input id="sellerConfirmPassword" type="password" minlength="6" autocomplete="new-password" required></label><p class="seller-settings-note">Use pelo menos 6 caracteres. O Firebase pode pedir que você entre novamente antes da alteração.</p><button class="btn btn-primary" id="sellerPasswordSave" type="submit">Alterar senha</button></form><p id="sellerPasswordMessage" class="seller-settings-message" role="status" aria-live="polite"></p></div>
+        <div class="seller-settings-card" id="sellerPasswordCard" hidden><h2>Alterar senha</h2><form id="sellerPasswordForm" class="seller-settings-form"><label>Nova senha<input id="sellerNewPassword" type="password" minlength="6" autocomplete="new-password" required></label><label>Confirme a nova senha<input id="sellerConfirmPassword" type="password" minlength="6" autocomplete="new-password" required></label><p class="seller-settings-note">Use pelo menos 6 caracteres. Por segurança, talvez você precise entrar novamente para alterar a senha.</p><button class="btn btn-primary" id="sellerPasswordSave" type="submit">Alterar senha</button></form><p id="sellerPasswordMessage" class="seller-settings-message" role="status" aria-live="polite"></p></div>
       </section>
     </main>
   </div>
@@ -1579,14 +1579,14 @@ img { max-width: 100%; display: block; }
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
-  <script src="js/firebase-auth.js?v=privacy-chat-1"></script>
+  <script src="js/firebase-auth.js?v=mensagens-1"></script>
   <script src="js/max-client.js?v=max-benefits-2"></script>
   <script src="/js/background-settings.js?v=2"></script>
   <script src="/js/experimental.js?v=graphite-2"></script>
   <script src="js/content-policy.js?v=moderation-queue-3"></script><script src="js/ad-catalog.js?v=moderation-queue-3"></script><script src="js/ad-moderation.js?v=moderation-queue-3"></script><script src="js/firestore-db.js?v=privacy-chat-1"></script>
   <script src="js/photos.js?v=graphite-2"></script>
   <script src="js/notificacoes.js"></script>
-  <script src="js/painel-settings.js?v=verificacao-manual-1"></script>
+  <script src="js/painel-settings.js?v=mensagens-1"></script>
   <script>
   (function () {
     function msg(text, type) {
@@ -1696,7 +1696,7 @@ img { max-width: 100%; display: block; }
             }
             await loadAll();
           } catch (err) {
-            msg(err.message || 'Erro ao atualizar.', 'err');
+            msg(publicErrorMessage(err, 'Não foi possível atualizar.'), 'err');
             console.error(err);
           }
         });
@@ -1930,7 +1930,7 @@ img { max-width: 100%; display: block; }
         renderAll();
       } catch (err) {
         console.error(err);
-        msg(err.message || 'Erro ao carregar dados do Firestore. Verifique se o Firestore está ativo e as regras.', 'err');
+        msg(publicErrorMessage(err, 'Não foi possível carregar os dados do painel. Tente novamente.'), 'err');
       }
     }
 
@@ -1950,11 +1950,11 @@ img { max-width: 100%; display: block; }
         document.getElementById('adTitle').value = '';
         document.getElementById('adPrice').value = '';
         document.getElementById('adDesc').value = '';
-        msg('Anúncio publicado no Firestore!', 'ok');
+        msg('Anúncio publicado!', 'ok');
         await loadAll();
         showPanel('ads');
       } catch (err) {
-        msg(err.message || 'Erro ao publicar.', 'err');
+        msg(publicErrorMessage(err, 'Não foi possível publicar o anúncio.'), 'err');
         console.error(err);
       } finally {
         btn.disabled = false;
@@ -2029,7 +2029,7 @@ img { max-width: 100%; display: block; }
         if (typeof loadAll === 'function') await loadAll();
         await renderSaqueHistorico();
       } catch (err) {
-        msg(err.message || 'Erro no saque.', 'err');
+        msg(publicErrorMessage(err, 'Não foi possível solicitar o saque.'), 'err');
       }
     });
 

@@ -71,7 +71,7 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
-  <script src="js/firebase-auth.js?v=privacy-chat-1"></script>
+  <script src="js/firebase-auth.js?v=mensagens-1"></script>
   <script src="js/max-client.js?v=max-benefits-2"></script>
   <script src="js/content-policy.js?v=moderation-queue-3"></script><script src="js/ad-catalog.js?v=moderation-queue-3"></script><script src="js/ad-moderation.js?v=moderation-queue-3"></script><script src="js/firestore-db.js?v=privacy-chat-1"></script>
   <script src="js/photos.js?v=graphite-2"></script>
@@ -220,7 +220,7 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
         }
         location.href='pagamento.html?id='+encodeURIComponent(order.id);
       }catch(e){
-        alert(e.message||'Erro ao criar pedido');
+        alert(publicErrorMessage(e, 'Não foi possível criar o pedido.'));
         btn.disabled=false; btn.textContent='Gerar QR Code e copia/cola';
       }
     };
@@ -245,7 +245,7 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
       BloxzuhCart.quote(ad,{adId:ad.id,itemIndex:window.__selectedItemIndex,quantity:cartQuantity},user.uid);
       render();
     }catch(e){
-      document.getElementById('app').innerHTML='<p class="muted">Erro: '+esc(e.message)+'</p>';
+      document.getElementById('app').innerHTML='<p class="muted">Erro: '+esc(publicErrorMessage(e, 'Não foi possível carregar o pagamento.'))+'</p>';
     }
   });
   </script>

@@ -85,6 +85,12 @@ function saveUser(user, method) {
   localStorage.setItem('xinzuh-login-method', method || 'email');
 }
 
+function publicErrorMessage(error, fallback = 'Não foi possível concluir. Tente novamente.') {
+  const message = typeof error === 'string' ? error : error?.message;
+  const internal = /\b(?:firebase(?:error)?|firestore|cloudflare|mercado\s*pago|imgbb|workers\s+ai|didit)\b|(?:workers\.dev|pages\.dev|firebaseio\.com|firebaseapp\.com)/i;
+  return typeof message === 'string' && message.trim() && !internal.test(message) ? message : fallback;
+}
+
 function friendlyError(err) {
   const map = {
     'auth/email-already-in-use': 'Este e-mail já está cadastrado. Tente entrar.',
@@ -97,11 +103,11 @@ function friendlyError(err) {
     'auth/network-request-failed': 'Erro de rede. Verifique a internet.',
     'auth/popup-blocked': 'Popup bloqueado pelo navegador.',
     'auth/popup-closed-by-user': 'Login cancelado.',
-    'auth/unauthorized-domain': 'Domínio não autorizado no Firebase.',
+    'auth/unauthorized-domain': 'O login está indisponível neste endereço. Acesse a página oficial da ZuhStore.',
     'auth/missing-email': 'Digite seu e-mail.',
-    'auth/operation-not-allowed': 'Login por e-mail desativado no Firebase. Ative em Authentication → Método de login → E-mail/senha.'
+    'auth/operation-not-allowed': 'O login por e-mail está indisponível. Tente outro método de entrada.'
   };
-  return map[err.code] || (err.message || 'Erro desconhecido');
+  return map[err.code] || publicErrorMessage(err, 'Não foi possível acessar sua conta. Tente novamente.');
 }
 
 function showMsg(text, type) {

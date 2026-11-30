@@ -106,6 +106,8 @@ test('The former numeric-zero photo write is rejected without changing the profi
 
 function photoForm() {
   const html = read('conta.html');
+  const authSource = read('js/firebase-auth.js');
+  const errors = authSource.slice(authSource.indexOf('function publicErrorMessage('), authSource.indexOf('function friendlyError('));
   const render = html.slice(html.indexOf('    function renderAvatar('), html.indexOf('    async function fillForm('));
   const handler = html.slice(html.indexOf("    document.getElementById('photoInput').addEventListener('change'"), html.indexOf("    document.getElementById('btnSaveProfile').addEventListener"));
   let onChange, resolveSave, rejectSave;
@@ -124,7 +126,7 @@ function photoForm() {
     fsSaveProfile: () => saving,
     msg: (text, type) => messages.push({text, type})
   });
-  vm.runInContext(render + '\n' + handler, sandbox);
+  vm.runInContext(errors + '\n' + render + '\n' + handler, sandbox);
   return {change: () => onChange({target: input}), resolveSave, rejectSave, avatar, input, messages};
 }
 
@@ -147,10 +149,11 @@ test('A failed cloud save restores the previous avatar and unlocks file selectio
   const pending = form.change();
   await new Promise(setImmediate);
   assert.equal(form.avatar.src, custom);
-  form.rejectSave(Error('Sem conexão'));
+  form.rejectSave(Error('FirebaseError: conexão indisponível'));
   await pending;
   assert.equal(form.avatar.src, google);
   assert.equal(form.input.disabled, false);
   assert.equal(form.input.value, '');
   assert.equal(form.messages.at(-1).type, 'err');
+  assert.equal(form.messages.at(-1).text, 'Não foi possível salvar a foto. Tente uma imagem menor.');
 });

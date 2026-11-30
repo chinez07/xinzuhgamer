@@ -38,7 +38,7 @@
         data[field].forEach(item => container.append(render(item)));
         if (!container.firstChild && !cursor) container.textContent = empty;
       } catch (error) {
-        if (version === revision) status.textContent = error.message;
+        if (version === revision) status.textContent = publicErrorMessage(error);
       } finally {
         if (version === revision) button.disabled = false;
       }
@@ -81,7 +81,7 @@
       status.textContent = 'Acessos atualizados.';
       await loadMembers();
     } catch (error) {
-      if (version === revision) status.textContent = error.message;
+      if (version === revision) status.textContent = publicErrorMessage(error);
     } finally {
       button.disabled = false;
     }
@@ -130,7 +130,7 @@
               await api('moderation',{id:ad.id,revision:ad.revision,reviewId:ad.reviewId,decision,reason:reason.value});
               card.replaceChildren(node('p',decision === 'approved' ? 'Anúncio aprovado.' : 'Anúncio reprovado.'));
             } catch (error) {
-              result.textContent = error.message;
+              result.textContent = publicErrorMessage(error);
               buttons.forEach(control => control.disabled = false);
             }
           };
@@ -139,7 +139,7 @@
         container.append(card);
       });
     } catch (error) {
-      if (version === revision) container.textContent = error.message;
+      if (version === revision) container.textContent = publicErrorMessage(error);
     }
   }
   el('staffRefreshAds').onclick = loadAds;
@@ -206,7 +206,7 @@
             notice.textContent = ready ? 'Confira se o documento está legível e se o rosto corresponde à selfie.' :
               'Uma das fotos não abriu. Reprove o envio e peça uma nova imagem.';
           } catch (error) {
-            notice.textContent = error.message;
+            notice.textContent = publicErrorMessage(error);
           } finally {
             toggle.disabled = false;
           }
@@ -225,7 +225,7 @@
             await api('decision',{uid,requestId,decision,reason:reason.value},'identity');
             card.replaceChildren(node('p','Decisão registrada. As fotos foram descartadas.'));
           } catch (error) {
-            notice.textContent = error.message;
+            notice.textContent = publicErrorMessage(error);
             buttons.forEach(button => button.disabled = false);
           }
         };
@@ -233,7 +233,7 @@
         queue.append(card);
       }
     } catch (error) {
-      if (version === identityRevision) queue.textContent = error.message;
+      if (version === identityRevision) queue.textContent = publicErrorMessage(error);
     }
   }
   el('staffRefreshIdentity').onclick = loadIdentityQueue;
@@ -260,7 +260,7 @@
       if (moderation) loadAds();
       if (identity) loadIdentityQueue();
     } catch (error) {
-      if (version === revision) status.textContent = error.message;
+      if (version === revision) status.textContent = publicErrorMessage(error);
     }
   });
 })();
