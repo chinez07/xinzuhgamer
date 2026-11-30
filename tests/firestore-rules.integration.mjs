@@ -12,10 +12,12 @@ const receipt={...Object.fromEntries(['sellerUid','title','desc','category','sub
 before(async()=>{env=await initializeTestEnvironment({projectId:'demo-bloxzuh-moderation',firestore:{host:'127.0.0.1',port:8089,rules:fs.readFileSync(new URL('../firestore.rules',import.meta.url),'utf8')}});});
 after(async()=>{await env?.cleanup();});
 beforeEach(async()=>{await env.clearFirestore();await env.withSecurityRulesDisabled(async c=>{const db=c.firestore();await setDoc(doc(db,'ads/EXISTING'),ad);await setDoc(doc(db,'imageReviews/IRAPPROVED'),receipt);await setDoc(doc(db,'imageReviews/IRPENDING'),{...receipt,decision:'review'});});});
-const db=uid=>env.authenticatedContext(uid).firestore();
+const db=(uid,claims={email_verified:true})=>env.authenticatedContext(uid,claims).firestore();
 test('Sellers can save a pending ad before analysis but cannot create an active ad',async()=>{
   const pending={...ad,status:'pendente',moderationReviewId:'',moderationRevision:'REV_new_123456789',moderationReason:''};
   await assertSucceeds(setDoc(doc(db('seller'),'ads/NEW'),pending));
+  await assertFails(setDoc(doc(db('seller',{email_verified:false}),'ads/UNVERIFIED'),pending));
+  await assertFails(setDoc(doc(db('seller',{}),'ads/NO_EMAIL_CLAIM'),pending));
   await assertFails(setDoc(doc(db('seller'),'ads/ACTIVE'),ad));
   await assertFails(setDoc(doc(db('attacker'),'ads/STOLEN'),pending));
   await assertFails(updateDoc(doc(db('seller'),'ads/NEW'),{status:'ativo',moderationReviewId:'IRAPPROVED'}));

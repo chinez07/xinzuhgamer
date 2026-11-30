@@ -1550,9 +1550,12 @@ img { max-width: 100%; display: block; }
         <div class="seller-settings-card"><h2>Sua conta</h2><dl class="seller-settings-facts"><div><dt>Membro desde</dt><dd id="sellerJoined">—</dd></div><div><dt>Formas de acesso</dt><dd id="sellerProviders">Carregando…</dd></div></dl><p class="seller-settings-note">Para trocar sua foto ou acessar as demais opções da conta, abra <a href="conta.html">Minha conta</a>.</p></div>
       </section>
       <section class="painel-panel" id="panel-verificacoes" aria-labelledby="sellerVerificationTitle">
-        <h1 id="sellerVerificationTitle">Verificações</h1><p class="sub">Confira o estado real da sua conta.</p>
+        <h1 id="sellerVerificationTitle">Central de Verificações</h1><p class="sub">Confira o que falta para liberar a criação de anúncios na ZuhStore.</p>
         <div class="seller-settings-card"><div class="seller-settings-status-row"><div><h2>E-mail</h2><p id="sellerVerificationEmail" class="seller-settings-note"></p></div><span id="sellerEmailStatus" class="seller-settings-tag">Consultando…</span></div><p id="sellerVerificationNote" class="seller-settings-note"></p><div class="seller-settings-actions"><button class="btn btn-primary" id="sellerSendVerification" type="button" hidden>Enviar e-mail de confirmação</button><button class="btn btn-outline" id="sellerRefreshVerification" type="button">Atualizar verificação</button></div><p id="sellerVerificationMessage" class="seller-settings-message" role="status" aria-live="polite"></p></div>
-        <div class="seller-settings-card"><h2>Identidade e documentos</h2><p class="seller-settings-note">A verificação de documentos ainda não está disponível. Este painel não concede selo de identidade nem de vendedor verificado.</p></div>
+        <div class="seller-settings-card"><div class="seller-settings-status-row"><h2>Dados do perfil</h2><span id="sellerProfileStatus" class="seller-settings-tag">Consultando…</span></div><p class="seller-settings-note">Confira o nome usado na sua conta.</p><a href="#dados" data-panel="dados">Abrir meus dados</a></div>
+        <div class="seller-settings-card"><div class="seller-settings-status-row"><h2>Celular</h2><span id="sellerPhoneStatus" class="seller-settings-tag">Consultando…</span></div><p class="seller-settings-note" id="sellerPhoneNote">Consultando número vinculado.</p></div>
+        <div class="seller-settings-card"><div class="seller-settings-status-row"><h2>Identidade e documentos</h2><span id="sellerIdentityStatus" class="seller-settings-tag">Consultando…</span></div><p id="sellerIdentityNote" class="seller-settings-note"></p></div>
+        <p><a href="/anunciar" id="sellerVerificationContinue" hidden>Criar anúncio <span aria-hidden="true">→</span></a></p>
       </section>
       <section class="painel-panel" id="panel-seguranca" aria-labelledby="sellerSecurityTitle">
         <h1 id="sellerSecurityTitle">Segurança</h1><p class="sub">Gerencie o acesso à sua conta.</p>
@@ -1572,7 +1575,7 @@ img { max-width: 100%; display: block; }
   <script src="js/content-policy.js?v=moderation-queue-3"></script><script src="js/ad-catalog.js?v=moderation-queue-3"></script><script src="js/ad-moderation.js?v=moderation-queue-3"></script><script src="js/firestore-db.js?v=privacy-chat-1"></script>
   <script src="js/photos.js?v=graphite-2"></script>
   <script src="js/notificacoes.js"></script>
-  <script src="js/painel-settings.js?v=settings-1"></script>
+  <script src="js/painel-settings.js?v=verificacoes-vendedor-1"></script>
   <script>
   (function () {
     function msg(text, type) {
@@ -1921,6 +1924,7 @@ img { max-width: 100%; display: block; }
     }
 
     document.getElementById('btnCreateAd').addEventListener('click', async function () {
+      if(!firebase.auth().currentUser?.emailVerified){showPanel('verificacoes');return;}
       const title = document.getElementById('adTitle').value.trim();
       const cat = document.getElementById('adCat').value;
       const price = parseFloat(document.getElementById('adPrice').value);

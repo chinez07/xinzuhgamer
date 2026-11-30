@@ -40,7 +40,7 @@ service cloud.firestore {
     }
     match /ads/{id} {
       allow read: if resource.data.status == 'ativo' || admin() || own(resource.data.sellerUid);
-      allow create: if signed() && own(request.resource.data.sellerUid) && sellerAllowed()
+      allow create: if signed() && own(request.resource.data.sellerUid) && request.auth.token.get('email_verified', false) == true && sellerAllowed()
         && queuedAd(request.resource.data)
         && request.resource.data.sales == 0 && request.resource.data.sold == 0
         && !request.resource.data.keys().hasAny(['rating','ratingCount','secureRatingCount','secureRatingSum']);

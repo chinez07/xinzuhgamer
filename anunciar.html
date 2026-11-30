@@ -107,6 +107,7 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
     .btn-primary { background: var(--primary); color: #fff; }
     .btn-primary:disabled { opacity: 0.5; }
     .btn-outline { background: var(--card); border: 1.5px solid var(--border); color: var(--text); }
+    #adVerificationLink[hidden] { display: none; }
     .btn-block { width: 100%; }
     .footer-nav {
       display: flex; justify-content: space-between; gap: 10px; margin-top: 16px; flex-wrap: wrap;
@@ -209,7 +210,9 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
           <i class="fas fa-user" style="font-size:1.4rem;color:var(--primary)"></i>
           <h3 id="helloName">Olá!</h3>
           <p>Continue com esta conta para criar o anúncio.</p>
-          <button type="button" class="btn btn-primary" id="btnContaNext" onclick="try{goStep(2);openAcc('title');}catch(e){console.error(e)}">Continuar</button>
+          <p id="adVerificationStatus" role="status">Consultando a verificação da conta…</p>
+          <a href="/painel#verificacoes" class="btn btn-outline" id="adVerificationLink" hidden>Abrir verificações</a>
+          <button type="button" class="btn btn-primary" id="btnContaNext" disabled>Continuar</button>
         </div>
       </div>
     </div>
@@ -471,6 +474,7 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
     function escapeSummary(value) { return String(value == null ? '' : value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
     function goStep(n) {
+      if(n>1&&!editAdId&&!firebase.auth().currentUser?.emailVerified){showMsg('Confirme seu e-mail na Central de Verificações para anunciar.','err');return;}
       clearMsg();
       document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
       document.getElementById('step' + n).classList.add('active');
@@ -868,6 +872,8 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
     }
 
     document.getElementById('btnPublish').addEventListener('click', async () => {
+      const user=firebase.auth().currentUser;
+      if(!editAdId&&!user?.emailVerified){goStep(1);showMsg('Confirme seu e-mail na Central de Verificações para anunciar.','err');return;}
       if (!validateAcc('faq')) {goStep(2); openAcc('faq'); return;}
       var descVal = (document.getElementById('desc') && document.getElementById('desc').value || '').trim();
       if (!descVal) { showMsg('A descrição do anúncio é obrigatória.', 'err'); try { openAcc('desc'); } catch(e){} return; }
@@ -877,6 +883,12 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
       btn.textContent = 'Publicando...';
       const fee = state.feePercent;
       try {
+        if(!editAdId){
+          const token=await user.getIdTokenResult(true);
+          if(firebase.auth().currentUser?.uid!==user.uid||token.claims.email_verified!==true){
+            throw new Error('Atualize sua confirmação de e-mail na Central de Verificações.');
+          }
+        }
         showMsg('Preparando imagem e publicando…', 'ok');
         let cover = '';
         if (state.coverFile && typeof prepareAdCover === 'function') {
@@ -1143,9 +1155,13 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
           showMsg(e.message || 'Erro ao carregar anúncio', 'err');
         });
       }
-      if (!user) { location.href = 'login.html'; return; }
+      if (!user) { location.href = '/login?redirect=' + encodeURIComponent(location.pathname + location.search); return; }
       const name = user.displayName || (user.email && user.email.split('@')[0]) || 'Vendedor';
       document.getElementById('helloName').textContent = 'Olá, ' + name + '!';
+      const canContinue=!!editAdId||user.emailVerified;
+      document.getElementById('btnContaNext').disabled=!canContinue;
+      document.getElementById('adVerificationLink').hidden=canContinue;
+      document.getElementById('adVerificationStatus').textContent=canContinue?(editAdId?'':'E-mail confirmado. Você pode continuar.'):'Confirme seu e-mail para criar seu primeiro anúncio e os próximos.';
     });
   })();
   </script>

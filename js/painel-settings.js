@@ -11,6 +11,31 @@
     return codes[error.code] || 'Não foi possível concluir agora. Tente novamente.';
   }
   function providers(user) {return (user.providerData || []).map(function (provider) {return provider.providerId;});}
+  function verificationTag(id, text, verified) {
+    el(id).textContent=text;
+    el(id).classList.toggle('verified',verified);
+  }
+  async function loadIdentity(user) {
+    var version=revision, uid=user.uid;
+    verificationTag('sellerIdentityStatus','Consultando…',false);
+    el('sellerIdentityNote').textContent='';
+    try {
+      var doc=await firebase.firestore().collection('identityVerifications').doc(uid).get({source:'server'});
+      if(!same(uid,version))return;
+      var status=doc.exists?doc.data().status:'';
+      if(status==='approved') {
+        verificationTag('sellerIdentityStatus','Confirmada',true);
+        el('sellerIdentityNote').textContent='A verificação da sua identidade foi concluída.';
+      } else {
+        verificationTag('sellerIdentityStatus',status==='pending'?'Em análise':status==='rejected'?'Não aprovada':'Indisponível',false);
+        el('sellerIdentityNote').textContent=status==='pending'?'A análise da sua identidade está em andamento.':'A ZuhStore ainda não recebe documentos nesta central.';
+      }
+    } catch(error) {
+      if(!same(uid,version))return;
+      verificationTag('sellerIdentityStatus','Falha na consulta',false);
+      el('sellerIdentityNote').textContent='Use Atualizar verificação para consultar de novo.';
+    }
+  }
   function render(user) {
     var ids = providers(user), labels = ids.map(function (id) {return id === 'google.com' ? 'Google' : (id === 'password' ? 'E-mail e senha' : id);});
     el('sellerDataEmail').value = user.email || '';
@@ -23,6 +48,10 @@
     el('sellerEmailStatus').classList.toggle('verified', !!user.emailVerified);
     el('sellerVerificationNote').textContent = user.emailVerified ? 'O Firebase confirmou o endereço de e-mail desta conta.' : 'Confirme seu endereço pelo link enviado ao e-mail e depois atualize esta verificação.';
     el('sellerSendVerification').hidden = !user.email || user.emailVerified;
+    el('sellerVerificationContinue').hidden = !user.emailVerified;
+    verificationTag('sellerProfileStatus',user.displayName?'Preenchidos':'Incompletos',!!user.displayName);
+    verificationTag('sellerPhoneStatus',user.phoneNumber?'Confirmado':'Indisponível',!!user.phoneNumber);
+    el('sellerPhoneNote').textContent=user.phoneNumber?'Número vinculado à sua conta do Firebase.':'A confirmação por SMS ainda não está disponível nesta central.';
     el('sellerPasswordCard').hidden = ids.indexOf('password') < 0;
     el('sellerGoogleSecurity').hidden = ids.indexOf('google.com') < 0;
   }
@@ -48,6 +77,7 @@
       if (!same(uid,version)) return;
       if (user.displayName !== name) await updateDisplayName(name);
       if (!same(uid,version)) return;
+      verificationTag('sellerProfileStatus','Preenchidos',true);
       try {localStorage.setItem('xinzuh-bio-' + uid,bio);} catch (e) {}
       el('painelUser').textContent = name; el('sellerAvatarFallback').textContent = name.charAt(0).toUpperCase();
       message('sellerDataMessage','Seus dados foram salvos.');
@@ -64,7 +94,7 @@
   el('sellerRefreshVerification').addEventListener('click', async function () {
     var user = me(); if (!user) return;
     var uid = user.uid, version = revision; el('sellerRefreshVerification').disabled = true;
-    try {await user.reload(); if (same(uid,version)) {render(me()); message('sellerVerificationMessage',me().emailVerified ? 'E-mail confirmado.' : 'Seu e-mail ainda está pendente de confirmação.');}}
+    try {await user.reload(); await user.getIdToken(true); if (same(uid,version)) {render(me()); loadIdentity(me()); message('sellerVerificationMessage',me().emailVerified ? 'E-mail confirmado.' : 'Seu e-mail ainda está pendente de confirmação.');}}
     catch (error) {if (same(uid,version)) message('sellerVerificationMessage',errorText(error),true);}
     finally {if (same(uid,version)) el('sellerRefreshVerification').disabled = false;}
   });
@@ -84,7 +114,8 @@
     ['sellerDataMessage','sellerVerificationMessage','sellerPasswordMessage'].forEach(function (id) {message(id,'');});
     el('sellerDataSave').disabled = true; el('sellerSendVerification').disabled = false; el('sellerRefreshVerification').disabled = false; el('sellerPasswordSave').disabled = false;
     el('sellerPasswordCard').hidden = true; el('sellerGoogleSecurity').hidden = true; el('sellerSendVerification').hidden = true;
-    if (user) {render(user); loadData();}
+    el('sellerVerificationContinue').hidden = true;
+    if (user) {render(user); loadData(); if(location.hash==='#verificacoes')loadIdentity(user);}
   });
-  window.BloxzuhSellerSettings = {open:function (id) {if (['dados','verificacoes','seguranca'].indexOf(id) >= 0) {var user = me(); if (user) render(user); if (id === 'dados') loadData();}}};
+  window.BloxzuhSellerSettings = {open:function (id) {if (['dados','verificacoes','seguranca'].indexOf(id) >= 0) {var user = me(); if (user) {render(user); if(id==='verificacoes')loadIdentity(user);} if (id === 'dados') loadData();}}};
 })();
