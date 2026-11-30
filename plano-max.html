@@ -20,8 +20,8 @@
   <main>
     <div class="shell hero">
       <div><span class="eyebrow">Para quem constrói sua própria loja</span><h1>Sua identidade.<br>Sua comunidade.<br>Seu próximo <em>MAX.</em></h1>
-        <p>Sua loja, perfil e anúncios com a sua identidade: coroa de assinante, cores, fundos, transparência e molduras personalizadas, além de vitrine e horários de atendimento. Experimente por 10 dias grátis no primeiro uso. Depois, R$ 45 a cada 30 dias, sem cobrança automática.</p>
-        <div class="actions"><a class="action primary" href="#assinatura" data-max-member-action>Experimentar 10 dias grátis</a><a class="action" href="#plano">Ver o plano</a></div>
+        <p>Sua loja, perfil e anúncios com a sua identidade: coroa de assinante, cores, fundos, transparência e molduras personalizadas, além de vitrine e horários de atendimento.</p>
+        <div class="actions"><a class="action primary" href="#assinatura" data-max-member-action>Minha assinatura MAX</a><a class="action" href="#plano">Ver o plano</a></div>
         <span class="status" data-max-sales-status>Consultando disponibilidade</span><p class="fine" id="maxSalesNote">Carregando as condições da assinatura…</p>
       </div>
       <div class="membership" aria-label="Clube MAX ZuhStore"><div class="membership-top"><img src="assets/bloxzuh-logo.png" alt="" width="46" height="46"><span>ZuhStore / MAX</span></div><img class="max-art" src="assets/clube-max.gif" alt="Coroa B com relâmpagos roxos animados" width="210" height="210"><strong>Uma loja com<br>a sua assinatura.</strong><p>Sua marca merece ser reconhecida.</p><div class="membership-bottom"><span>PLANO MAX</span><span>CLUBE MAX</span></div></div>
@@ -41,12 +41,13 @@
     </div></section>
     <section class="section" id="plano"><div class="shell"><div class="offer">
       <div><span class="eyebrow">Plano MAX ZuhStore</span><h2>30 dias para levar<br>sua loja além.</h2><p class="fine">Renovação manual. Sem cobrança automática.</p><div class="price">R$ 45<small> / 30 dias</small></div><span class="status" data-max-sales-status>Consultando disponibilidade</span></div>
-      <div><ul><li>10 dias grátis no primeiro uso, uma única vez por conta.</li><li>Preço fixo pelo período de 30 dias.</li><li>Ativação após a confirmação do pagamento.</li><li>Todos os recursos de personalização desta página incluídos para PC e celular.</li></ul><a class="action primary" href="#assinatura" data-max-member-action>Experimentar ou gerenciar meu MAX</a><p class="fine">Por enquanto, você pode continuar comprando e vendendo normalmente.</p></div>
+      <div><ul><li>10 dias grátis no primeiro uso, uma única vez por conta.</li><li>Preço fixo pelo período de 30 dias.</li><li>Ativação após a confirmação do pagamento.</li><li>Todos os recursos de personalização desta página incluídos para PC e celular.</li></ul><a class="action primary" href="#assinatura" data-max-member-action>Minha assinatura MAX</a><p class="fine">Por enquanto, você pode continuar comprando e vendendo normalmente.</p></div>
     </div><div class="notice">O MAX é uma assinatura de ferramentas. Os destaques Prata, Ouro e Diamante continuam seguindo a visibilidade de cada anúncio. A assinatura não compra níveis nem avaliações.</div></div></section>
 
     <section class="section" id="assinatura"><div class="shell">
       <div class="section-title"><span class="eyebrow">Seu Clube MAX</span><h2>Assine. Personalize. Faça sua marca.</h2></div>
-      <div id="maxGuest" class="max-panel"><p>Entre na sua conta para experimentar 10 dias grátis ou gerenciar sua loja MAX.</p><a class="action primary" href="login.html?redirect=plano-max.html%23assinatura">Entrar na ZuhStore</a></div>
+      <p id="maxAccountLoading" role="status">Consultando sua conta…</p>
+      <div id="maxGuest" class="max-panel" hidden><p>Entre na sua conta para consultar as opções do seu Clube MAX.</p><a class="action primary" href="login.html?redirect=plano-max.html%23assinatura">Entrar na ZuhStore</a></div>
       <div id="maxMessage" class="max-message" role="status" aria-live="polite" hidden></div>
       <div id="maxManagement" hidden>
         <div class="max-panel"><h3><i class="fas fa-crown max-membership-crown" aria-hidden="true"></i> Minha assinatura</h3><p id="maxState" class="max-status-pill">Consultando assinatura…</p><p id="maxRenewNote" class="fine"></p><p id="maxPending" class="fine" hidden></p><button class="action" type="button" id="maxCheckExisting" hidden>Consultar Pix pendente</button></div>
@@ -76,6 +77,6 @@
   <script src="js/firebase-auth.js?v=mensagens-1"></script>
   <script src="js/max-client.js?v=max-benefits-2"></script>
   <script src="js/store-theme.js?v=panel-style-1"></script>
-  <script src="js/max-page.js?v=active-until-expiry-1"></script>
+  <script src="js/max-page.js?v=account-state-1"></script>
 </body>
 </html>

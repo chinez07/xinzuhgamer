@@ -86,17 +86,21 @@
       reloadAccount(expected).catch(function () {scheduleMembershipRefresh(member);});
     }, Math.min(2147483647, Math.max(15000,member.expiresAt - Date.now() + 1000)));
   }
+  function setMemberAction(text) {
+    document.querySelectorAll('[data-max-member-action]').forEach(function (link) {link.textContent = text;});
+  }
   function renderMember(data) {
     var member = data.member;
     var active = memberActive = !!member.active;
+    var canStartTrial = !active && data.trialEligible === true;
     scheduleMembershipRefresh(member);
     el('maxSettings').hidden = !active;
-    el('maxTrial').hidden = active || !data.trialEligible;
+    el('maxTrial').hidden = !canStartTrial;
     el('maxState').textContent = active ? (member.testAccess ? 'MAX ativo · Teste gratuito até ' : 'MAX ativo · Assinatura até ') + date(member.expiresAt) + ' · horário de Brasília' : 'Sua conta ainda não tem uma assinatura MAX ativa.';
     el('maxCheckout').hidden = active || !salesEnabled;
     el('maxGenerate').disabled = active || !salesEnabled;
     if (active) {el('maxPayment').hidden = true; clearInterval(polling); polling = null;}
-    document.querySelectorAll('[data-max-member-action]').forEach(function (link) {link.textContent = active ? 'MAX ativo · Gerenciar' : 'Assinar ou conhecer o MAX';});
+    setMemberAction(active ? 'MAX ativo · Gerenciar' : canStartTrial ? 'Experimentar 10 dias grátis' : salesEnabled ? 'Assinar o MAX' : 'Minha assinatura MAX');
     el('maxGenerate').textContent = 'Gerar Pix de R$ 45 · 30 dias';
     el('maxRenewNote').textContent = active ? 'Seus benefícios estão ativos. A opção de assinar ou renovar será liberada após o vencimento. Não há cobrança automática.' : 'Assine ou renove por R$ 45 por 30 dias. O período começa na aprovação do Pix, sem cobrança automática.';
     if (active) {
@@ -225,15 +229,26 @@
   var configuration = api('config').then(function (config) {
     salesEnabled = config.salesEnabled;
     document.querySelectorAll('[data-max-sales-status]').forEach(function (element) {element.textContent = salesEnabled ? 'Clube MAX disponível' : 'Assinaturas temporariamente indisponíveis';});
-    el('maxSalesNote').textContent = salesEnabled ? 'Primeiro uso: 10 dias grátis. Depois, R$ 45 por 30 dias, com pagamento manual.' : 'Estamos finalizando a ativação das assinaturas. Nenhuma cobrança pode ser gerada por enquanto.';
+    el('maxSalesNote').textContent = salesEnabled ? 'R$ 45 por 30 dias, com pagamento manual.' : 'Estamos finalizando a ativação das assinaturas. Nenhuma cobrança pode ser gerada por enquanto.';
   }).catch(function () {el('maxSalesNote').textContent = 'O Clube MAX está temporariamente indisponível. Tente novamente mais tarde.';});
   auth.onAuthStateChanged(async function (user) {
     revision++; clearTimeout(membershipTimer); membershipTimer = null; memberActive = false; el('maxCheckout').hidden = true; el('maxGenerate').disabled = true; var expected = revision; uid = user ? user.uid : ''; theme = BloxzuhStoreTheme.normalize(); el('maxAccent').value = theme.accent; el('maxPanelColor').value = theme.panelColor; el('maxPanelTransparency').value = String(theme.panelTransparency); showBackgrounds(); clearInterval(polling); polling = null; paymentId = ''; cover = '';
     el('maxCPF').value = ''; el('maxAgree').checked = false;
+    setMemberAction(user ? 'Minha assinatura MAX' : 'Entrar para ver opções');
+    el('maxAccountLoading').hidden = true;
     el('maxManagement').hidden = !user; el('maxGuest').hidden = !!user;
     el('maxPayment').hidden = true; el('maxSettings').hidden = true; el('maxTrial').hidden = true; message('');
+    el('maxRenewNote').textContent = '';
+    el('maxPending').hidden = true; el('maxCheckExisting').hidden = true;
     if (!user) return;
     el('maxState').textContent = 'Consultando sua assinatura…';
-    try {await configuration; await reloadAccount(expected);} catch (e) {if (expected === revision) message(e.message, true);}
+    try {
+      await configuration;
+      if (expected === revision) await reloadAccount(expected);
+    } catch (e) {
+      if (expected !== revision) return;
+      el('maxState').textContent = 'Não foi possível consultar sua assinatura.';
+      message(e.message, true);
+    }
   });
 })();
