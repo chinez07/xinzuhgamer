@@ -1506,7 +1506,7 @@ img { max-width: 100%; display: block; }
           </div>
           <div class="form-group">
             <label>Valor do saque (R$)</label>
-            <input type="number" id="saqueValor" min="1" step="0.01" placeholder="Mínimo R$ 1">
+            <input type="number" id="saqueValor" min="1" max="2000" step="0.01" placeholder="Mínimo R$ 1" aria-describedby="saqueHint">
           </div>
           <div class="form-group">
             <label>Tipo de chave Pix</label>
@@ -1529,7 +1529,7 @@ img { max-width: 100%; display: block; }
             <label>CPF do favorecido</label>
             <input type="text" id="saqueCpf" placeholder="000.000.000-00">
           </div>
-          <p class="sub" id="saqueHint">Saque <strong>Normal</strong>: processado em até <strong>3 dias</strong>.</p>
+          <p class="sub" id="saqueHint">Saque <strong>Normal</strong>: até <strong>R$ 2.000,00</strong> por solicitação, processado em até <strong>3 dias</strong>.</p>
           <button type="button" class="btn btn-primary btn-block" id="btnSaque"><i class="fas fa-money-bill-wave"></i> Solicitar saque</button>
         </div>
         <div style="margin-top:20px">
@@ -1952,15 +1952,17 @@ img { max-width: 100%; display: block; }
 
     
     var saqueMode = 'normal';
+    const saqueLimites = {normal:2000,turbo:1500};
     document.querySelectorAll('.saque-mode').forEach(function(btn){
       btn.addEventListener('click', function(){
         document.querySelectorAll('.saque-mode').forEach(function(b){ b.classList.remove('on'); });
         btn.classList.add('on');
         saqueMode = btn.getAttribute('data-mode') || 'normal';
+        document.getElementById('saqueValor').max = saqueLimites[saqueMode];
         var h = document.getElementById('saqueHint');
         if (h) h.innerHTML = saqueMode === 'turbo'
-          ? 'Saque <strong>Turbo</strong>: processado em até <strong>30 minutos</strong> · taxa <strong>R$ 2,00</strong>.'
-          : 'Saque <strong>Normal</strong>: processado em até <strong>3 dias</strong>.';
+          ? 'Saque <strong>Turbo</strong>: até <strong>R$ 1.500,00</strong> por solicitação, processado em até <strong>30 minutos</strong> · taxa <strong>R$ 2,00</strong>.'
+          : 'Saque <strong>Normal</strong>: até <strong>R$ 2.000,00</strong> por solicitação, processado em até <strong>3 dias</strong>.';
       });
     });
 
@@ -2007,6 +2009,10 @@ img { max-width: 100%; display: block; }
       const cpf = (document.getElementById('saqueCpf') && document.getElementById('saqueCpf').value.trim()) || '';
       const pixType = (document.getElementById('saquePixType') && document.getElementById('saquePixType').value) || 'cpf';
       if (!val || val < 1) { msg('Valor minimo de saque: R$ 1.', 'err'); return; }
+      if (val > saqueLimites[saqueMode]) {
+        msg('Limite por saque ' + (saqueMode === 'turbo' ? 'Turbo: R$ 1.500,00.' : 'Normal: R$ 2.000,00.'), 'err');
+        return;
+      }
       if (!pix) { msg('Informe a chave Pix.', 'err'); return; }
       try {
         if (typeof fsRequestWithdraw !== 'function') throw new Error('Sistema de saque nao carregou. Atualize a pagina.');

@@ -58,6 +58,16 @@ test('Liberação usa dez dias do servidor e não duplica ao consultar novamente
   const state=marketWalletState(data,now+10001);assert.equal(state.available,1900);
   assert.equal(marketWalletState({...data,secureSaldoCents:state.available,securePendingItems:state.items},now+20000).available,1900);
 });
+test('Limites de saque permitem o teto por modalidade e recusam um centavo acima antes de debitar',async()=>{
+  for (const [mode,amount,fee] of [['normal',2000,0],['turbo',1500,2]]) {
+    const db=memory({'financialWallets/seller':{secureVersion:1,secureSaldoCents:400000}});
+    const input={amount,pixKey:'teste@example.test',cpf:'52998224725',mode};
+    await assert.rejects(marketWithdraw(db,seller,{...input,amount:amount+0.01}),/Limite por saque/);
+    assert.equal((await db.get('financialWallets/seller')).data.secureSaldoCents,400000);
+    assert.equal((await marketWithdraw(db,seller,input)).fee,fee);
+    assert.equal((await db.get('financialWallets/seller')).data.secureSaldoCents,400000-(amount+fee)*100);
+  }
+});
 test('Saques concorrentes não gastam o mesmo saldo; valor e taxa são imutáveis no cliente',async()=>{
   const db=memory({'financialWallets/seller':{secureVersion:1,secureSaldoCents:1000,securePendingItems:[]}});
   const input={amount:8,pixKey:'teste@example.test',cpf:'52998224725',mode:'turbo',fee:0};

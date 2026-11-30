@@ -131,6 +131,8 @@ export async function marketWithdraw(db,user,input) {
   const amount=marketCents(input.amount);
   if(amount<100) marketError('Valor mínimo de saque: R$ 1.');
   const mode=input.mode==='turbo'?'turbo':'normal',fee=mode==='turbo'?200:0;
+  const limit=mode==='turbo'?150000:200000;
+  if(amount>limit) marketError(mode==='turbo'?'Limite por saque Turbo: R$ 1.500,00.':'Limite por saque Normal: R$ 2.000,00.');
   const pixKey=String(input.pixKey||'').trim(),cpf=String(input.cpf||'').replace(/\D/g,'');
   if(!pixKey||pixKey.length>200||!maxValidCPF(cpf)) marketError('Confira a chave Pix e o CPF.');
   const withdrawalId='WD'+crypto.randomUUID().replace(/-/g,'').toUpperCase();
