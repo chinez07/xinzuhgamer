@@ -1,0 +1,18 @@
+.staff [hidden] { display: none; }
+.staff #staffTools:not([hidden]) { display: grid; gap: 20px; }
+.staff form, .staff fieldset { display: grid; gap: 10px; justify-items: start; }
+.staff fieldset { border: 1px solid #49515d; border-radius: 8px; }
+.staff input:not([type=checkbox]), .staff textarea {
+  width: min(100%, 360px);
+  background: #191d23;
+  color: #f1f4fa;
+  border: 1px solid #5b6574;
+  border-radius: 8px;
+  padding: 10px;
+}
+.staff button { margin: 6px 8px 6px 0; font: inherit; cursor: pointer; }
+.staff article { border-top: 1px solid #49515d; padding: 12px 0; overflow-wrap: anywhere; }
+.staff article p { white-space: pre-wrap; }
+.staff .review-images { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 12px; }
+.staff .review-images img { width: 100%; height: 150px; object-fit: contain; background: #191d23; }
+.staff .identity-photos img { height: auto; max-height: 650px; }

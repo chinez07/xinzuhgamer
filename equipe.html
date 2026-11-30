@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="pt-BR" data-mode="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Central da equipe | ZuhStore</title>
+  <link rel="stylesheet" href="/css/community.css?v=graphite-2">
+  <link rel="stylesheet" href="/css/info-pages.css">
+  <link rel="stylesheet" href="/css/equipe.css">
+</head>
+<body>
+  <header class="community-header"><div class="shell header-inner"><a href="/">ZuhStore</a><strong>Central da equipe</strong></div></header>
+  <main class="shell info-main staff">
+    <h1>Central da equipe</h1>
+    <p id="staffStatus" role="status">Consultando acesso…</p>
+    <a id="staffLogin" class="action" href="/login?redirect=%2Fequipe" hidden>Entrar</a>
+    <div id="staffTools" hidden>
+      <section id="staffRoles" class="info-card" hidden>
+        <h2>Acessos da equipe</h2>
+        <form id="staffRoleForm">
+          <label for="staffUid">UID da conta no Firebase</label>
+          <input id="staffUid" required maxlength="128" pattern="[A-Za-z0-9_\-]{1,128}" autocomplete="off">
+          <fieldset>
+            <legend>Cargos</legend>
+            <label><input name="support" type="checkbox"> Suporte</label>
+            <label><input name="moderation" type="checkbox"> Moderação de anúncios</label>
+          </fieldset>
+          <button class="action" type="submit">Salvar acessos</button>
+          <p>Para revogar todos os acessos, deixe os dois cargos desmarcados.</p>
+        </form>
+        <div id="staffMembers"></div>
+        <button id="staffMoreMembers" class="action" type="button" hidden>Carregar mais contas</button>
+        <a href="/admin">Painel do proprietário</a>
+      </section>
+      <section id="staffSupport" class="info-card" hidden>
+        <h2>Solicitações de suporte</h2>
+        <div id="staffTickets"></div>
+        <button id="staffMoreTickets" class="action" type="button" hidden>Carregar mais solicitações</button>
+      </section>
+      <section id="staffModeration" class="info-card" hidden>
+        <h2>Moderação de anúncios</h2>
+        <button id="staffRefreshAds" class="action" type="button">Atualizar fila</button>
+        <div id="staffAds"></div>
+      </section>
+      <section id="staffIdentity" class="info-card" hidden>
+        <h2>Verificação de identidade</h2>
+        <button id="staffRefreshIdentity" class="action" type="button">Atualizar fila</button>
+        <div id="staffIdentityQueue"></div>
+      </section>
+    </div>
+  </main>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+  <script src="/js/firebase-auth.js?v=privacy-chat-1"></script>
+  <script src="/js/equipe.js"></script>
+</body>
+</html>

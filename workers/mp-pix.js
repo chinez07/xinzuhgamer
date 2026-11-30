@@ -463,6 +463,30 @@ function firestoreService(env, fetcher = fetch) {
       const data=await call('/'+collection+'?'+new URLSearchParams({pageSize:String(Math.min(80,pageSize)),...(pageToken?{pageToken}:{})}));
       return {documents:(data.documents||[]).map(doc=>({path:doc.name.split('/documents/')[1],version:doc.updateTime,data:firestoreDecode({mapValue:{fields:doc.fields}})})),nextPageToken:data.nextPageToken||''};
     },
+    async reviewQueue() {
+      const rows=await call(':runQuery',{method:'POST',body:{structuredQuery:{
+        from:[{collectionId:'ads'}],
+        where:{fieldFilter:{field:{fieldPath:'status'},op:'EQUAL',value:firestoreValue('pendente')}},
+        limit:100
+      }}});
+      return rows.filter(row=>row.document).map(({document:doc})=>({
+        path:doc.name.split('/documents/')[1],data:firestoreDecode({mapValue:{fields:doc.fields}})
+      }));
+    },
+    async manualIdentityQueue(now,expired=false) {
+      const bound={fieldFilter:{field:{fieldPath:'expiresAtMs'},op:expired?'LESS_THAN_OR_EQUAL':'GREATER_THAN',value:firestoreValue(now)}};
+      const positive={fieldFilter:{field:{fieldPath:'expiresAtMs'},op:'GREATER_THAN',value:firestoreValue(0)}};
+      const rows=await call(':runQuery',{method:'POST',body:{structuredQuery:{
+        from:[{collectionId:'identityManual'}],
+        select:{fields:['requestId','createdAtMs'].map(fieldPath=>({fieldPath}))},
+        where:expired?{compositeFilter:{op:'AND',filters:[positive,bound]}}:bound,
+        orderBy:[{field:{fieldPath:'expiresAtMs'},direction:'ASCENDING'}],
+        limit:40
+      }}});
+      return rows.filter(row=>row.document).map(({document:doc})=>({
+        path:doc.name.split('/documents/')[1],data:firestoreDecode({mapValue:{fields:doc.fields}})
+      }));
+    },
     async recentCompletedOrders(since,cursor=null) {
       const query={from:[{collectionId:'orders'}],
         select:{fields:['secureVersion','paymentVerified','status','completedAtMs','adId','discoveryCategory'].map(fieldPath=>({fieldPath}))},
@@ -525,92 +549,257 @@ async function homeTrends(db,env,now=Date.now()) {
 }
 
 
-const identityApiBase='https://verification.didit.me/v3/session/';
-const identityCallback='https://xinzuhgamer.pages.dev/painel?identidade=retorno#verificacoes';
+const identityReviewerUid='cQaqR7WBJVZGodL23p6Csi7vrEn2';
+const reviewLifetime=7*86400000;
+const maxPhotoBytes=280*1024;
+const maxRequestBytes=2*Math.ceil(maxPhotoBytes/3)*4+200;
 
-function identityError(message,status=502) {
+function manualError(message,status=400) {
+  throw Object.assign(Error(message),{status});
+}
+
+function manualIdentityEnabled(env) {
+  return env.MANUAL_IDENTITY_ENABLED==='true'&&/^[A-Za-z0-9+/]{43}=$/.test(env.MANUAL_IDENTITY_KEY||'');
+}
+
+async function cleanupReady(db) {
+  const {data}=await db.get('identityOps/cleanup');
+  const age=Date.now()-(data?.lastSuccessAtMs||0);
+  return age>=0&&age<=90*60000;
+}
+
+async function manualBody(request,maxBytes) {
+  const reader=request.body?.getReader();
+  if(!reader)manualError('Requisição vazia.');
+  const decoder=new TextDecoder();
+  let text='',size=0;
+  for(;;) {
+    const {value,done}=await reader.read();
+    if(done)break;
+    size+=value.byteLength;
+    if(size>maxBytes){await reader.cancel();manualError('Arquivos muito grandes.',413);}
+    text+=decoder.decode(value,{stream:true});
+  }
+  try{return JSON.parse(text+decoder.decode());}catch{manualError('Dados inválidos.');}
+}
+
+function jpegBytes(value) {
+  if(typeof value!=='string'||value.length>Math.ceil(maxPhotoBytes/3)*4||!/^[A-Za-z0-9+/]+={0,2}$/.test(value))manualError('Envie uma foto JPEG válida.');
+  let bytes;
+  try{bytes=Uint8Array.from(atob(value),char=>char.charCodeAt(0));}catch{manualError('Envie uma foto JPEG válida.');}
+  if(bytes.length<5||bytes.length>maxPhotoBytes||bytes[0]!==255||bytes[1]!==216||bytes[2]!==255||
+     bytes.at(-2)!==255||bytes.at(-1)!==217)manualError('Envie uma foto JPEG válida de até 280 KB.');
+  return bytes;
+}
+
+async function manualKey(env) {
+  const bytes=Uint8Array.from(atob(env.MANUAL_IDENTITY_KEY),char=>char.charCodeAt(0));
+  return crypto.subtle.importKey('raw',bytes,'AES-GCM',false,['encrypt','decrypt']);
+}
+
+function identityBase64(bytes) {
+  let binary='';
+  for(let offset=0;offset<bytes.length;offset+=8192)binary+=String.fromCharCode(...bytes.subarray(offset,offset+8192));
+  return btoa(binary);
+}
+
+async function identityCrypt(key,context,input,encrypt) {
+  const bytes=encrypt?input:Uint8Array.from(atob(input),char=>char.charCodeAt(0));
+  const iv=encrypt?crypto.getRandomValues(new Uint8Array(12)):bytes.slice(0,12);
+  const method=encrypt?'encrypt':'decrypt';
+  const result=new Uint8Array(await crypto.subtle[method](
+    {name:'AES-GCM',iv,additionalData:new TextEncoder().encode(context)},key,encrypt?bytes:bytes.slice(12)
+  ));
+  if(!encrypt)return identityBase64(result);
+  const output=new Uint8Array(12+result.length);
+  output.set(iv);
+  output.set(result,12);
+  return identityBase64(output);
+}
+
+async function manualCommit(db,changes) {
+  try{await db.commit(changes);}
+  catch(error){if(error.conflict)manualError('A solicitação mudou. Atualize a página.',409);throw error;}
+}
+
+async function manualAudit(db,uid,actorUid,action,requestId) {
+  return {
+    doc:await db.get('identityAudit/'+crypto.randomUUID()),
+    patch:{uid,actorUid,action,requestId,atMs:Date.now()}
+  };
+}
+
+async function finishManualReview(db,review,decision,reason,actorUid) {
+  const uid=review.path.split('/').at(-1);
+  const state=await db.get('identityVerifications/'+uid);
+  const matches=state.data?.requestId===review.data.requestId&&state.data.status==='in_review';
+  if(!matches&&decision!=='expired')manualError('A solicitação mudou. Atualize a página.',409);
+  const updatedAtMs=Date.now();
+  await manualCommit(db,[
+    {doc:review,patch:{document:'',selfie:'',expiresAtMs:0,status:decision,updatedAtMs}},
+    ...(matches?[{doc:state,patch:{status:decision,reason,updatedAtMs}}]:[]),
+    await manualAudit(db,uid,actorUid,decision,review.data.requestId)
+  ]);
+}
+
+async function purgeManualIdentity(db,now=Date.now()) {
+  const expired=await db.manualIdentityQueue(now,true);
+  for(const {path} of expired) {
+    const review=await db.get(path);
+    if(review.data?.expiresAtMs>0&&review.data.expiresAtMs<=now) {
+      try {
+        await finishManualReview(db,review,'expired','O prazo de análise venceu. Você pode enviar novas fotos.','system');
+      }catch(error){if(error.status!==409)throw error;}
+    }
+  }
+  const state=await db.get('identityOps/cleanup');
+  await manualCommit(db,[{doc:state,patch:{lastSuccessAtMs:Date.now()}}]);
+}
+
+async function manualIdentity(db,user,env,request,path) {
+  const enabled=manualIdentityEnabled(env);
+  const method=request.method;
+  if(path==='/market/identity/status'&&method==='GET') {
+    const {data}=await db.get('identityVerifications/'+user.uid);
+    return {available:enabled&&await cleanupReady(db),mode:'manual',status:data?.status==='pending'?'not_started':data?.status||'not_started',
+      reason:data?.status==='rejected'&&data.provider==='manual'?data.reason||'':''};
+  }
+  if(!enabled)manualError('A verificação manual ainda está indisponível.',503);
+  if(!user.emailVerified)manualError('Confirme seu e-mail antes de enviar ou revisar fotos.',403);
+  if(path==='/market/identity/submit'&&method==='POST') {
+    if(user.uid===identityReviewerUid)manualError('Use uma conta de vendedor para enviar fotos.',403);
+    if(!await cleanupReady(db))manualError('O envio está temporariamente pausado.',503);
+    const state=await db.get('identityVerifications/'+user.uid);
+    if(['approved','in_review'].includes(state.data?.status))manualError('Já existe uma verificação para esta conta.',409);
+    const input=await manualBody(request,maxRequestBytes);
+    if(input?.noticeVersion!==1)manualError('Leia o aviso de privacidade antes de enviar.');
+    const key=await manualKey(env),requestId=crypto.randomUUID();
+    const [document,selfie]=await Promise.all(['document','selfie'].map(field=>
+      identityCrypt(key,user.uid+':'+requestId+':'+field,jpegBytes(input[field]),true)
+    ));
+    const review=await db.get('identityManual/'+user.uid);
+    const createdAtMs=Date.now();
+    await manualCommit(db,[
+      {doc:review,patch:{document,selfie,requestId,createdAtMs,expiresAtMs:createdAtMs+reviewLifetime,status:'in_review',noticeVersion:1,viewedBy:''}},
+      {doc:state,patch:{provider:'manual',status:'in_review',requestId,reason:'',updatedAtMs:createdAtMs}}
+    ]);
+    return {available:true,mode:'manual',status:'in_review'};
+  }
+  if(user.uid!==identityReviewerUid)manualError('Apenas o proprietário pode revisar documentos.',403);
+  if(path==='/market/identity/queue'&&method==='GET') {
+    const rows=await db.manualIdentityQueue(Date.now());
+    return {reviews:rows.map(({path,data})=>({uid:path.split('/').at(-1),requestId:data.requestId,createdAtMs:data.createdAtMs}))};
+  }
+  if(!['/market/identity/photos','/market/identity/decision'].includes(path)||method!=='POST')manualError('Rota não encontrada.',404);
+  const body=await manualBody(request,2048);
+  const uid=body?.uid;
+  if(typeof uid!=='string'||!/^[\w-]{1,128}$/.test(uid)||uid===user.uid)manualError('Selecione a solicitação de outro usuário.');
+  const review=await db.get('identityManual/'+uid);
+  if(review.data?.status!=='in_review'||review.data.expiresAtMs<=Date.now()||
+     review.data.requestId!==body.requestId)manualError('A solicitação está indisponível.',409);
+  if(path==='/market/identity/photos') {
+    const key=await manualKey(env);
+    const [document,selfie]=await Promise.all(['document','selfie'].map(field=>
+      identityCrypt(key,uid+':'+body.requestId+':'+field,review.data[field],false)
+    ));
+    await manualCommit(db,[
+      {doc:review,patch:{viewedBy:user.uid}},
+      await manualAudit(db,uid,user.uid,'viewed',body.requestId)
+    ]);
+    return {document,selfie};
+  }
+  const reason=typeof body.reason==='string'?body.reason.trim():'';
+  if(review.data.viewedBy!==user.uid)manualError('Abra as fotos antes de decidir.',409);
+  if(!['approved','rejected'].includes(body.decision)||reason.length>300||
+     (body.decision==='rejected'&&!reason))manualError('Informe uma decisão válida e justifique a reprovação.');
+  await finishManualReview(db,review,body.decision,reason,user.uid);
+  return {saved:true};
+}
+
+
+
+// Autorizações da equipe da loja. As atribuições são privadas e validadas no servidor.
+const staffOwnerUid=identityReviewerUid;
+const staffRoles=['support','moderation'];
+
+function staffError(message,status=403) {
   throw Object.assign(new Error(message),{status});
 }
 
-function identityStatus(value) {
-  const status=String(value||'').toLowerCase().replaceAll('_',' ');
-  if(status==='approved')return 'approved';
-  if(status==='in review')return 'in_review';
-  if(status==='declined')return 'rejected';
-  if(['expired','abandoned','kyc expired'].includes(status))return 'expired';
-  if(['not started','in progress','resubmitted','awaiting user'].includes(status))return 'pending';
-  identityError('O verificador respondeu com um estado desconhecido.');
+async function staffBody(request) {
+  const raw=await request.text();
+  if(raw.length>2000)staffError('Requisição muito grande.',413);
+  try{return JSON.parse(raw);}catch{staffError('Dados inválidos.',400);}
 }
 
-function identityLink(value) {
-  try {
-    const link=new URL(value);
-    if(link.origin==='https://verify.didit.me'&&!link.username&&!link.password)return link.href;
-  }catch{}
-  identityError('O verificador não forneceu um link válido.');
-}
-
-async function identityDidit(fetcher,env,path,body) {
-  const response=await fetcher(identityApiBase+path,{
-    method:body?'POST':'GET',redirect:'error',signal:AbortSignal.timeout(12000),
-    headers:{'x-api-key':env.DIDIT_API_KEY,'Content-Type':'application/json'},
-    ...(body?{body:JSON.stringify(body)}:{})
-  });
-  const result=await response.json().catch(()=>null);
-  if(result?.code==='insufficient_credits'||result?.error_code==='insufficient_credits'||result?.error==='insufficient_credits'||response.status===402){
-    return {creditsExhausted:true};
+async function staffOperations(db,user,request,path,env={}) {
+  const owner=user.uid===staffOwnerUid;
+  const roles=owner?staffRoles:user.emailVerified?(await db.get('staffAccess/'+user.uid)).data?.roles:[];
+  const can=(role)=>owner||(Array.isArray(roles)&&roles.includes(role));
+  if(path==='/market/staff/me'&&request.method==='GET') {
+    return {owner,support:can('support'),moderation:can('moderation'),identity:owner&&user.emailVerified===true&&manualIdentityEnabled(env)};
   }
-  if(!response.ok||!result)identityError('A verificação de identidade está temporariamente indisponível.');
-  return result;
-}
-
-function identityMatches(row,env,uid,sessionId) {
-  if(row.vendor_data!==uid||row.workflow_id!==env.DIDIT_WORKFLOW_ID||
-     (row.session_kind&&row.session_kind!=='user')||row.environment==='sandbox'||
-     (sessionId&&row.session_id!==sessionId))identityError('O verificador retornou uma sessão incompatível.');
-}
-
-async function sellerIdentity(db,user,env,fetcher,start,retried=false) {
-  if(env.DIDIT_LIVE_ENABLED!=='true'||!env.DIDIT_API_KEY||!env.DIDIT_WORKFLOW_ID)return {available:false};
-  const statusDoc=await db.get('identityVerifications/'+user.uid);
-  const sessionDoc=await db.get('identitySessions/'+user.uid);
-  const saved=sessionDoc.data;
-  async function save(status,session) {
-    try{
+  if(path==='/market/staff/support'&&request.method==='GET') {
+    if(!can('support'))staffError('Este acesso é reservado à equipe de suporte.');
+    const cursor=new URL(request.url).searchParams.get('page')||'';
+    const page=await db.list('supportTickets',40,cursor);
+    return {nextPageToken:page.nextPageToken,tickets:page.documents.map(({path,data})=>({
+      id:path.split('/').at(-1),orderId:data.orderId||'',status:data.status||'',
+      reason:String(data.reason||'').slice(0,1000),createdAtMs:Number(data.createdAtMs)||0
+    }))};
+  }
+  if(path==='/market/staff/moderation'&&request.method==='GET') {
+    if(!can('moderation'))staffError('Este acesso é reservado à moderação.');
+    const ads=await db.reviewQueue();
+    return {ads:ads.filter(({data})=>data.sellerUid!==user.uid&&data.moderationReviewId).map(({path,data})=>({
+      id:path.split('/').at(-1),revision:data.moderationRevision,reviewId:data.moderationReviewId,
+      title:data.title,desc:data.desc,subcategory:data.subcategory,productType:data.productType,section:data.section,
+      images:[data.cover,...(data.gallery||[]),data.imageFrame?.image,data.imageFrame?.backgroundImage].filter(Boolean)
+    }))};
+  }
+  if(path==='/market/staff/moderation'&&request.method==='POST') {
+    if(!can('moderation'))staffError('Este acesso é reservado à moderação.');
+    const {id,revision,reviewId,decision,reason}=await staffBody(request)||{};
+    if(typeof id!=='string'||!/^[\w-]{1,128}$/.test(id)||!['approved','rejected'].includes(decision)||
+       typeof reason!=='string'||reason.length>500||(decision==='rejected'&&!reason.trim()))staffError('Informe uma decisão válida.',400);
+    const ad=await db.get('ads/'+id),current=ad.data;
+    if(!current||current.sellerUid===user.uid||current.status!=='pendente'||!current.moderationReviewId||
+       current.moderationReviewId!==reviewId||current.moderationRevision!==revision)staffError('O anúncio mudou. Atualize a lista.',409);
+    const receipt=await db.get('imageReviews/'+current.moderationReviewId);
+    if(receipt.data?.decision!=='review'||receipt.data.adId!==id||receipt.data.sellerUid!==current.sellerUid||
+       receipt.data.revision!==revision)staffError('Revisão inválida ou já concluída.',409);
+    const textCheck=globalThis.BloxzuhAdCatalog.reviewText(current);
+    if(decision==='approved'&&textCheck.decision==='rejected')staffError(textCheck.reason,400);
+    const stock=current.model==='dinamico'?(current.items||[]).some(item=>Number(item.stock)>0):Number(current.stock)>0;
+    try {
       await db.commit([
-        {doc:sessionDoc,patch:session},
-        {doc:statusDoc,patch:{status,updatedAtMs:Date.now()}}
+        {doc:receipt,patch:{decision,reviewedBy:user.uid,reviewedAtMs:Date.now(),reason:reason.trim()}},
+        {doc:ad,patch:{status:decision==='approved'?(stock?'ativo':'pausado'):'reprovado',moderationReason:reason.trim()}}
       ]);
-    }catch(error){
-      if(!error.conflict||retried)throw error;
-      return sellerIdentity(db,user,env,fetcher,false,true);
-    }
-    return {available:true,status,...(status==='pending'&&session.url?{url:session.url}:{})};
+    }catch(error){if(error.conflict)staffError('O anúncio mudou. Atualize a lista.',409);throw error;}
+    return {saved:true};
   }
-  if(saved?.sessionId){
-    const decision=await identityDidit(fetcher,env,encodeURIComponent(saved.sessionId)+'/decision/');
-    identityMatches(decision,env,user.uid,saved.sessionId);
-    const status=identityStatus(decision.status);
-    if(status==='approved'&&![decision.id_verifications,decision.liveness_checks,decision.face_matches].every(checks=>checks?.length>0)){
-      identityError('A decisão não inclui documento, prova de vida e comparação facial.');
-    }
-    if(!start||!['rejected','expired'].includes(status)){
-      const url=status==='pending'?identityLink(decision.session_url||saved.url):'';
-      if(status!==statusDoc.data?.status||url!==saved.url)return save(status,{sessionId:saved.sessionId,url});
-      return {available:true,status,...(url?{url}:{})};
-    }
-  }else if(!start||statusDoc.data?.status==='approved'){
-    return {available:true,status:statusDoc.data?.status||'not_started'};
+  if(!owner)staffError('Apenas o proprietário pode gerenciar acessos.');
+  if(path==='/market/staff/roles'&&request.method==='GET') {
+    const cursor=new URL(request.url).searchParams.get('page')||'';
+    const page=await db.list('staffAccess',40,cursor);
+    return {nextPageToken:page.nextPageToken,members:page.documents.map(({path,data})=>({uid:path.split('/').at(-1),roles:data.roles||[]}))};
   }
-  if(!user.emailVerified)identityError('Confirme seu e-mail antes de iniciar a verificação.',403);
-  const result=await identityDidit(fetcher,env,'',{
-    workflow_id:env.DIDIT_WORKFLOW_ID,vendor_data:user.uid,callback:identityCallback,callback_method:'both'
-  });
-  if(result.creditsExhausted)return {available:true,status:'credits_exhausted'};
-  identityMatches(result,env,user.uid);
-  if(!/^[a-f0-9-]{36}$/i.test(result.session_id||''))identityError('O verificador retornou uma sessão inválida.');
-  // Uma sessão criada não é prova de identidade. A aprovação só vem da consulta da decisão.
-  return save('pending',{sessionId:result.session_id,url:identityLink(result.url)});
+  if(path==='/market/staff/roles'&&request.method==='POST') {
+    const body=await staffBody(request);
+    const uid=body?.uid,roles=body?.roles;
+    if(typeof uid!=='string'||!/^[\w-]{1,128}$/.test(uid)||uid===staffOwnerUid||!Array.isArray(roles)||
+       roles.length>staffRoles.length||!roles.every(role=>staffRoles.includes(role))||new Set(roles).size!==roles.length)staffError('Conta ou cargos inválidos.',400);
+    const previous=await db.get('staffAccess/'+uid);
+    const log=await db.get('staffAudit/'+crypto.randomUUID());
+    const updatedAtMs=Date.now();
+    await db.commit([
+      {doc:previous,patch:{roles,updatedAtMs}},
+      {doc:log,patch:{actorUid:user.uid,targetUid:uid,previousRoles:previous.data?.roles||[],roles,updatedAtMs}}
+    ]);
+    return {saved:true};
+  }
+  staffError('Rota de equipe não encontrada.',404);
 }
 
 
@@ -651,13 +840,13 @@ function marketQuote(ad, input, user) {
 async function marketAtomic(db, work) {
   for(let attempt=0;attempt<5;attempt++) {try {return await work();} catch(error) {if(!error.conflict||attempt===4) throw error;}}
 }
-async function marketRate(env,key,limit) {
+async function marketRate(env,key,limit,interval=60000) {
   if(!env.MAX_DB) marketError('Proteção contra abuso indisponível.',503);
   if(!marketRateReady) marketRateReady=env.MAX_DB.exec('CREATE TABLE IF NOT EXISTS market_rate (key TEXT PRIMARY KEY, bucket INTEGER NOT NULL, count INTEGER NOT NULL)').catch(error=>{marketRateReady=null;throw error;});
   await marketRateReady;
-  const bucket=Math.floor(Date.now()/60000);
+  const bucket=Math.floor(Date.now()/interval);
   const row=await env.MAX_DB.prepare('INSERT INTO market_rate(key,bucket,count) VALUES(?,?,1) ON CONFLICT(key) DO UPDATE SET count=CASE WHEN bucket=excluded.bucket THEN count+1 ELSE 1 END,bucket=excluded.bucket RETURNING count').bind(key,bucket).first();
-  if(row.count>limit) marketError('Muitas tentativas. Aguarde um minuto.',429);
+  if(row.count>limit) marketError(interval===60000?'Muitas tentativas. Aguarde um minuto.':'A fila de verificações atingiu o limite diário. Tente amanhã.',429);
 }
 function marketWalletState(data,now=Date.now()) {
   const wallet=data||{};
@@ -856,7 +1045,7 @@ async function marketHandle(request,env,dependencies={}) {
     if(origin&&!allowed.includes(origin)) marketError('Origem não permitida.',403);
     if(request.method==='OPTIONS') return new Response(null,{status:204,headers:{...headers,'Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type, Authorization'}});
   if(path==='/market/health') return reply({service:'bloxzuh-market',configured:!!env.FIREBASE_SERVICE_ACCOUNT});
-    if(Number(request.headers.get('Content-Length')||0)>(path==='/market/message'?320000:16000)) marketError('Requisição muito grande.',413);
+    if(Number(request.headers.get('Content-Length')||0)>(path==='/market/identity/submit'?770000:path==='/market/message'?320000:16000)) marketError('Requisição muito grande.',413);
     if(path==='/webhook'&&request.method==='POST') {
       // A notificação é apenas um aviso. Estado, valor e destinatário sempre vêm da API autenticada do MP.
       const text=await request.text(); if(text.length>16000) marketError('Requisição muito grande.',413);
@@ -878,9 +1067,11 @@ async function marketHandle(request,env,dependencies={}) {
       const page=await db.list('profiles',80);return reply({profiles:page.documents.map(doc=>marketPublicProfile(doc.path.split('/').at(-1),doc.data))});
     }
     const user=await (dependencies.auth||maxUser)(request,fetcher);
-    await (dependencies.rate||marketRate)(env,user.uid+':'+path,path==='/market/help'||path==='/market/identity/start'?3:path==='/create-pix'||path==='/market/orders'||path==='/market/identity/status'?10:60);
-    if(path==='/market/identity/status'&&request.method==='GET') return reply(await sellerIdentity(db,user,env,fetcher,false));
-    if(path==='/market/identity/start'&&request.method==='POST') return reply(await sellerIdentity(db,user,env,fetcher,true));
+    const rate=dependencies.rate||marketRate;
+    await rate(env,user.uid+':'+path,path==='/market/help'||path==='/market/identity/submit'?3:path==='/create-pix'||path==='/market/orders'||path==='/market/identity/status'?10:60);
+    if(path==='/market/identity/submit'&&request.method==='POST'&&user.emailVerified)await rate(env,'identity:submit',40,86400000);
+    if(path.startsWith('/market/identity/'))return reply(await manualIdentity(db,user,env,request,path));
+    if(path.startsWith('/market/staff/'))return reply(await staffOperations(db,user,request,path,env));
     if(path==='/market/wallet'&&request.method==='GET') return reply(await marketWallet(db,user.uid));
     if(path==='/status'&&request.method==='GET') {
       const id=marketId(url.searchParams.get('orderId')),doc=await db.get('orders/'+id); marketParty(doc.data,user); await marketSecure(db,doc.data);
@@ -909,7 +1100,11 @@ async function marketHandle(request,env,dependencies={}) {
     }
     if(path==='/create-pix') return reply(await marketCreatePix(db,env,user,body,request,fetcher));
     marketError('Rota não encontrada.',404);
-  } catch(error) {return reply({error:path.startsWith('/market/identity/')?'Verificação de identidade temporariamente indisponível.':error.status&&error.status<500?error.message:'O serviço financeiro está temporariamente indisponível.'},error.status||503);}
+  } catch(error) {
+    const unavailable=path.startsWith('/market/identity/')?'Verificação de identidade temporariamente indisponível.':
+      path.startsWith('/market/staff/')?'Central da equipe temporariamente indisponível.':'O serviço financeiro está temporariamente indisponível.';
+    return reply({error:error.status&&error.status<500?error.message:unavailable},error.status||503);
+  }
 }
 
 // Helpers de privacidade, entrega e suporte. Nunca confiam em status enviados pelo cliente.
@@ -1119,4 +1314,9 @@ export default {async fetch(request,env,ctx) {
   if (path.startsWith('/max/')) return handleMaxRequest(request,env);
   if (path.startsWith('/moderation/')) return handleModeration(request,env,ctx);
   return marketHandle(request,env);
+}, async scheduled(_controller,env) {
+  if (env.MANUAL_IDENTITY_KEY) {
+    await purgeManualIdentity(firestoreService(env));
+    console.info('identity_cleanup_completed');
+  }
 }};

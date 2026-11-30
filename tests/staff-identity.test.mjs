@@ -1,0 +1,113 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {identityReviewerUid,manualIdentity,purgeManualIdentity} from '../workers/manual-identity.mjs';
+import {staffOperations} from '../workers/staff-operations.mjs';
+
+const owner={uid:identityReviewerUid,emailVerified:true};
+const seller={uid:'seller',emailVerified:true};
+const support={uid:'supporter',emailVerified:true};
+const env={MANUAL_IDENTITY_ENABLED:'true',MANUAL_IDENTITY_KEY:Buffer.alloc(32,4).toString('base64')};
+const photo=Buffer.from([255,216,255,224,1,255,217]).toString('base64');
+
+function dataStore(initial={}) {
+  const entries=new Map(Object.entries({'identityOps/cleanup':{lastSuccessAtMs:Date.now()},...initial}));
+  return {
+    entries,
+    get:async path=>({path,data:entries.get(path)||null}),
+    commit:async changes=>{
+      for(const {doc,patch} of changes)entries.set(doc.path,{...entries.get(doc.path),...patch});
+    },
+    list:async name=>({
+      documents:[...entries].filter(([path])=>path.startsWith(name+'/')).map(([path,data])=>({path,data})),
+      nextPageToken:''
+    }),
+    manualIdentityQueue:async (now,expired)=>
+      [...entries].filter(([path,row])=>path.startsWith('identityManual/')&&row.expiresAtMs>0&&
+        (expired?row.expiresAtMs<=now:row.expiresAtMs>now)).map(([path,data])=>({path,data}))
+  };
+}
+
+function call(handler,db,user,prefix,route,body) {
+  const path='/market/'+prefix+'/'+route;
+  const request=new Request('https://example.com'+path,body===undefined?undefined:{method:'POST',body:JSON.stringify(body)});
+  return handler(db,user,request,path);
+}
+
+const identity=(db,user,route,body,config=env)=>
+  call((db,user,request,path)=>manualIdentity(db,user,config,request,path),db,user,'identity',route,body);
+const staff=(db,user,route,body)=>call(staffOperations,db,user,'staff',route,body);
+
+test('owner assigns and revokes isolated roles with a record of each change',async () => {
+  const db=dataStore({'supportTickets/ticket':{status:'aberto',reason:'Preciso de ajuda.',payerCpf:'private'}});
+  const grant={uid:support.uid,roles:['support']};
+  await assert.rejects(staff(db,support,'roles',grant),{status:403});
+  await staff(db,owner,'roles',grant);
+  const {tickets}=await staff(db,support,'support');
+  assert.deepEqual(tickets,[{id:'ticket',orderId:'',status:'aberto',reason:'Preciso de ajuda.',createdAtMs:0}]);
+  await assert.rejects(staff(db,support,'moderation'),{status:403});
+  await assert.rejects(staff(db,{...support,emailVerified:false},'support'),{status:403});
+  await assert.rejects(identity(db,support,'queue'),{status:403});
+  await staff(db,owner,'roles',{uid:support.uid,roles:[]});
+  await assert.rejects(staff(db,support,'support'),{status:403});
+  assert.equal([...db.entries.keys()].filter(path=>path.startsWith('staffAudit/')).length,2);
+});
+
+test('only a linked pending advertisement can be decided by a moderator',async () => {
+  const moderator={uid:'mod',emailVerified:true};
+  const db=dataStore({
+    'staffAccess/mod':{roles:['moderation']},
+    'ads/ad':{status:'pendente',sellerUid:seller.uid,moderationRevision:'rev',moderationReviewId:'review',category:'Jogos',subcategory:'Free Fire',productType:'Conta',title:'Conta Free Fire',desc:'Produto digital enviado através da plataforma.',model:'dinamico',items:[{stock:1}]},
+    'imageReviews/review':{decision:'review',adId:'ad',sellerUid:seller.uid,revision:'rev'}
+  });
+  const input={id:'ad',revision:'rev',reviewId:'review',decision:'approved',reason:''};
+  await assert.rejects(staff(db,moderator,'moderation',{...input,revision:'old'}),{status:409});
+  await staff(db,moderator,'moderation',input);
+  assert.equal(db.entries.get('ads/ad').status,'ativo');
+  assert.equal(db.entries.get('imageReviews/review').reviewedBy,moderator.uid);
+  await assert.rejects(staff(db,moderator,'moderation',input),{status:409});
+});
+
+test('manual review is disabled by default, encrypts uploads and deletes photos after a decision',async () => {
+  const db=dataStore();
+  const input={document:photo,selfie:photo,noticeVersion:1};
+  await assert.rejects(identity(db,seller,'submit',input,{}),{status:503});
+  await assert.rejects(identity(db,{...seller,emailVerified:false},'submit',input),{status:403});
+  await assert.rejects(identity(db,seller,'submit',{...input,document:'not an image'}),{status:400});
+  await identity(db,seller,'submit',input);
+  await assert.rejects(identity(db,seller,'submit',input),{status:409});
+  const stored=db.entries.get('identityManual/seller');
+  const item={uid:seller.uid,requestId:stored.requestId};
+  assert.notEqual(stored.document,photo);
+  assert.notEqual(stored.selfie,stored.document);
+  assert.deepEqual((await identity(db,owner,'queue')).reviews.map(row=>row.uid),[seller.uid]);
+  await assert.rejects(identity(db,seller,'photos',item),{status:403});
+  await assert.rejects(identity(db,support,'decision',{...item,decision:'approved'}),{status:403});
+  await assert.rejects(identity(db,owner,'decision',{...item,decision:'approved'}),{status:409});
+  assert.deepEqual(await identity(db,owner,'photos',item),{document:photo,selfie:photo});
+  await identity(db,owner,'decision',{...item,decision:'approved'});
+  assert.equal((await identity(db,seller,'status')).status,'approved');
+  assert.equal(db.entries.get('identityManual/seller').document,'');
+  assert.equal(db.entries.get('identityManual/seller').selfie,'');
+  await assert.rejects(identity(db,owner,'photos',item),{status:409});
+  assert.deepEqual([...db.entries].filter(([path])=>path.startsWith('identityAudit/')).map(([,row])=>row.action),['viewed','approved']);
+});
+
+test('expired photos cannot be viewed and are cleared without approving the seller',async () => {
+  const db=dataStore();
+  await identity(db,seller,'submit',{document:photo,selfie:photo,noticeVersion:1});
+  const stored=db.entries.get('identityManual/seller');
+  stored.expiresAtMs=Date.now()-1;
+  await assert.rejects(identity(db,owner,'photos',{uid:seller.uid,requestId:stored.requestId}),{status:409});
+  await purgeManualIdentity(db);
+  assert.equal((await identity(db,seller,'status')).status,'expired');
+  assert.equal(db.entries.get('identityManual/seller').selfie,'');
+});
+
+test('uploads pause when cleanup stops and resume after a successful sweep',async () => {
+  const db=dataStore({'identityOps/cleanup':{lastSuccessAtMs:Date.now()-91*60000}});
+  const input={document:photo,selfie:photo,noticeVersion:1};
+  assert.equal((await identity(db,seller,'status')).available,false);
+  await assert.rejects(identity(db,seller,'submit',input),{status:503});
+  await purgeManualIdentity(db);
+  assert.equal((await identity(db,seller,'status')).available,true);
+});

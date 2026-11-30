@@ -57,6 +57,30 @@ export function firestoreService(env, fetcher = fetch) {
       const data=await call('/'+collection+'?'+new URLSearchParams({pageSize:String(Math.min(80,pageSize)),...(pageToken?{pageToken}:{})}));
       return {documents:(data.documents||[]).map(doc=>({path:doc.name.split('/documents/')[1],version:doc.updateTime,data:firestoreDecode({mapValue:{fields:doc.fields}})})),nextPageToken:data.nextPageToken||''};
     },
+    async reviewQueue() {
+      const rows=await call(':runQuery',{method:'POST',body:{structuredQuery:{
+        from:[{collectionId:'ads'}],
+        where:{fieldFilter:{field:{fieldPath:'status'},op:'EQUAL',value:firestoreValue('pendente')}},
+        limit:100
+      }}});
+      return rows.filter(row=>row.document).map(({document:doc})=>({
+        path:doc.name.split('/documents/')[1],data:firestoreDecode({mapValue:{fields:doc.fields}})
+      }));
+    },
+    async manualIdentityQueue(now,expired=false) {
+      const bound={fieldFilter:{field:{fieldPath:'expiresAtMs'},op:expired?'LESS_THAN_OR_EQUAL':'GREATER_THAN',value:firestoreValue(now)}};
+      const positive={fieldFilter:{field:{fieldPath:'expiresAtMs'},op:'GREATER_THAN',value:firestoreValue(0)}};
+      const rows=await call(':runQuery',{method:'POST',body:{structuredQuery:{
+        from:[{collectionId:'identityManual'}],
+        select:{fields:['requestId','createdAtMs'].map(fieldPath=>({fieldPath}))},
+        where:expired?{compositeFilter:{op:'AND',filters:[positive,bound]}}:bound,
+        orderBy:[{field:{fieldPath:'expiresAtMs'},direction:'ASCENDING'}],
+        limit:40
+      }}});
+      return rows.filter(row=>row.document).map(({document:doc})=>({
+        path:doc.name.split('/documents/')[1],data:firestoreDecode({mapValue:{fields:doc.fields}})
+      }));
+    },
     async recentCompletedOrders(since,cursor=null) {
       const query={from:[{collectionId:'orders'}],
         select:{fields:['secureVersion','paymentVerified','status','completedAtMs','adId','discoveryCategory'].map(fieldPath=>({fieldPath}))},

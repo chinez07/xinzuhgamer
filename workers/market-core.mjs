@@ -2,7 +2,8 @@
 import {firestoreService} from './firestore-service.mjs';
 import {maxUser, maxValidCPF} from './max-core.mjs';
 import {homeTrends,trendCategory} from './home-trends.mjs';
-import {sellerIdentity} from './seller-identity.mjs';
+import {manualIdentity} from './manual-identity.mjs';
+import {staffOperations} from './staff-operations.mjs';
 const MARKET_RELEASE = 10*86400000;
 let marketRateReady;
 function marketError(text,status=400) {const error=Error(text); error.status=status; throw error;}
@@ -39,13 +40,13 @@ export function marketQuote(ad, input, user) {
 async function marketAtomic(db, work) {
   for(let attempt=0;attempt<5;attempt++) {try {return await work();} catch(error) {if(!error.conflict||attempt===4) throw error;}}
 }
-async function marketRate(env,key,limit) {
+async function marketRate(env,key,limit,interval=60000) {
   if(!env.MAX_DB) marketError('Proteção contra abuso indisponível.',503);
   if(!marketRateReady) marketRateReady=env.MAX_DB.exec('CREATE TABLE IF NOT EXISTS market_rate (key TEXT PRIMARY KEY, bucket INTEGER NOT NULL, count INTEGER NOT NULL)').catch(error=>{marketRateReady=null;throw error;});
   await marketRateReady;
-  const bucket=Math.floor(Date.now()/60000);
+  const bucket=Math.floor(Date.now()/interval);
   const row=await env.MAX_DB.prepare('INSERT INTO market_rate(key,bucket,count) VALUES(?,?,1) ON CONFLICT(key) DO UPDATE SET count=CASE WHEN bucket=excluded.bucket THEN count+1 ELSE 1 END,bucket=excluded.bucket RETURNING count').bind(key,bucket).first();
-  if(row.count>limit) marketError('Muitas tentativas. Aguarde um minuto.',429);
+  if(row.count>limit) marketError(interval===60000?'Muitas tentativas. Aguarde um minuto.':'A fila de verificações atingiu o limite diário. Tente amanhã.',429);
 }
 export function marketWalletState(data,now=Date.now()) {
   const wallet=data||{};
@@ -244,7 +245,7 @@ export async function marketHandle(request,env,dependencies={}) {
     if(origin&&!allowed.includes(origin)) marketError('Origem não permitida.',403);
     if(request.method==='OPTIONS') return new Response(null,{status:204,headers:{...headers,'Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type, Authorization'}});
   if(path==='/market/health') return reply({service:'bloxzuh-market',configured:!!env.FIREBASE_SERVICE_ACCOUNT});
-    if(Number(request.headers.get('Content-Length')||0)>(path==='/market/message'?320000:16000)) marketError('Requisição muito grande.',413);
+    if(Number(request.headers.get('Content-Length')||0)>(path==='/market/identity/submit'?770000:path==='/market/message'?320000:16000)) marketError('Requisição muito grande.',413);
     if(path==='/webhook'&&request.method==='POST') {
       // A notificação é apenas um aviso. Estado, valor e destinatário sempre vêm da API autenticada do MP.
       const text=await request.text(); if(text.length>16000) marketError('Requisição muito grande.',413);
@@ -266,9 +267,11 @@ export async function marketHandle(request,env,dependencies={}) {
       const page=await db.list('profiles',80);return reply({profiles:page.documents.map(doc=>marketPublicProfile(doc.path.split('/').at(-1),doc.data))});
     }
     const user=await (dependencies.auth||maxUser)(request,fetcher);
-    await (dependencies.rate||marketRate)(env,user.uid+':'+path,path==='/market/help'||path==='/market/identity/start'?3:path==='/create-pix'||path==='/market/orders'||path==='/market/identity/status'?10:60);
-    if(path==='/market/identity/status'&&request.method==='GET') return reply(await sellerIdentity(db,user,env,fetcher,false));
-    if(path==='/market/identity/start'&&request.method==='POST') return reply(await sellerIdentity(db,user,env,fetcher,true));
+    const rate=dependencies.rate||marketRate;
+    await rate(env,user.uid+':'+path,path==='/market/help'||path==='/market/identity/submit'?3:path==='/create-pix'||path==='/market/orders'||path==='/market/identity/status'?10:60);
+    if(path==='/market/identity/submit'&&request.method==='POST'&&user.emailVerified)await rate(env,'identity:submit',40,86400000);
+    if(path.startsWith('/market/identity/'))return reply(await manualIdentity(db,user,env,request,path));
+    if(path.startsWith('/market/staff/'))return reply(await staffOperations(db,user,request,path,env));
     if(path==='/market/wallet'&&request.method==='GET') return reply(await marketWallet(db,user.uid));
     if(path==='/status'&&request.method==='GET') {
       const id=marketId(url.searchParams.get('orderId')),doc=await db.get('orders/'+id); marketParty(doc.data,user); await marketSecure(db,doc.data);
@@ -297,7 +300,11 @@ export async function marketHandle(request,env,dependencies={}) {
     }
     if(path==='/create-pix') return reply(await marketCreatePix(db,env,user,body,request,fetcher));
     marketError('Rota não encontrada.',404);
-  } catch(error) {return reply({error:path.startsWith('/market/identity/')?'Verificação de identidade temporariamente indisponível.':error.status&&error.status<500?error.message:'O serviço financeiro está temporariamente indisponível.'},error.status||503);}
+  } catch(error) {
+    const unavailable=path.startsWith('/market/identity/')?'Verificação de identidade temporariamente indisponível.':
+      path.startsWith('/market/staff/')?'Central da equipe temporariamente indisponível.':'O serviço financeiro está temporariamente indisponível.';
+    return reply({error:error.status&&error.status<500?error.message:unavailable},error.status||503);
+  }
 }
 
 // Helpers de privacidade, entrega e suporte. Nunca confiam em status enviados pelo cliente.

@@ -46,11 +46,17 @@ Esse acesso é sensível e precisa de autorização explícita antes de criar a 
 
 As regras podem exigir aprovação de vendedor quando `settings/security.requireSellerIdentity` for ativado por um operador no console. O documento `identityVerifications/UID` deve conter `status: approved` e só ser gravado por um serviço autorizado. A exigência fica desativada até existir um fluxo real de verificação.
 
-A integração usa a página hospedada da Didit para documento, prova de vida passiva e comparação facial. Configure esses três módulos no fluxo de produção e encaminhe alertas inconclusivos para **In Review**. A revisão humana é feita no console da Didit. Ao voltar para a Central de Verificações ou atualizar o status, o Worker consulta a decisão vinculada à conta. A ZuhStore guarda só o status, a data de atualização e os dados técnicos necessários para retomar a sessão.
+A central do vendedor envia uma foto do documento e uma selfie para revisão manual. O Worker limita o tamanho e criptografa as imagens com AES-GCM antes de gravá-las em `identityManual`. As regras do Firestore bloqueiam acesso direto à coleção. A visualização é restrita ao proprietário autenticado com e-mail confirmado, e cada abertura e decisão gera um registro em `identityAudit`. A conferência visual depende do operador e não oferece prova de vida.
 
-Antes de ativar, confira no console da Didit se a organização recebeu o crédito mensal do plano Free e mantenha a recarga automática desligada. Autorize `xinzuhgamer.pages.dev` como domínio de retorno no aplicativo Live. Configure `DIDIT_API_KEY` como secret do Worker e `DIDIT_WORKFLOW_ID` como variável. A variável `DIDIT_LIVE_ENABLED` ativa o envio de novas sessões quando definida como `true`. O aplicativo Live e a chave precisam permitir criar sessões e ler decisões. Compile o Worker com `node scripts/build-max-worker.cjs` e publique-o preservando os secrets e bindings existentes.
+1. Antes de receber fotos reais, confirme a finalidade, a base legal aplicável, a política de retenção para resultado e auditoria e o canal de direitos dos titulares na política de privacidade.
+2. Publique o Worker preservando os secrets e bindings existentes. Em produção, confirme o bloqueio das coleções privadas para clientes, inclusive para suporte e moderação. Use fotos artificiais para validar o fluxo sem expor documentos reais.
+3. Configure `MANUAL_IDENTITY_KEY` como secret com 32 bytes aleatórios em Base64. Guarde a chave fora do repositório. Preserve a mesma chave enquanto houver fotos pendentes.
+4. Configure e valide o gatilho cron `*/30 * * * *` no Worker. Depois da decisão, a transação remove as imagens. Depois de sete dias o Worker impede a abertura, e o cron limpa as imagens vencidas. Confirme o evento `identity_cleanup_completed` em produção. O Worker pausa envios se não registrar uma limpeza bem-sucedida nos últimos 90 minutos.
+5. Defina `MANUAL_IDENTITY_ENABLED=true` após a conferência. Deixe `requireSellerIdentity` desativado durante a adoção inicial. Qualquer exigência para anunciar depende de uma ativação separada.
 
-Antes de receber documentos reais, atualize o aviso de privacidade da loja com a finalidade do fluxo, o provedor e a retenção combinada. A exigência de identidade no Firestore é uma ativação independente. Assim um usuário pode consultar a Central e concluir a verificação antes de o resultado tornar-se obrigatório para anunciar.
+## Central da equipe
+
+Em `/equipe`, o proprietário atribui suporte e moderação por UID do Firebase. Cada integrante usa conta própria com e-mail confirmado. Suporte consulta a fila com campos limitados. Moderação decide anúncios pendentes que já têm recibo de revisão. O Worker consulta os cargos a cada operação, e as alterações de acesso são registradas em `staffAudit`. Revogue os cargos desmarcando ambos. Compras, saques, repasses e documentos continuam com o proprietário.
 
 ## Conferências que ainda precisam de ambiente real
 

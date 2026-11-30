@@ -1377,7 +1377,7 @@ img { max-width: 100%; display: block; }
     .seller-profile-link[hidden]{display:none}
     @media(max-width:560px){.seller-dashboard-heading{padding:18px}.seller-welcome{gap:12px}.seller-avatar-wrap{width:56px;height:56px;flex-basis:56px}.seller-profile-link{width:100%}}
   </style>
-  <link rel="stylesheet" href="css/painel-settings.css?v=graphite-1">
+  <link rel="stylesheet" href="css/painel-settings.css?v=verificacao-manual-1">
 <link rel="stylesheet" href="/css/review-reputation.css?v=graphite-2">
 <script src="/js/review-reputation.js?v=2"></script>
 <link rel="stylesheet" href="/css/storefront-spacing.css?v=responsive-3">
@@ -1554,7 +1554,18 @@ img { max-width: 100%; display: block; }
         <div class="seller-settings-card"><div class="seller-settings-status-row"><div><h2>E-mail</h2><p id="sellerVerificationEmail" class="seller-settings-note"></p></div><span id="sellerEmailStatus" class="seller-settings-tag">Consultando…</span></div><p id="sellerVerificationNote" class="seller-settings-note"></p><div class="seller-settings-actions"><button class="btn btn-primary" id="sellerSendVerification" type="button" hidden>Enviar e-mail de confirmação</button><button class="btn btn-outline" id="sellerRefreshVerification" type="button">Atualizar verificação</button></div><p id="sellerVerificationMessage" class="seller-settings-message" role="status" aria-live="polite"></p></div>
         <div class="seller-settings-card"><div class="seller-settings-status-row"><h2>Dados do perfil</h2><span id="sellerProfileStatus" class="seller-settings-tag">Consultando…</span></div><p class="seller-settings-note">Confira o nome usado na sua conta.</p><a href="#dados" data-panel="dados">Abrir meus dados</a></div>
         <div class="seller-settings-card"><div class="seller-settings-status-row"><h2>Celular</h2><span id="sellerPhoneStatus" class="seller-settings-tag">Consultando…</span></div><p class="seller-settings-note" id="sellerPhoneNote">Consultando número vinculado.</p></div>
-        <div class="seller-settings-card"><div class="seller-settings-status-row"><h2>Identidade e documentos</h2><span id="sellerIdentityStatus" class="seller-settings-tag">Consultando…</span></div><p id="sellerIdentityNote" class="seller-settings-note" role="status"></p><button class="btn btn-outline" type="button" id="sellerIdentityStart" hidden>Verificar com documento e selfie</button></div>
+        <div class="seller-settings-card">
+          <div class="seller-settings-status-row"><h2>Identidade e documentos</h2><span id="sellerIdentityStatus" class="seller-settings-tag">Consultando…</span></div>
+          <p id="sellerIdentityNote" class="seller-settings-note" role="status"></p>
+          <button class="btn btn-outline" type="button" id="sellerIdentityStart" aria-expanded="false" aria-controls="sellerIdentityForm" hidden>Verificar com documento e selfie</button>
+          <form id="sellerIdentityForm" class="seller-settings-form" hidden>
+            <p class="seller-settings-note">Envie uma foto legível do lado do documento que mostra seu rosto e uma selfie recente, sem filtro. O proprietário da ZuhStore revisará as fotos para conferir a identidade desta conta. As fotos serão apagadas após a decisão ou após o prazo de análise de sete dias. A loja mantém o resultado e o registro de acesso. <a href="/privacidade">Política de privacidade</a></p>
+            <label>Documento com foto<input type="file" id="sellerIdentityDocument" accept="image/jpeg,image/png,image/webp" required></label>
+            <label>Selfie<input type="file" id="sellerIdentitySelfie" accept="image/jpeg,image/png,image/webp" required></label>
+            <p><label for="sellerIdentityNotice">Li o aviso sobre o uso das fotos.</label> <input type="checkbox" id="sellerIdentityNotice" required></p>
+            <button class="btn btn-outline" type="submit">Enviar para revisão</button>
+          </form>
+        </div>
         <p><a href="/anunciar" id="sellerVerificationContinue" hidden>Criar anúncio <span aria-hidden="true">→</span></a></p>
       </section>
       <section class="painel-panel" id="panel-seguranca" aria-labelledby="sellerSecurityTitle">
@@ -1575,7 +1586,7 @@ img { max-width: 100%; display: block; }
   <script src="js/content-policy.js?v=moderation-queue-3"></script><script src="js/ad-catalog.js?v=moderation-queue-3"></script><script src="js/ad-moderation.js?v=moderation-queue-3"></script><script src="js/firestore-db.js?v=privacy-chat-1"></script>
   <script src="js/photos.js?v=graphite-2"></script>
   <script src="js/notificacoes.js"></script>
-  <script src="js/painel-settings.js?v=verificacoes-vendedor-2"></script>
+  <script src="js/painel-settings.js?v=verificacao-manual-1"></script>
   <script>
   (function () {
     function msg(text, type) {

@@ -13,6 +13,18 @@ before(async()=>{env=await initializeTestEnvironment({projectId:'demo-bloxzuh-mo
 after(async()=>{await env?.cleanup();});
 beforeEach(async()=>{await env.clearFirestore();await env.withSecurityRulesDisabled(async c=>{const db=c.firestore();await setDoc(doc(db,'ads/EXISTING'),ad);await setDoc(doc(db,'imageReviews/IRAPPROVED'),receipt);await setDoc(doc(db,'imageReviews/IRPENDING'),{...receipt,decision:'review'});});});
 const db=(uid,claims={email_verified:true})=>env.authenticatedContext(uid,claims).firestore();
+test('Team assignments, identity photos and access logs are server-only',async()=>{
+  const paths=['identityManual/seller','identityAudit/log','staffAccess/seller','staffAudit/log'];
+  await env.withSecurityRulesDisabled(async context=>{
+    for(const path of paths)await setDoc(doc(context.firestore(),path),{test:true});
+  });
+  for(const uid of ['seller',admin]){
+    for(const path of paths){
+      await assertFails(getDoc(doc(db(uid),path)));
+      await assertFails(updateDoc(doc(db(uid),path),{test:false}));
+    }
+  }
+});
 test('Sellers can save a pending ad before analysis but cannot create an active ad',async()=>{
   const pending={...ad,status:'pendente',moderationReviewId:'',moderationRevision:'REV_new_123456789',moderationReason:''};
   await assertSucceeds(setDoc(doc(db('seller'),'ads/NEW'),pending));

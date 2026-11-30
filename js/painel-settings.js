@@ -17,14 +17,38 @@
   }
   function renderIdentity(result,user) {
     var status=result.status;
-    var copy={approved:['Confirmada','A verificação da sua identidade foi concluída.'],pending:['Em andamento','Continue a verificação na Didit ou atualize o status se já tiver enviado as fotos.'],in_review:['Em análise','A verificação está aguardando revisão. Você pode consultar o resultado aqui.'],rejected:['Não aprovada','Você pode iniciar uma nova verificação quando tiver o documento e a selfie prontos.'],expired:['Expirada','Inicie uma nova verificação.'],not_started:['Pendente','Você vai enviar o documento e a selfie na Didit. A ZuhStore registra o resultado.'],credits_exhausted:['Indisponível','O crédito mensal acabou. Tente após a renovação.']};
+    var copy={approved:['Confirmada','A verificação da sua identidade foi concluída.'],in_review:['Em análise','As fotos foram enviadas para revisão. Você pode consultar o resultado aqui.'],rejected:['Não aprovada',result.reason||'Envie novas fotos do documento e da selfie.'],expired:['Expirada','O prazo de análise encerrou. Envie novas fotos.'],not_started:['Pendente','Envie seu documento com foto e uma selfie para análise.']};
     var view=result.available||status==='approved'||status==='in_review'?copy[status]:null;
     if(!view)view=['Indisponível','A verificação por documento e selfie ainda não está disponível.'];
     verificationTag('sellerIdentityStatus',view[0],status==='approved');
     el('sellerIdentityNote').textContent=view[1];
     var button=el('sellerIdentityStart');
-    button.hidden=!result.available||!user.emailVerified||!['not_started','pending','rejected','expired'].includes(status);
-    button.textContent=status==='pending'?'Continuar na Didit':'Verificar com documento e selfie';
+    button.hidden=!result.available||result.mode!=='manual'||!user.emailVerified||!['not_started','rejected','expired'].includes(status);
+    if(button.hidden)clearIdentityForm();
+  }
+  function clearIdentityForm() {
+    var form=el('sellerIdentityForm');
+    form.reset();
+    form.hidden=true;
+    el('sellerIdentityStart').setAttribute('aria-expanded','false');
+  }
+  async function identityPhoto(file) {
+    if(!file||file.size>15*1024*1024)throw Error('Escolha uma imagem de até 15 MB.');
+    var image;
+    try{image=await createImageBitmap(file);}catch{throw Error('Escolha uma imagem JPEG, PNG ou WebP que possa ser aberta.');}
+    var canvas=document.createElement('canvas');
+    try{
+      for(var size of [1400,1120,900]){
+        var ratio=Math.min(1,size/Math.max(image.width,image.height));
+        canvas.width=Math.max(1,Math.round(image.width*ratio));
+        canvas.height=Math.max(1,Math.round(image.height*ratio));
+        var context=canvas.getContext('2d',{alpha:false});
+        context.drawImage(image,0,0,canvas.width,canvas.height);
+        var data=canvas.toDataURL('image/jpeg',0.8).split(',')[1];
+        if(data&&data.length<=Math.floor(280*1024/3)*4)return data;
+      }
+    } finally {image.close();canvas.width=canvas.height=1;}
+    throw Error('A câmera gerou uma imagem grande demais. Tire outra foto com boa iluminação.');
   }
   async function loadIdentity(user) {
     var version=revision, uid=user.uid;
@@ -34,7 +58,7 @@
     try {
       var result=typeof bloxzuhMarketApi==='function'?await bloxzuhMarketApi('/market/identity/status').catch(()=>({available:false})):null;
       if(!same(uid,version))return;
-      if(result?.available){renderIdentity(result,user);return;}
+      if(result?.mode==='manual'){renderIdentity(result,user);return;}
       var doc=await firebase.firestore().collection('identityVerifications').doc(uid).get({source:'server'});
       if(same(uid,version))renderIdentity({status:doc.exists?doc.data().status:''},user);
     } catch(error) {
@@ -43,17 +67,24 @@
       el('sellerIdentityNote').textContent='Use Atualizar verificação para consultar de novo.';
     }
   }
-  el('sellerIdentityStart').addEventListener('click',async function(){
-    var user=me(), version=revision, button=el('sellerIdentityStart');
-    if(!user?.emailVerified||button.disabled)return;
+  el('sellerIdentityStart').addEventListener('click',function(){
+    var form=el('sellerIdentityForm');
+    if(form.hidden){form.hidden=false;this.setAttribute('aria-expanded','true');el('sellerIdentityDocument').focus();}
+    else clearIdentityForm();
+  });
+  el('sellerIdentityForm').addEventListener('submit',async function(event){
+    event.preventDefault();
+    var user=me(), version=revision, button=event.submitter;
+    if(!user?.emailVerified||!el('sellerIdentityNotice').checked||button.disabled)return;
     button.disabled=true;
     try{
-      var result=await bloxzuhMarketApi('/market/identity/start',{});
+      var photos=await Promise.all(['sellerIdentityDocument','sellerIdentitySelfie'].map(id=>identityPhoto(el(id).files[0])));
+      if(!same(user.uid,version))return;
+      var result=await bloxzuhMarketApi('/market/identity/submit',{document:photos[0],selfie:photos[1],noticeVersion:1});
       if(!same(user.uid,version))return;
       renderIdentity(result,user);
-      if(result.url){var target=new URL(result.url);if(target.origin==='https://verify.didit.me')location.assign(target.href);}
-    }catch(error){if(same(user.uid,version))el('sellerIdentityNote').textContent='Não foi possível iniciar agora. Tente novamente.';}
-    finally{if(same(user.uid,version))button.disabled=false;}
+    }catch(error){if(same(user.uid,version))el('sellerIdentityNote').textContent=error.message||'Não foi possível enviar. Tente novamente.';}
+    finally{button.disabled=false;}
   });
   function render(user) {
     var ids = providers(user), labels = ids.map(function (id) {return id === 'google.com' ? 'Google' : (id === 'password' ? 'E-mail e senha' : id);});
@@ -129,6 +160,7 @@
   });
   firebase.auth().onAuthStateChanged(function (user) {
     revision++; loaded = false; loading = false;
+    clearIdentityForm();
     el('sellerIdentityStart').hidden=true; el('sellerIdentityStart').disabled=false;
     ['sellerDataName','sellerDataEmail','sellerDataBio','sellerNewPassword','sellerConfirmPassword'].forEach(function (id) {el(id).value = '';});
     ['sellerDataMessage','sellerVerificationMessage','sellerPasswordMessage'].forEach(function (id) {message(id,'');});
