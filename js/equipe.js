@@ -100,9 +100,12 @@
         const images = node('div','');
         images.className = 'review-images';
         ad.images.forEach(src => {
+          if (typeof src !== 'string') return;
           let asset;
           try { asset = new URL(src); } catch { return; }
-          if (asset.origin !== 'https://i.ibb.co' || asset.username || asset.password) return;
+          const privateFrame = src.length <= 700000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(src);
+          const uploadedImage = asset.origin === 'https://i.ibb.co' && !asset.username && !asset.password;
+          if (!privateFrame && !uploadedImage) return;
           const image = document.createElement('img');
           image.src = src;
           image.referrerPolicy = 'no-referrer';
