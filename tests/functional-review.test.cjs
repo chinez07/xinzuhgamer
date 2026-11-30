@@ -31,6 +31,14 @@ test('Dashboard approval uses actual positive and negative reviews',()=>{
  vm.runInNewContext(source.slice(source.indexOf('    function renderAverageRating('),source.indexOf('    async function loadReviews(')),box);
  box.renderAverageRating();assert.equal(node.textContent,'—');box.cacheReviews=[{stars:5},{stars:4},{stars:2},{stars:3},{stars:9}];box.renderAverageRating();assert.equal(node.textContent,'67%');
 });
+test('Wallet countdown shows expired pending funds without making network requests',()=>{
+ const source=read('painel.html'),now=Date.now();
+ const timers=[{at:now+60000,confirmed:'false'},{at:now-1000,confirmed:'false'},{at:now-1000,confirmed:'true'}].map(({at,confirmed})=>({getAttribute:()=>at,dataset:{deliveryConfirmed:confirmed}}));
+ const box={cacheWallet:{pendingItems:[]},document:{getElementById:()=>({querySelectorAll:()=>timers})},releaseCountdown:()=> '1m',syncSellerEverything:()=>assert.fail('O contador não consulta a carteira')};
+ vm.runInNewContext(source.slice(source.indexOf('    function paintPendingCountdowns('),source.indexOf('    function renderPendingWallet(')),box);
+ box.paintPendingCountdowns();
+ assert.deepEqual(timers.map(timer=>timer.textContent),['em 1m','Aguardando conclusão do pedido','Aguardando atualização do saldo']);
+});
 test('Public profile preserves neutral reviews and calculates approval from binary votes',()=>{
  const source=read('perfil.html'),box={ReviewReputation};vm.runInNewContext(source.slice(source.indexOf('      function statsOf('),source.indexOf('      // padrão: recebido como vendedor')),box);
  assert.equal(box.statsOf([]).pct,null);

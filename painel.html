@@ -1755,38 +1755,27 @@ img { max-width: 100%; display: block; }
     function paintPendingCountdowns() {
       var listEl = document.getElementById('walletPendingList');
       if (!listEl || !cacheWallet || !Array.isArray(cacheWallet.pendingItems)) return;
-      var pending = cacheWallet.pendingItems.filter(function (it) { return !it.released; });
-      if (!pending.length) {
-        listEl.innerHTML = '<p style="margin:0">Nenhum valor a liberar no momento.</p>';
-        return;
-      }
       var now = Date.now();
-      var expired = pending.some(function (it) { return it.releaseAtMs && it.releaseAtMs <= now; });
-      if (expired) {
-        if (typeof syncSellerEverything === 'function') {
-          syncSellerEverything().then(function (w) {
-            if (w) cacheWallet = w;
-            renderWallet();
-          }).catch(function () {});
-        }
-        return;
-      }
-      // atualiza só os spans de tempo (não recria a lista inteira se já existir)
-      var timers = listEl.querySelectorAll('[data-release-at]');
-      if (timers.length) {
-        timers.forEach(function (el) {
-          var at = Number(el.getAttribute('data-release-at')) || 0;
-          el.textContent = 'em ' + releaseCountdown(at);
-        });
-        return;
-      }
-      listEl.innerHTML = '<strong style="color:var(--text)">Valores a liberar</strong>' +
+      listEl.querySelectorAll('[data-release-at]').forEach(function (el) {
+        var at = Number(el.getAttribute('data-release-at'));
+        if (at > now) el.textContent = 'em ' + releaseCountdown(at);
+        else if (el.dataset.deliveryConfirmed === 'true') el.textContent = 'Aguardando atualização do saldo';
+        else el.textContent = 'Aguardando conclusão do pedido';
+      });
+    }
+
+    function renderPendingWallet() {
+      var listEl = document.getElementById('walletPendingList');
+      var pending = (cacheWallet.pendingItems || []).filter(function (item) {return !item.released;});
+      if (!listEl) return;
+      listEl.innerHTML = pending.length ? '<strong style="color:var(--text)">Valores a liberar</strong>' +
         pending.map(function (it) {
           var at = Number(it.releaseAtMs) || 0;
-          return '<div style="display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--border)">' +
+          return '<div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:8px 0;border-bottom:1px solid var(--border)">' +
             '<span>#' + escapeHtml(it.code || it.orderId || '') + ' · ' + money(it.amount) + '</span>' +
-            '<span data-release-at="' + at + '" style="font-variant-numeric:tabular-nums;white-space:nowrap">em ' + releaseCountdown(at) + '</span></div>';
-        }).join('');
+            '<span data-release-at="' + at + '" data-delivery-confirmed="' + (it.deliveryConfirmed === true) + '" style="font-variant-numeric:tabular-nums"></span></div>';
+        }).join('') : '<p style="margin:0">Nenhum valor a liberar no momento.</p>';
+      paintPendingCountdowns();
     }
 
     function ensureWalletCountdown() {
@@ -1803,10 +1792,7 @@ img { max-width: 100%; display: block; }
       if (elS) elS.textContent = money(cacheWallet.saldo);
       if (elP) elP.textContent = money(cacheWallet.pending);
       try { renderSaqueHistorico(); } catch (e) {}
-      // força recriar lista com data-release-at
-      var listEl = document.getElementById('walletPendingList');
-      if (listEl) listEl.innerHTML = '';
-      paintPendingCountdowns();
+      renderPendingWallet();
       ensureWalletCountdown();
     }
 
@@ -1989,17 +1975,17 @@ img { max-width: 100%; display: block; }
         }
         el.innerHTML = list.map(function(w){
           var st = w.status || 'processando';
-          var stLabel = st === 'aprovado' || st === 'pago' ? 'Aprovado' : (st === 'processando' ? 'Processando' : st);
+          var stLabel = st === 'pago' ? 'Pago' : (st === 'aprovado' ? 'Aprovado' : (st === 'processando' ? 'Processando' : st));
           var stClass = (st === 'aprovado' || st === 'pago') ? 'st-ok' : 'st-wait';
           var when = w.createdAtMs ? new Date(w.createdAtMs).toLocaleString('pt-BR') : '';
           var left = '';
           if (st === 'processando' && w.availableAtMs) {
             var ms = Math.max(0, w.availableAtMs - Date.now());
             var s = Math.ceil(ms/1000);
-            left = s > 60 ? (Math.ceil(s/60) + ' min restantes') : (s + 's restantes');
+            left = s === 0 ? 'Aguardando confirmação da transferência' : s > 60 ? Math.ceil(s/60) + ' min restantes' : s + 's restantes';
           }
           return '<div class="wd-item"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">' +
-            '<strong>#' + escapeHtml(w.id||'') + '</strong> <span class="st ' + stClass + '">' + stLabel + '</span></div>' +
+            '<strong>#' + escapeHtml(w.id||'') + '</strong> <span class="st ' + stClass + '">' + escapeHtml(stLabel) + '</span></div>' +
             '<div style="margin-top:6px;font-size:0.9rem">Retirada Pix (' + (w.mode==='turbo'?'Turbo':'Normal') + ')</div>' +
             '<div style="font-size:0.85rem;color:var(--text-muted);margin-top:4px">Para: ' + escapeHtml(w.pixKey||'') + ' · Valor: R$ ' + (Number(w.amount)||0).toFixed(2).replace('.',',') +
             (w.fee ? (' · Taxa: R$ ' + Number(w.fee).toFixed(2).replace('.',',')) : '') + '</div>' +
