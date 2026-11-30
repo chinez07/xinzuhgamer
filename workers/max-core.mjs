@@ -67,7 +67,7 @@ export async function maxUser(request, fetcher) {
   const data = await response.json();
   const user = data.users && data.users[0];
   if (!response.ok || !user || user.localId !== claims.sub || user.disabled) maxError('Sua sessão expirou. Entre novamente.', 401);
-  return {uid: user.localId, email: user.email || '', name: user.displayName || 'Assinante ZuhStore'};
+  return {uid: user.localId, email: user.email || '', emailVerified: user.emailVerified===true, name: user.displayName || 'Assinante ZuhStore'};
 }
 export function maxValidCPF(value) {
   const cpf = String(value || '').replace(/\D/g, '');

@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
   var games = {
-    'Roblox': {id:'roblox', sections:['Roblox geral','Blox Fruits','Grow a Garden','Brookhaven','Adopt Me','Pet Simulator','Murder Mystery 2','Blade Ball','Outros jogos'], products:['Conta','Robux','Item','Serviço','Outros']},
+    'Roblox': {id:'roblox', sections:['Roblox geral','Adopt Me','Blade Ball','Blox Fruits','Brookhaven','Grow a Garden','Murder Mystery 2','Outros jogos','Pet Simulator'], products:['Conta','Robux','Item','Serviço','Outros']},
     'Free Fire': {id:'freefire', sections:[], products:['Conta','Diamantes','Item','Serviço','Outros']},
     'Valorant': {id:'valorant', sections:[], products:['Conta','Valorant Points','Item','Serviço','Outros']},
     'League of Legends': {id:'lol', sections:[], products:['Conta','Riot Points','Item','Serviço','Outros']},
@@ -13,6 +13,69 @@
     'Assinatura': {id:'premium', sections:[], products:['Assinatura','Gift card','Outros']}
   };
   function get(game) {return games[game] || games['Outros jogos'];}
+  // O catálogo público detalha a seção e conserva os tipos aceitos pela publicação.
+  var productGroups = {
+    roblox:{labels:{Conta:'Contas Roblox',Robux:'Robux','Serviço':'Serviços e Up'}},
+    freefire:{
+      labels:{Codiguin:'Codiguin',Conta:'Contas Free Fire',Diamantes:'Diamantes Free Fire','Likes / Curtidas':'Likes / Curtidas',Outros:'Outros','Passe Booyah':'Passe Booyah'},
+      sections:{Codiguin:'Item','Likes / Curtidas':'Serviço','Passe Booyah':'Item'}
+    },
+    valorant:{
+      labels:{Coach:'Coach, Guias e eBooks',Conta:'Contas','Contas (email não confirmado)':'Contas (email não confirmado)',Elojob:'Elojob','Valorant Points':'Valorant Points e Presentes'},
+      sections:{Elojob:'Serviço',Coach:'Serviço','Contas (email não confirmado)':'Conta'},
+      legacySections:{'Guias e eBooks':'Item'},
+      aliases:{'Guias e eBooks':'Coach'}
+    },
+    lol:{
+      labels:{Coach:'Coach, Guias e eBooks',Conta:'Contas','Contas (email não confirmado)':'Contas (email não confirmado)','Riot Points':'Riot Points e Presentes','Serviço':'Serviços e Boosting','Teamfight Tactics':'Teamfight Tactics'},
+      sections:{Coach:'Serviço','Contas (email não confirmado)':'Conta','Teamfight Tactics':'Outros'},
+      legacySections:{'Guias e eBooks':'Item',Boosting:'Serviço'},
+      aliases:{'Guias e eBooks':'Coach',Boosting:'Serviço'}
+    },
+    fortnite:{
+      labels:{Conta:'Contas Fortnite',Outros:'Outros','Trajes e cosméticos':'Skins Fortnite','V-Bucks':'V-Bucks Fortnite'},
+      sections:{'Trajes e cosméticos':'Item'},
+      aliases:{Item:'Outros','Serviço':'Outros','Passe de Batalha':'Outros','Clube Fortnite':'Outros'}
+    },
+    genshin:{
+      labels:{Conta:'Contas','Contas Reroll':'Contas Reroll','Serviço':'Serviços'},
+      sections:{'Contas Reroll':'Conta'},
+      aliases:{'Cristais Gênesis':'Serviço','Bênção da Lua Nova':'Serviço','Passe de Batalha':'Serviço',Item:'Serviço',Outros:'Serviço'}
+    },
+    cs2:{
+      labels:{'Boost de Patente':'Boost de Patente',Conta:'Contas e outros',Skin:'Skins'},
+      sections:{'Boost de Patente':'Serviço'},
+      aliases:{Caixas:'Conta',Adesivos:'Conta',Chaveiros:'Conta',Item:'Conta','Serviço':'Conta',Outros:'Conta'}
+    },
+    outros:{labels:{Conta:'Contas de outros jogos',Moedas:'Moedas de jogos',Item:'Itens de outros jogos','Serviço':'Serviços de outros jogos',Outros:'Outros'}},
+    premium:{labels:{Assinatura:'Assinaturas digitais','Gift card':'Gift cards',Outros:'Outros produtos digitais'}}
+  };
+  function productGroup(category) {
+    return Object.hasOwn(productGroups,category)?productGroups[category]:null;
+  }
+  function productFilter(category, type, section) {
+    var group=productGroup(category);
+    if (!group) return type;
+    if (group.sections&&Object.hasOwn(group.sections,section)&&group.sections[section]===type) return section;
+    if (group.legacySections&&Object.hasOwn(group.legacySections,section)&&group.legacySections[section]===type) return group.aliases[section];
+    if (Object.hasOwn(group.labels,type)) return type;
+    if (group.aliases&&Object.hasOwn(group.aliases,type)) return group.aliases[type];
+    return category==='freefire'&&(type==='Item'||type==='Serviço')?'Outros':'';
+  }
+  function robloxExperienceLabel(value) {
+    if(value==='Pet Simulator')return 'Pet Simulator 99';
+    if(value==='Outros jogos')return 'Outros jogos Roblox';
+    return value;
+  }
+  function productFields(category, selection, section) {
+    var sections=productGroup(category)?.sections;
+    if (sections&&Object.hasOwn(sections,selection)) return {productType:sections[selection],section:selection};
+    return {productType:selection,section:sections&&Object.hasOwn(sections,section)?'':section};
+  }
+  function productLabel(category, type, section) {
+    var labels=productGroup(category)?.labels,filter=productFilter(category,type,section);
+    return labels&&Object.hasOwn(labels,filter)?labels[filter]:type;
+  }
   function validate(data) {
     if(data.category && !['Jogos','Assinaturas'].includes(data.category)) return 'Selecione Jogos ou Assinaturas.';
     if(data.category && (data.category==='Assinaturas') !== (data.subcategory==='Assinatura')) return 'O tipo de categoria não corresponde ao produto selecionado.';
@@ -39,7 +102,8 @@
     if(desc.length<25 || /^(?:produto (?:bom|top)|teste|vendo conta|chama|mais informa[çc][õo]es|descri[çc][ãa]o)[.!\s]*$/i.test(desc))return {decision:'review',reason:'A descrição está vaga. Explique o que está incluído e como será entregue.'};
     return {decision:'approved',reason:'Verificações básicas do texto concluídas; a compatibilidade detalhada ainda depende da análise e revisão.'};
   }
-  root.BloxzuhAdCatalog = {games:games, get:get, validate:validate,reviewText:reviewText};
+  root.BloxzuhAdCatalog = {games:games, get:get, validate:validate,reviewText:reviewText,
+    productGroup:productGroup,productFilter:productFilter,productFields:productFields,productLabel:productLabel,robloxExperienceLabel:robloxExperienceLabel};
   if (typeof module === 'object' && module.exports) module.exports = root.BloxzuhAdCatalog;
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -143,7 +207,7 @@ async function maxUser(request, fetcher) {
   const data = await response.json();
   const user = data.users && data.users[0];
   if (!response.ok || !user || user.localId !== claims.sub || user.disabled) maxError('Sua sessão expirou. Entre novamente.', 401);
-  return {uid: user.localId, email: user.email || '', name: user.displayName || 'Assinante ZuhStore'};
+  return {uid: user.localId, email: user.email || '', emailVerified: user.emailVerified===true, name: user.displayName || 'Assinante ZuhStore'};
 }
 function maxValidCPF(value) {
   const cpf = String(value || '').replace(/\D/g, '');
@@ -461,6 +525,95 @@ async function homeTrends(db,env,now=Date.now()) {
 }
 
 
+const identityApiBase='https://verification.didit.me/v3/session/';
+const identityCallback='https://xinzuhgamer.pages.dev/painel?identidade=retorno#verificacoes';
+
+function identityError(message,status=502) {
+  throw Object.assign(new Error(message),{status});
+}
+
+function identityStatus(value) {
+  const status=String(value||'').toLowerCase().replaceAll('_',' ');
+  if(status==='approved')return 'approved';
+  if(status==='in review')return 'in_review';
+  if(status==='declined')return 'rejected';
+  if(['expired','abandoned','kyc expired'].includes(status))return 'expired';
+  if(['not started','in progress','resubmitted','awaiting user'].includes(status))return 'pending';
+  identityError('O verificador respondeu com um estado desconhecido.');
+}
+
+function identityLink(value) {
+  try {
+    const link=new URL(value);
+    if(link.origin==='https://verify.didit.me'&&!link.username&&!link.password)return link.href;
+  }catch{}
+  identityError('O verificador não forneceu um link válido.');
+}
+
+async function identityDidit(fetcher,env,path,body) {
+  const response=await fetcher(identityApiBase+path,{
+    method:body?'POST':'GET',redirect:'error',signal:AbortSignal.timeout(12000),
+    headers:{'x-api-key':env.DIDIT_API_KEY,'Content-Type':'application/json'},
+    ...(body?{body:JSON.stringify(body)}:{})
+  });
+  const result=await response.json().catch(()=>null);
+  if(result?.code==='insufficient_credits'||result?.error_code==='insufficient_credits'||result?.error==='insufficient_credits'||response.status===402){
+    return {creditsExhausted:true};
+  }
+  if(!response.ok||!result)identityError('A verificação de identidade está temporariamente indisponível.');
+  return result;
+}
+
+function identityMatches(row,env,uid,sessionId) {
+  if(row.vendor_data!==uid||row.workflow_id!==env.DIDIT_WORKFLOW_ID||
+     (row.session_kind&&row.session_kind!=='user')||row.environment==='sandbox'||
+     (sessionId&&row.session_id!==sessionId))identityError('O verificador retornou uma sessão incompatível.');
+}
+
+async function sellerIdentity(db,user,env,fetcher,start,retried=false) {
+  if(env.DIDIT_LIVE_ENABLED!=='true'||!env.DIDIT_API_KEY||!env.DIDIT_WORKFLOW_ID)return {available:false};
+  const statusDoc=await db.get('identityVerifications/'+user.uid);
+  const sessionDoc=await db.get('identitySessions/'+user.uid);
+  const saved=sessionDoc.data;
+  async function save(status,session) {
+    try{
+      await db.commit([
+        {doc:sessionDoc,patch:session},
+        {doc:statusDoc,patch:{status,updatedAtMs:Date.now()}}
+      ]);
+    }catch(error){
+      if(!error.conflict||retried)throw error;
+      return sellerIdentity(db,user,env,fetcher,false,true);
+    }
+    return {available:true,status,...(status==='pending'&&session.url?{url:session.url}:{})};
+  }
+  if(saved?.sessionId){
+    const decision=await identityDidit(fetcher,env,encodeURIComponent(saved.sessionId)+'/decision/');
+    identityMatches(decision,env,user.uid,saved.sessionId);
+    const status=identityStatus(decision.status);
+    if(status==='approved'&&![decision.id_verifications,decision.liveness_checks,decision.face_matches].every(checks=>checks?.length>0)){
+      identityError('A decisão não inclui documento, prova de vida e comparação facial.');
+    }
+    if(!start||!['rejected','expired'].includes(status)){
+      const url=status==='pending'?identityLink(decision.session_url||saved.url):'';
+      if(status!==statusDoc.data?.status||url!==saved.url)return save(status,{sessionId:saved.sessionId,url});
+      return {available:true,status,...(url?{url}:{})};
+    }
+  }else if(!start||statusDoc.data?.status==='approved'){
+    return {available:true,status:statusDoc.data?.status||'not_started'};
+  }
+  if(!user.emailVerified)identityError('Confirme seu e-mail antes de iniciar a verificação.',403);
+  const result=await identityDidit(fetcher,env,'',{
+    workflow_id:env.DIDIT_WORKFLOW_ID,vendor_data:user.uid,callback:identityCallback,callback_method:'both'
+  });
+  if(result.creditsExhausted)return {available:true,status:'credits_exhausted'};
+  identityMatches(result,env,user.uid);
+  if(!/^[a-f0-9-]{36}$/i.test(result.session_id||''))identityError('O verificador retornou uma sessão inválida.');
+  // Uma sessão criada não é prova de identidade. A aprovação só vem da consulta da decisão.
+  return save('pending',{sessionId:result.session_id,url:identityLink(result.url)});
+}
+
+
 // JavaScript / market-core.mjs / Cloudflare Workers / pedidos e carteira com autoridade no servidor.
 const MARKET_RELEASE = 10*86400000;
 let marketRateReady;
@@ -725,7 +878,9 @@ async function marketHandle(request,env,dependencies={}) {
       const page=await db.list('profiles',80);return reply({profiles:page.documents.map(doc=>marketPublicProfile(doc.path.split('/').at(-1),doc.data))});
     }
     const user=await (dependencies.auth||maxUser)(request,fetcher);
-    await (dependencies.rate||marketRate)(env,user.uid+':'+path,path==='/market/help'?3:path==='/create-pix'||path==='/market/orders'?10:60);
+    await (dependencies.rate||marketRate)(env,user.uid+':'+path,path==='/market/help'||path==='/market/identity/start'?3:path==='/create-pix'||path==='/market/orders'||path==='/market/identity/status'?10:60);
+    if(path==='/market/identity/status'&&request.method==='GET') return reply(await sellerIdentity(db,user,env,fetcher,false));
+    if(path==='/market/identity/start'&&request.method==='POST') return reply(await sellerIdentity(db,user,env,fetcher,true));
     if(path==='/market/wallet'&&request.method==='GET') return reply(await marketWallet(db,user.uid));
     if(path==='/status'&&request.method==='GET') {
       const id=marketId(url.searchParams.get('orderId')),doc=await db.get('orders/'+id); marketParty(doc.data,user); await marketSecure(db,doc.data);
@@ -754,7 +909,7 @@ async function marketHandle(request,env,dependencies={}) {
     }
     if(path==='/create-pix') return reply(await marketCreatePix(db,env,user,body,request,fetcher));
     marketError('Rota não encontrada.',404);
-  } catch(error) {return reply({error:error.status&&error.status<500?error.message:'O serviço financeiro está temporariamente indisponível.'},error.status||503);}
+  } catch(error) {return reply({error:path.startsWith('/market/identity/')?'Verificação de identidade temporariamente indisponível.':error.status&&error.status<500?error.message:'O serviço financeiro está temporariamente indisponível.'},error.status||503);}
 }
 
 // Helpers de privacidade, entrega e suporte. Nunca confiam em status enviados pelo cliente.

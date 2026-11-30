@@ -2,6 +2,7 @@
 import {firestoreService} from './firestore-service.mjs';
 import {maxUser, maxValidCPF} from './max-core.mjs';
 import {homeTrends,trendCategory} from './home-trends.mjs';
+import {sellerIdentity} from './seller-identity.mjs';
 const MARKET_RELEASE = 10*86400000;
 let marketRateReady;
 function marketError(text,status=400) {const error=Error(text); error.status=status; throw error;}
@@ -265,7 +266,9 @@ export async function marketHandle(request,env,dependencies={}) {
       const page=await db.list('profiles',80);return reply({profiles:page.documents.map(doc=>marketPublicProfile(doc.path.split('/').at(-1),doc.data))});
     }
     const user=await (dependencies.auth||maxUser)(request,fetcher);
-    await (dependencies.rate||marketRate)(env,user.uid+':'+path,path==='/market/help'?3:path==='/create-pix'||path==='/market/orders'?10:60);
+    await (dependencies.rate||marketRate)(env,user.uid+':'+path,path==='/market/help'||path==='/market/identity/start'?3:path==='/create-pix'||path==='/market/orders'||path==='/market/identity/status'?10:60);
+    if(path==='/market/identity/status'&&request.method==='GET') return reply(await sellerIdentity(db,user,env,fetcher,false));
+    if(path==='/market/identity/start'&&request.method==='POST') return reply(await sellerIdentity(db,user,env,fetcher,true));
     if(path==='/market/wallet'&&request.method==='GET') return reply(await marketWallet(db,user.uid));
     if(path==='/status'&&request.method==='GET') {
       const id=marketId(url.searchParams.get('orderId')),doc=await db.get('orders/'+id); marketParty(doc.data,user); await marketSecure(db,doc.data);
@@ -294,7 +297,7 @@ export async function marketHandle(request,env,dependencies={}) {
     }
     if(path==='/create-pix') return reply(await marketCreatePix(db,env,user,body,request,fetcher));
     marketError('Rota não encontrada.',404);
-  } catch(error) {return reply({error:error.status&&error.status<500?error.message:'O serviço financeiro está temporariamente indisponível.'},error.status||503);}
+  } catch(error) {return reply({error:path.startsWith('/market/identity/')?'Verificação de identidade temporariamente indisponível.':error.status&&error.status<500?error.message:'O serviço financeiro está temporariamente indisponível.'},error.status||503);}
 }
 
 // Helpers de privacidade, entrega e suporte. Nunca confiam em status enviados pelo cliente.

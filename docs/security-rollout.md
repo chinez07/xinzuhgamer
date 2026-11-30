@@ -42,11 +42,15 @@ Esse acesso é sensível e precisa de autorização explícita antes de criar a 
 5. Conferir login, catálogo, perfil/foto, MAX, carteira vazia, negativas de permissão, cabeçalhos e chamadas autenticadas. Primeiro Pix real precisa ser conferido pelo operador, sem simular aprovação no banco.
 6. Manter o Worker **bloxzuh-saque** no bloqueio de `workers/saque-locked.mjs`. O front novo não chama `/payout`. Não restaurar o endpoint antigo, que aceitava pedidos de transferência sem autenticação.
 
-## Regras e identidade futura
+## Verificação de identidade
 
 As regras podem exigir aprovação de vendedor quando `settings/security.requireSellerIdentity` for ativado por um operador no console. O documento `identityVerifications/UID` deve conter `status: approved` e só ser gravado por um serviço autorizado. A exigência fica desativada até existir um fluxo real de verificação.
 
-Isso não implementa coleta/validação de documentos. Documentos não devem ser enviados para ImgBB nem para perfis públicos. O fluxo precisa de armazenamento privado, retenção definida e controle de acesso próprio.
+A integração usa a página hospedada da Didit para documento, prova de vida passiva e comparação facial. Configure esses três módulos no fluxo de produção e encaminhe alertas inconclusivos para **In Review**. A revisão humana é feita no console da Didit. Ao voltar para a Central de Verificações ou atualizar o status, o Worker consulta a decisão vinculada à conta. A ZuhStore guarda só o status, a data de atualização e os dados técnicos necessários para retomar a sessão.
+
+Antes de ativar, confira no console da Didit se a organização recebeu o crédito mensal do plano Free e mantenha a recarga automática desligada. Autorize `xinzuhgamer.pages.dev` como domínio de retorno no aplicativo Live. Configure `DIDIT_API_KEY` como secret do Worker e `DIDIT_WORKFLOW_ID` como variável. A variável `DIDIT_LIVE_ENABLED` ativa o envio de novas sessões quando definida como `true`. O aplicativo Live e a chave precisam permitir criar sessões e ler decisões. Compile o Worker com `node scripts/build-max-worker.cjs` e publique-o preservando os secrets e bindings existentes.
+
+Antes de receber documentos reais, atualize o aviso de privacidade da loja com a finalidade do fluxo, o provedor e a retenção combinada. A exigência de identidade no Firestore é uma ativação independente. Assim um usuário pode consultar a Central e concluir a verificação antes de o resultado tornar-se obrigatório para anunciar.
 
 ## Conferências que ainda precisam de ambiente real
 
