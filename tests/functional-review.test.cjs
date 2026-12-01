@@ -1,6 +1,30 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const read=p=>fs.readFileSync(p,'utf8');
 const ReviewReputation=require('../js/review-reputation.js');
+test('Team shortcut only appears after the server confirms a role for the current account',async()=>{
+ const link={hidden:true},auth={currentUser:null,onAuthStateChanged(refresh){this.refresh=refresh;}},window={};
+ let finish;
+ const request=new Promise(resolve=>{finish=resolve;});
+ const box={window,firebase:{auth:()=>auth},document:{querySelectorAll:()=>[link]},bloxzuhMarketApi:()=>request};
+ vm.runInNewContext(read('js/staff-access-link.js'),box);
+ await auth.refresh();
+ assert.equal(link.hidden,true);
+ auth.currentUser={uid:'previous'};
+ const pending=auth.refresh();
+ auth.currentUser={uid:'current'};
+ finish({owner:true});
+ await pending;
+ assert.equal(link.hidden,true);
+ box.bloxzuhMarketApi=async()=>({owner:false,support:false,moderation:false});
+ await auth.refresh();
+ assert.equal(link.hidden,true);
+ box.bloxzuhMarketApi=async()=>({support:true});
+ await auth.refresh();
+ assert.equal(link.hidden,false);
+ auth.currentUser=null;
+ await auth.refresh();
+ assert.equal(link.hidden,true);
+});
 function biography({profile={bio:'Cloud bio'},readError=false,writeError=false}={}) {
  const storage=new Map([['xinzuh-bio-alice','Stale local bio']]),writes=[];
  const source=read('js/firebase-auth.js'),box={auth:{currentUser:{uid:'alice'}},localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},fsGetProfile:async()=>{if(readError)throw Error('offline');return profile},fsSaveProfile:async data=>{if(writeError)throw Error('offline');writes.push(data)}};

@@ -1335,7 +1335,8 @@ body.exp-bg h1, body.exp-bg h2, body.exp-bg h3 {
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
   <script src="js/firebase-auth.js?v=mensagens-1"></script>
   <script src="js/max-client.js?v=max-benefits-2"></script>
-  <script src="js/content-policy.js?v=moderation-queue-3"></script><script src="js/ad-catalog.js?v=moderation-queue-3"></script><script src="js/ad-moderation.js?v=moderation-queue-3"></script><script src="js/firestore-db.js?v=privacy-chat-1"></script>
+<script src="js/content-policy.js?v=moderation-queue-3"></script><script src="js/ad-catalog.js?v=moderation-queue-3"></script><script src="js/ad-moderation.js?v=moderation-queue-3"></script><script src="js/firestore-db.js?v=privacy-chat-1"></script>
+  <script src="/js/staff-access-link.js?v=1"></script>
   <script src="/js/search-overlay.js?v=graphite-2"></script>
   <script src="js/photos.js?v=graphite-2"></script>
   <script src="js/favs.js"></script>
@@ -1408,6 +1409,7 @@ function renderUserMenu() {
       <a href="vendas.html" class="user-menu-item"><i class="fas fa-store"></i> Minhas Vendas</a>
       <a href="painel.html" class="user-menu-item"><i class="fas fa-chart-line"></i> Painel do Vendedor</a>
       <a href="conta.html" class="user-menu-item"><i class="fas fa-user-cog"></i> Minha conta</a>
+      <div data-staff-entry hidden><a href="/equipe" class="user-menu-item"><i class="fas fa-users-cog" aria-hidden="true"></i> Central da equipe</a></div>
       <a href="favoritos.html" class="user-menu-item"><i class="fas fa-heart"></i> Meus Favoritos</a>
       <a href="plano-max.html" class="user-menu-item"><i class="fas fa-crown"></i> Plano MAX</a>
       <a href="niveis.html" class="user-menu-item"><i class="fas fa-gem"></i> Níveis de reputação</a>
@@ -1489,7 +1491,7 @@ const userMenuDropdown = document.getElementById('userMenuDropdown');
 if (userMenuBtn) {
   userMenuBtn.addEventListener('click', (e) => {
     e.stopPropagation();
-    if (userMenuDropdown) userMenuDropdown.classList.toggle('show');
+    if (userMenuDropdown?.classList.toggle('show')) window.refreshStaffAccessLink();
     if (themeDropdown) themeDropdown.classList.remove('show');
   });
 }
