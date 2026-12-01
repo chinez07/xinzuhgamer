@@ -54,14 +54,16 @@ test('The opener can cancel mediation and the chat records the correct participa
 
 // Public profile delivery must not require a login or expose the private document.
 test('Anonymous profile route returns only the public projection',async()=>{
- const {marketHandle}=await import('../workers/market-core.mjs');const db=memory({'profiles/seller':{displayName:'Loja',email:'private@example.test',experimentalBg:'private',photo:'photo',staffRoles:['owner']}});
+ const {marketHandle}=await import('../workers/market-core.mjs');const db=memory({'profiles/seller':{displayName:'Loja',email:'private@example.test',experimentalBg:'private',photo:'photo',staffRoles:['owner'],identityVerified:false},
+  'identityVerifications/seller':{status:'approved',reason:'private',requestId:'private-id'}});
  const response=await marketHandle(new Request('https://worker.test/market/public-profile?uid=seller'),{}, {db,rate:async()=>{},auth:async()=>{throw Error('Public route should not request credentials');}});
- assert.equal(response.status,200);assert.deepEqual((await response.json()).profile,{uid:'seller',displayName:'Loja',photo:'photo'});
+ assert.equal(response.status,200);assert.deepEqual((await response.json()).profile,{uid:'seller',displayName:'Loja',photo:'photo',identityVerified:true});
 });
 
 test('Public badges reflect only owner-granted roles and vanish after revocation',async()=>{
  const {marketHandle}=await import('../workers/market-core.mjs');
- const db=memory({'profiles/seller':{displayName:'Loja',staffRoles:['owner']},
+ const db=memory({'profiles/seller':{displayName:'Loja',staffRoles:['owner'],identityVerified:true},
+  'identityVerifications/seller':{status:'in_review'},
   ['profiles/'+admin.uid]:{displayName:'Administração'},
   'staffAccess/seller':{roles:['support','chatReview','private-role'],updatedAtMs:123}});
  const profile=async uid=>{
@@ -69,8 +71,8 @@ test('Public badges reflect only owner-granted roles and vanish after revocation
   assert.equal(response.status,200);
   return (await response.json()).profile;
  };
- assert.deepEqual(await profile('seller'),{uid:'seller',displayName:'Loja',staffRoles:['support','chatReview']});
+ assert.deepEqual(await profile('seller'),{uid:'seller',displayName:'Loja',identityVerified:false,staffRoles:['support','chatReview']});
  assert.deepEqual((await profile(admin.uid)).staffRoles,['owner']);
  db.rows.set('staffAccess/seller',{roles:[]});
- assert.deepEqual(await profile('seller'),{uid:'seller',displayName:'Loja'});
+ assert.deepEqual(await profile('seller'),{uid:'seller',displayName:'Loja',identityVerified:false});
 });

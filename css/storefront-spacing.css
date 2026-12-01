@@ -160,3 +160,15 @@ img:is([src$="/bloxzuh-logo.png"], [src$="/bloxzuh-logo-hd.png"]) {
 .home-page .home-roblox-art::after { background: linear-gradient(90deg, transparent, #25252dcc); }
 .home-page .home-shortcuts a { background: var(--zuh-panel); }
 .home-page .home-shortcuts a:hover { border-color: var(--zuh-focus); background: #303744; }
+/* Confirma a pressão sem alterar transformações ou posições dos controles. */
+@media (prefers-reduced-motion: no-preference) {
+  :is(button, [role="button"], input[type="button"], input[type="submit"], input[type="reset"],
+    a:is(.btn, .button, .action, .cta, .profile-customize, [class*="btn-"])):not(:disabled, [aria-disabled="true"]):active {
+    scale: .96;
+    animation: zuhstore-button-press 120ms ease-out;
+  }
+  @keyframes zuhstore-button-press {
+    from { scale: 1; }
+    to { scale: .96; }
+  }
+}

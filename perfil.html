@@ -65,10 +65,16 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
     .perfil-slides { display: flex; transition: transform .28s ease; }
     .perfil-slide { min-width: 100%; flex-shrink: 0; }
     .perfil-dots { display: flex; justify-content: center; gap: 6px; margin-top: 12px; }
-    .perfil-dots span {
-      width: 8px; height: 8px; border-radius: 50%; background: #4b5563; cursor: pointer;
+    .perfil-dots button { cursor: pointer; color: var(--muted); }
+    .perfil-dots [data-dot] {
+      display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; background: transparent;
     }
-    .perfil-dots span.on { background: var(--primary); }
+    .perfil-dots [data-dot]::after { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #4b5563; }
+    .perfil-dots [aria-pressed="true"]::after { background: var(--primary); }
+    #perfilRotation { font-size: .75rem; padding: 2px 7px; border: 1px solid var(--border, #4b5563); border-radius: 6px; background: transparent; }
+    #profileIdentityChip:not(.verified) { color: var(--muted); background: #ffffff0d; }
+    #profileIdentityChip[hidden], #profileIdentityChip i[hidden] { display: none; }
+    @media (prefers-reduced-motion: reduce) { .perfil-slides { transition: none; } }
     .info-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; text-align: left; }
     .info-pair .box { background: var(--bg); border-radius: 12px; padding: 14px; }
     .info-pair .k { font-size: 0.8rem; color: var(--muted); margin-bottom: 4px; }
@@ -110,7 +116,7 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
 <link rel="stylesheet" href="/css/staff-badges.css?v=1">
 <script src="/js/staff-badges.js?v=1"></script>
 <script src="/js/review-reputation.js?v=2"></script>
-<link rel="stylesheet" href="/css/storefront-spacing.css?v=responsive-3">
+<link rel="stylesheet" href="/css/storefront-spacing.css?v=feedback-1">
 </head>
 <body class="profile-page" data-wide-page="perfil">
   <div class="top">
@@ -380,11 +386,14 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
         '<div class="level-card"><h2>Nível de reputação</h2><div id="profileLevelProgress" aria-live="polite">Carregando histórico…</div><a href="niveis.html">Como os níveis funcionam</a></div>' +
         '<div class="card perfil-slide-wrap" id="perfilCarousel">' +
           '<div class="perfil-slides" id="perfilSlides">' + ratingSlide + infoSlide + '</div>' +
-          '<div class="perfil-dots"><span class="on" data-dot="0"></span><span data-dot="1"></span></div>' +
+          '<div class="perfil-dots"><button type="button" data-dot="0" aria-label="Avaliações" aria-pressed="true"></button>' +
+          '<button type="button" data-dot="1" aria-label="Atividade da conta" aria-pressed="false"></button>' +
+          '<button type="button" id="perfilRotation">Pausar rotação</button></div>' +
         '</div>' +
         '<div class="card"><h2>Verificações</h2><div class="chips">' +
           '<span class="chip"><i class="fas fa-check"></i> Email</span>' +
           '<span class="chip"><i class="fas fa-check"></i> Conta ZuhStore</span>' +
+          '<span class="chip" id="profileIdentityChip" hidden><i class="fas fa-check" aria-hidden="true" hidden></i> <span></span></span>' +
         '</div></div>' +
         '</aside><div class="profile-main">' +
         '<div class="card" id="repCard">' +
@@ -418,6 +427,13 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
       if (uid) {
         window.bloxzuhPublicProfile(uid).then(function (profile) {
           window.renderStaffBadges(document.getElementById('profileStaffBadges'), profile?.staffRoles);
+          if (typeof profile?.identityVerified === 'boolean') {
+            var chip = document.getElementById('profileIdentityChip');
+            chip.classList.toggle('verified', profile.identityVerified);
+            chip.querySelector('i').hidden = !profile.identityVerified;
+            chip.querySelector('span').textContent = profile.identityVerified ? 'Documentos verificados' : 'Documentos não verificados';
+            chip.hidden = false;
+          }
         }).catch(function () {});
         BloxzuhLevels.load(uid).then(function (level) {
           BloxzuhLevels.render(document.getElementById('profileLevelBadge'), level, true);
@@ -432,22 +448,34 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
         document.getElementById('profileLevelProgress').textContent = 'Nível disponível para perfis identificados.';
       }
 
-      // carrossel (deslizar)
+      // Carrossel de avaliações e atividade.
       (function(){
         var slides = document.getElementById('perfilSlides');
         var wrap = document.getElementById('perfilCarousel');
         if (!slides || !wrap) return;
         var idx = 0;
+        var rotation = document.getElementById('perfilRotation');
+        var motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+        var autoplay = !motion.matches;
+        var dots = wrap.querySelectorAll('[data-dot]');
         function go(i){
           idx = Math.max(0, Math.min(1, i));
           slides.style.transform = 'translateX(' + (-idx * 100) + '%)';
-          wrap.querySelectorAll('.perfil-dots span').forEach(function(d, j){
-            d.classList.toggle('on', j === idx);
+          dots.forEach(function(d, j){
+            d.setAttribute('aria-pressed', String(j === idx));
+          });
+          Array.from(slides.children).forEach(function(slide, j){
+            slide.setAttribute('aria-hidden', String(j !== idx));
           });
         }
-        wrap.querySelectorAll('.perfil-dots span').forEach(function(d){
+        dots.forEach(function(d){
           d.onclick = function(){ go(+d.getAttribute('data-dot')); };
         });
+        function updateRotation() {
+          rotation.textContent = autoplay ? 'Pausar rotação' : 'Retomar rotação';
+        }
+        rotation.onclick = function(){autoplay = !autoplay; updateRotation();};
+        motion.addEventListener('change',function(event){autoplay = !event.matches; updateRotation();});
         var x0 = null;
         wrap.addEventListener('touchstart', function(e){ x0 = e.touches[0].clientX; }, {passive:true});
         wrap.addEventListener('touchend', function(e){
@@ -457,6 +485,13 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
           else if (dx > 40) go(idx - 1);
           x0 = null;
         }, {passive:true});
+        wrap.addEventListener('touchcancel', function(){ x0 = null; }, {passive:true});
+        go(0);
+        updateRotation();
+        var timer = setInterval(function(){
+          if (!wrap.isConnected) {clearInterval(timer); return;}
+          if (autoplay && !document.hidden && x0 == null && !wrap.matches(':hover, :focus-within')) go(1 - idx);
+        },1000);
       })();
 
       // filtros de reputação

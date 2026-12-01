@@ -1560,8 +1560,10 @@ async function marketHandle(request,env,dependencies={}) {
       if(path==='/market/public-profile'){
         const uid=marketId(url.searchParams.get('uid')),doc=await db.get('profiles/'+uid);
         if(!doc.data)return reply({profile:null});
-        const profile=marketPublicProfile(uid,doc.data),roles=await publicStaffRoles(db,uid);
-        return reply({profile:roles.length?{...profile,staffRoles:roles}:profile});
+        const profile=marketPublicProfile(uid,doc.data);
+        const [roles,identity]=await Promise.all([publicStaffRoles(db,uid),db.get('identityVerifications/'+uid)]);
+        return reply({profile:{...profile,identityVerified:identity.data?.status==='approved',
+          ...(roles.length?{staffRoles:roles}:{})}});
       }
       const page=await db.list('profiles',80);return reply({profiles:page.documents.map(doc=>marketPublicProfile(doc.path.split('/').at(-1),doc.data))});
     }
