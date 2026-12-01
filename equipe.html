@@ -7,7 +7,7 @@
   <title>Central da equipe | ZuhStore</title>
   <link rel="stylesheet" href="/css/community.css?v=graphite-2">
   <link rel="stylesheet" href="/css/info-pages.css">
-  <link rel="stylesheet" href="/css/equipe.css?v=account-review-1">
+  <link rel="stylesheet" href="/css/equipe.css?v=account-lookup-1">
 </head>
 <body>
   <header class="community-header"><div class="shell header-inner"><a href="/">ZuhStore</a><a href="/painel">Painel do Vendedor</a></div></header>
@@ -28,17 +28,24 @@
       <section id="staffRoles" class="info-card" hidden>
         <h2>Acessos da equipe</h2>
         <form id="staffRoleForm">
-          <label for="staffUid">Código da conta na ZuhStore</label>
-          <input id="staffUid" required maxlength="128" pattern="[A-Za-z0-9_\-]{1,128}" autocomplete="off" aria-describedby="staffUidHelp">
+          <label for="staffUid">Código da conta ou UID</label>
+          <div class="staff-account-search">
+            <input id="staffUid" required maxlength="128" pattern="[A-Za-z0-9_\-]{1,128}" autocomplete="off" spellcheck="false" aria-describedby="staffUidHelp">
+            <button id="staffFindAccount" class="action" type="button">Buscar conta</button>
+          </div>
           <p id="staffUidHelp">Peça à pessoa para abrir <a href="/painel#dados">Painel do Vendedor → Meus dados</a> e usar <strong>Copiar código</strong>.</p>
-          <fieldset>
+          <div id="staffAccountResult" role="status">
+            <p id="staffAccountName" hidden></p>
+            <p id="staffAccountStatus"></p>
+          </div>
+          <fieldset id="staffRolesFields" disabled>
             <legend>Cargos</legend>
             <label class="staff-role-option"><input name="support" type="checkbox"><span><strong>Suporte</strong><small>Consulta solicitações de atendimento.</small></span></label>
             <label class="staff-role-option"><input name="moderation" type="checkbox"><span><strong>Moderação de anúncios</strong><small>Aprova ou reprova anúncios na fila de revisão.</small></span></label>
             <label class="staff-role-option" id="staffIdentityRole" hidden><input name="identity" type="checkbox" disabled><span><strong>Verificação de identidade</strong><small>Abre documentos e selfies de vendedores e registra a decisão.</small></span></label>
             <label class="staff-role-option" id="staffChatReviewRole" hidden><input name="chatReview" type="checkbox" disabled><span><strong>Moderação de chat</strong><small>Revisa conversas de compras com denúncia aberta e registra pareceres internos.</small></span></label>
           </fieldset>
-          <button class="action" type="submit">Salvar acessos</button>
+          <button id="staffSaveRoles" class="action" type="submit" disabled>Salvar acessos</button>
           <p>Para revogar todos os acessos, deixe todos os cargos desmarcados.</p>
         </form>
         <h3>Contas da equipe</h3>
@@ -95,6 +102,6 @@
   <script src="/js/ad-catalog.js?v=moderation-queue-3"></script>
   <script src="/js/image-review-admin.js?v=owner-1"></script>
   <script src="/js/owner-panel.js?v=1"></script>
-  <script src="/js/equipe.js?v=account-code-1"></script>
+  <script src="/js/equipe.js?v=account-lookup-1"></script>
 </body>
 </html>

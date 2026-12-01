@@ -8,6 +8,10 @@
   let revision = 0;
   let ownerAccess = false;
   let ownerReviewRevision = 0;
+  const roleInput = el('staffUid');
+  const saveRoles = el('staffSaveRoles');
+  let roleTarget, roleLookupTimer, roleLookupRevision = 0;
+  let roleSaving = false;
 
   async function api(path, body, group = 'staff') {
     const user = firebase.auth().currentUser;
@@ -65,13 +69,66 @@
     const edit = node('button','Editar acessos');
     edit.className = 'action';
     edit.onclick = () => {
-      el('staffUid').value = identifier;
-      for (const role of Object.keys(roleNames)) roleForm.elements[role].checked = member.roles.includes(role);
-      el('staffUid').focus();
+      roleInput.value = identifier;
+      roleInput.focus();
+      findRoleAccount();
     };
     card.append(node('p',identifier + ' · ' + (member.roles.map(role => roleNames[role]).join(', ') || 'Revogado')),edit);
     return card;
   },'Nenhum acesso atribuído.');
+
+  function updateRoleControls() {
+    const canAssign = roleTarget?.identityStatus === 'approved' && !roleTarget.ownerAccount;
+    const revokeOnly = roleTarget && !canAssign && !roleTarget.ownerAccount && roleTarget.roles.length > 0;
+    el('staffRolesFields').disabled = !canAssign || roleSaving;
+    saveRoles.disabled = !ownerAccess || roleSaving || (!canAssign && !revokeOnly);
+    saveRoles.textContent = revokeOnly ? 'Revogar acessos' : 'Salvar acessos';
+  }
+
+  function clearRoleAccount() {
+    clearTimeout(roleLookupTimer);
+    roleTarget = undefined;
+    roleLookupRevision++;
+    el('staffAccountName').hidden = true;
+    el('staffAccountName').textContent = '';
+    el('staffAccountStatus').textContent = '';
+    for (const role of Object.keys(roleNames)) roleForm.elements[role].checked = false;
+    updateRoleControls();
+  }
+
+  async function findRoleAccount() {
+    clearRoleAccount();
+    const uid = roleInput.value.trim();
+    if (!ownerAccess || !uid || !roleInput.reportValidity()) return;
+    const lookup = roleLookupRevision;
+    const current = () => lookup === roleLookupRevision && roleInput.value.trim() === uid && ownerAccess;
+    el('staffAccountStatus').textContent = 'Buscando conta…';
+    try {
+      const account = await api('roles/lookup',{uid});
+      if (!current()) return;
+      roleTarget = {...account,uid};
+      el('staffAccountName').textContent = account.name || 'Sem nome de usuário';
+      el('staffAccountName').hidden = false;
+      const labels = {approved:'Identidade aprovada',in_review:'Identidade em análise',
+        rejected:'Identidade não aprovada',expired:'Verificação expirada',not_started:'Identidade não verificada'};
+      const restriction = account.ownerAccount ? 'Os cargos do proprietário são fixos.' :
+        account.identityStatus === 'approved' ? '' : 'A conta precisa de aprovação para receber cargos.';
+      el('staffAccountStatus').textContent = [labels[account.identityStatus],restriction].filter(Boolean).join('. ') + '.';
+      for (const role of Object.keys(roleNames)) roleForm.elements[role].checked = account.roles.includes(role);
+      updateRoleControls();
+    } catch (error) {
+      if (current()) el('staffAccountStatus').textContent = publicErrorMessage(error,'Não foi possível consultar a conta.');
+    }
+  }
+
+  el('staffFindAccount').onclick = findRoleAccount;
+  roleInput.oninput = () => {
+    clearRoleAccount();
+    if (roleInput.value.trim()) roleLookupTimer = setTimeout(findRoleAccount,350);
+  };
+  roleInput.onkeydown = event => {
+    if (event.key === 'Enter') {event.preventDefault(); findRoleAccount();}
+  };
 
   const loadTickets = bindPage('support','staffTickets','staffMoreTickets','tickets', ticket => {
     const card = node('article','');
@@ -137,19 +194,23 @@
 
   roleForm.onsubmit = async event => {
     event.preventDefault();
+    const target = roleTarget;
+    if (!ownerAccess || saveRoles.disabled || target?.uid !== roleInput.value.trim()) return;
     const version = revision;
-    const button = event.submitter;
-    button.disabled = true;
+    roleSaving = true;
+    updateRoleControls();
     try {
-      await api('roles',{uid:el('staffUid').value.trim(),roles:Object.keys(roleNames).filter(role => roleForm.elements[role].checked && !roleForm.elements[role].disabled)});
+      const roles = target.identityStatus === 'approved' ?
+        Object.keys(roleNames).filter(role => roleForm.elements[role].checked && !roleForm.elements[role].disabled) : [];
+      await api('roles',{uid:target.uid,roles});
       if (version !== revision) return;
-      roleForm.reset();
+      if (target === roleTarget) {roleForm.reset(); clearRoleAccount();}
       status.textContent = 'Acessos atualizados.';
       await loadMembers();
     } catch (error) {
       if (version === revision) status.textContent = publicErrorMessage(error);
     } finally {
-      button.disabled = false;
+      if (version === revision) {roleSaving = false; updateRoleControls();}
     }
   };
 
@@ -555,8 +616,10 @@
     areas.forEach(area => {area.hidden = true;});
     selectArea();
     ownerAccess = false;
+    roleSaving = false;
     loadedAreas.clear();
     roleForm.reset();
+    clearRoleAccount();
     for (const [role, id] of [['identity','staffIdentityRole'],['chatReview','staffChatReviewRole']]) {
       el(id).hidden = true;
       roleForm.elements[role].disabled = true;

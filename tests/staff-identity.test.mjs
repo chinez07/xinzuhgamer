@@ -48,7 +48,8 @@ const identity=(db,user,route,body,config=env)=>
 const staff=(db,user,route,body)=>call((db,user,request,path)=>staffOperations(db,user,request,path,env),db,user,'staff',route,body);
 
 test('Account codes remain unique under concurrent creation and work for owner-only role assignments',async()=>{
-  const db=dataStore();
+  const db=dataStore({'profiles/seller':{displayName:'Loja Azul',email:'privado@example.test'},
+    'identityVerifications/seller':{status:'in_review',reason:'parecer privado'}});
   const write=db.commit;
   db.commit=async changes=>{
     if(changes.some(({doc})=>doc.path.startsWith('accountCode')&&db.entries.has(doc.path))){
@@ -64,14 +65,25 @@ test('Account codes remain unique under concurrent creation and work for owner-o
   assert.notEqual(first.code,another.code);
   assert.equal([...db.entries.keys()].filter(key=>key.startsWith('accountCodeClaims/')).length,2);
   const grant={uid:first.code.toLowerCase(),roles:['support']};
+  await assert.rejects(staff(db,seller,'roles/lookup',{uid:grant.uid}),{status:403});
+  assert.deepEqual(await staff(db,owner,'roles/lookup',{uid:grant.uid}),
+    {name:'Loja Azul',identityStatus:'in_review',ownerAccount:false,roles:[]});
+  await assert.rejects(staff(db,owner,'roles/lookup',{uid:'unknown'}),{status:404});
   await assert.rejects(staff(db,seller,'roles',grant),{status:403});
   await assert.rejects(staff(db,owner,'roles',{...grant,uid:'ZS-ABC'}),{status:400});
   await assert.rejects(staff(db,owner,'roles',{...grant,uid:'ZS-00000000'}),{status:404});
+  await assert.rejects(staff(db,owner,'roles',grant),{status:409});
+  await assert.rejects(staff(db,owner,'roles',{...grant,uid:seller.uid}),{status:409});
+  db.entries.set('identityVerifications/seller',{status:'approved'});
+  assert.equal((await staff(db,owner,'roles/lookup',{uid:seller.uid})).identityStatus,'approved');
   await staff(db,owner,'roles',grant);
   assert.equal((await staff(db,seller,'me')).support,true);
   assert.deepEqual((await staff(db,owner,'roles')).members,[{uid:seller.uid,roles:['support'],accountCode:first.code}]);
   const ownerCode=(await getOrCreateAccountCode(db,owner.uid)).code;
   await assert.rejects(staff(db,owner,'roles',{...grant,uid:ownerCode}),{status:400});
+  db.entries.delete('identityVerifications/seller');
+  await staff(db,owner,'roles',{...grant,roles:[]});
+  assert.equal((await staff(db,seller,'me')).support,false);
 });
 
 test('chat reviewers can only review open, notified purchase reports and leave private notes',async()=>{
@@ -80,6 +92,7 @@ test('chat reviewers can only review open, notified purchase reports and leave p
   const image='data:image/jpeg;base64,'+photo;
   const message={senderUid:'buyer',text:'Preciso de ajuda.',image,createdAtMs:200,privateField:'hidden'};
   const db=dataStore({
+    'identityVerifications/chat-moderator':{status:'approved'},
     'supportTickets/open':ticket,
     'supportTickets/old':{...ticket,chatReviewNotice:undefined},
     'supportTickets/closed':{...ticket,status:'resolvido'},
@@ -111,7 +124,8 @@ test('chat reviewers can only review open, notified purchase reports and leave p
 });
 
 test('owner assigns and revokes isolated roles with a record of each change',async () => {
-  const db=dataStore({'supportTickets/ticket':{status:'aberto',reason:'Preciso de ajuda.',payerCpf:'private'}});
+  const db=dataStore({'supportTickets/ticket':{status:'aberto',reason:'Preciso de ajuda.',payerCpf:'private'},
+    'identityVerifications/supporter':{status:'approved'}});
   const grant={uid:support.uid,roles:['support']};
   await assert.rejects(staff(db,support,'roles',grant),{status:403});
   await staff(db,owner,'roles',grant);
@@ -169,7 +183,7 @@ test('only a linked pending advertisement can be decided by a moderator',async (
 test('identity reviewers can decide only notified sellers’ submissions while their role is active',async () => {
   const reviewer={uid:'reviewer',emailVerified:true};
   const olderSeller={uid:'olderSeller',emailVerified:true};
-  const db=dataStore();
+  const db=dataStore({'identityVerifications/reviewer':{status:'approved'}});
   const grant={uid:reviewer.uid,roles:['identity']};
   const input=currentPhotos;
   assert.equal((await identity(db,owner,'status')).canSubmit,false);
@@ -182,17 +196,16 @@ test('identity reviewers can decide only notified sellers’ submissions while t
   await assert.rejects(identity(db,{...reviewer,emailVerified:false},'queue'),{status:403});
 
   const sellerAccount=await draft(db,seller);
-  await draft(db,reviewer,'11144477735');
   await draft(db,olderSeller,'12345678909');
   await identity(db,seller,'submit',input);
-  await identity(db,reviewer,'submit',input);
+  await assert.rejects(identity(db,reviewer,'submit',input),{status:409});
   await identity(db,olderSeller,'submit',input);
   const older=db.entries.get('identityManual/'+olderSeller.uid);
   delete older.documentBack;
   older.noticeVersion=1;
   const requestFor=uid=>({uid,requestId:db.entries.get('identityManual/'+uid).requestId});
   assert.deepEqual((await identity(db,reviewer,'queue')).reviews.map(row=>row.uid),[seller.uid]);
-  await assert.rejects(identity(db,reviewer,'photos',requestFor(reviewer.uid)),{status:400});
+  await assert.rejects(identity(db,reviewer,'photos',{uid:reviewer.uid,requestId:crypto.randomUUID()}),{status:400});
   await assert.rejects(identity(db,reviewer,'photos',requestFor(olderSeller.uid)),{status:403});
   assert.deepEqual(await identity(db,owner,'photos',requestFor(olderSeller.uid)),{document:photo,selfie:photo});
 

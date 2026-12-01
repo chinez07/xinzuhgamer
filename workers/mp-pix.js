@@ -970,6 +970,17 @@ async function staffBody(request) {
   try{return JSON.parse(raw);}catch{staffError('Dados inválidos.',400);}
 }
 
+async function staffTarget(db, identifier) {
+  if(typeof identifier!=='string'||!staffIdentifier.test(identifier))staffError('Informe um código de conta ou UID válido.',400);
+  const accountCode=identifier.toUpperCase();
+  const byCode=accountCode.startsWith('ZS-');
+  if(byCode&&!accountCodePattern.test(accountCode))staffError('Confira o código copiado no painel.',400);
+  const uid=byCode?(await db.get('accountCodeClaims/'+accountCode)).data?.uid:identifier;
+  if(!uid)staffError('Conta não encontrada. Confira o código ou UID informado.',404);
+  if(!staffIdentifier.test(uid))staffError('Conta inválida.',400);
+  return {uid,accountCode:byCode?accountCode:''};
+}
+
 function chatReviewAllowed(ticket,user,owner) {
   return ticket?.status==='aberto'&&typeof ticket.orderId==='string'&&staffIdentifier.test(ticket.orderId)&&
     (owner||(ticket.chatReviewNotice===1&&![ticket.buyerUid,ticket.sellerUid,ticket.userId].includes(user.uid)));
@@ -1136,6 +1147,20 @@ async function staffOperations(db,user,request,path,env={}) {
     return {saved:true};
   }
   if(!owner)staffError('Apenas o proprietário pode gerenciar acessos.');
+  if(path==='/market/staff/roles/lookup'&&request.method==='POST') {
+    const body=await staffBody(request);
+    const {uid,accountCode}=await staffTarget(db,body?.uid);
+    const [{data:profile},{data:identity},{data:access}]=await Promise.all([
+      db.get('profiles/'+uid),db.get('identityVerifications/'+uid),db.get('staffAccess/'+uid)
+    ]);
+    if(!profile&&!identity&&!access&&uid!==staffOwnerUid&&!accountCode){
+      staffError('Conta não encontrada. Confira o código ou UID informado.',404);
+    }
+    const name=[profile?.displayName,profile?.name].find(value=>typeof value==='string'&&value.trim());
+    const identityStatus=['approved','in_review','rejected','expired'].includes(identity?.status)?identity.status:'not_started';
+    return {name:name?.trim().slice(0,100)||'',identityStatus,ownerAccount:uid===staffOwnerUid,
+      roles:staffRoles.filter(role=>Array.isArray(access?.roles)&&access.roles.includes(role))};
+  }
   if(path==='/market/staff/roles'&&request.method==='GET') {
     const cursor=new URL(request.url).searchParams.get('page')||'';
     const page=await db.list('staffAccess',40,cursor);
@@ -1145,20 +1170,20 @@ async function staffOperations(db,user,request,path,env={}) {
   }
   if(path==='/market/staff/roles'&&request.method==='POST') {
     const body=await staffBody(request);
-    const identifier=body?.uid,roles=body?.roles;
-    if(typeof identifier!=='string'||!staffIdentifier.test(identifier)||!Array.isArray(roles)||
+    const roles=body?.roles;
+    if(!Array.isArray(roles)||
        roles.length>staffRoles.length||!roles.every(role=>staffRoles.includes(role))||new Set(roles).size!==roles.length)staffError('Conta ou cargos inválidos.',400);
-    const accountCode=identifier.toUpperCase();
-    const byCode=accountCode.startsWith('ZS-');
-    if(byCode&&!accountCodePattern.test(accountCode))staffError('Confira o código copiado no painel.',400);
-    const uid=byCode?(await db.get('accountCodeClaims/'+accountCode)).data?.uid:identifier;
-    if(!uid)staffError('Código da conta não encontrado. Confira o código copiado no painel.',404);
-    if(!staffIdentifier.test(uid)||uid===staffOwnerUid)staffError('Conta ou cargos inválidos.',400);
+    const {uid,accountCode}=await staffTarget(db,body?.uid);
+    if(uid===staffOwnerUid)staffError('Os cargos da conta de proprietário não podem ser alterados.',400);
+    if(roles.length&&(await db.get('identityVerifications/'+uid)).data?.status!=='approved'){
+      staffError('A identidade desta conta precisa estar aprovada para receber cargos.',409);
+    }
     const previous=await db.get('staffAccess/'+uid);
+    if(!roles.length&&!previous.data)return {saved:true};
     const log=await db.get('staffAudit/'+crypto.randomUUID());
     const updatedAtMs=Date.now();
     await db.commit([
-      {doc:previous,patch:{roles,updatedAtMs,...(byCode?{accountCode}:{})}},
+      {doc:previous,patch:{roles,updatedAtMs,...(accountCode?{accountCode}:{})}},
       {doc:log,patch:{actorUid:user.uid,targetUid:uid,previousRoles:previous.data?.roles||[],roles,updatedAtMs}}
     ]);
     return {saved:true};
