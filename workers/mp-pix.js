@@ -190,6 +190,10 @@ async function maxMember(db, uid) {
   }
   return paid;
 }
+async function maxReadMember(db, uid) {
+  await maxInit(db);
+  return maxMember(db, uid);
+}
 async function maxTrialEligible(db, uid) {
   const used = await db.prepare('SELECT uid FROM max_test_grants WHERE uid = ?').bind(uid).first();
   const paid = await db.prepare('SELECT payment_id FROM max_payments WHERE uid = ? AND paid_at IS NOT NULL LIMIT 1').bind(uid).first();
@@ -462,6 +466,14 @@ function firestoreService(env, fetcher = fetch) {
       if(!/^[A-Za-z][A-Za-z0-9]*$/.test(collection))throw Error('Coleção inválida.');
       const data=await call('/'+collection+'?'+new URLSearchParams({pageSize:String(Math.min(80,pageSize)),...(pageToken?{pageToken}:{})}));
       return {documents:(data.documents||[]).map(doc=>({path:doc.name.split('/documents/')[1],version:doc.updateTime,data:firestoreDecode({mapValue:{fields:doc.fields}})})),nextPageToken:data.nextPageToken||''};
+    },
+    async withdrawalsForQuota(uid) {
+      const rows=await call(':runQuery',{method:'POST',body:{structuredQuery:{
+        from:[{collectionId:'secureWithdrawals'}],
+        select:{fields:[{fieldPath:'mode'},{fieldPath:'createdAtMs'}]},
+        where:{fieldFilter:{field:{fieldPath:'userId'},op:'EQUAL',value:firestoreValue(uid)}}
+      }}});
+      return rows.filter(row=>row.document).map(({document:doc})=>firestoreDecode({mapValue:{fields:doc.fields}}));
     },
     async reviewQueue() {
       const rows=await call(':runQuery',{method:'POST',body:{structuredQuery:{
@@ -840,13 +852,13 @@ function marketQuote(ad, input, user) {
 async function marketAtomic(db, work) {
   for(let attempt=0;attempt<5;attempt++) {try {return await work();} catch(error) {if(!error.conflict||attempt===4) throw error;}}
 }
-async function marketRate(env,key,limit,interval=60000) {
+async function marketRate(env,key,limit,interval=60000,message) {
   if(!env.MAX_DB) marketError('Proteção contra abuso indisponível.',503);
   if(!marketRateReady) marketRateReady=env.MAX_DB.exec('CREATE TABLE IF NOT EXISTS market_rate (key TEXT PRIMARY KEY, bucket INTEGER NOT NULL, count INTEGER NOT NULL)').catch(error=>{marketRateReady=null;throw error;});
   await marketRateReady;
   const bucket=Math.floor(Date.now()/interval);
   const row=await env.MAX_DB.prepare('INSERT INTO market_rate(key,bucket,count) VALUES(?,?,1) ON CONFLICT(key) DO UPDATE SET count=CASE WHEN bucket=excluded.bucket THEN count+1 ELSE 1 END,bucket=excluded.bucket RETURNING count').bind(key,bucket).first();
-  if(row.count>limit) marketError(interval===60000?'Muitas tentativas. Aguarde um minuto.':'A fila de verificações atingiu o limite diário. Tente amanhã.',429);
+  if(row.count>limit) marketError(message||(interval===60000?'Muitas tentativas. Aguarde um minuto.':'A fila de verificações atingiu o limite diário. Tente amanhã.'),429);
 }
 function marketWalletState(data,now=Date.now()) {
   const wallet=data||{};
@@ -865,12 +877,17 @@ function marketWalletPatch(state) {return {secureVersion:1,secureSaldoCents:stat
 function marketNotification(uid,order,title,body) {
   return {doc:{path:'notifications/NT'+crypto.randomUUID().replace(/-/g,''),version:null},patch:{userId:uid,type:'venda',title,body:String(body||'').slice(0,120),link:'pedido.html?id='+encodeURIComponent(order.code),read:false,createdAtMs:Date.now()}};
 }
-async function marketWallet(db,uid) {
+async function marketWallet(db,user,env,member) {
   return marketAtomic(db,async()=>{
-    const doc=await db.get('financialWallets/'+uid),state=await marketDeliveryWallet(db,doc.data);
-    const legacy=await db.get('wallets/'+uid);
-    await db.commit([{doc,patch:marketWalletPatch(state)}]);
-    return {saldo:state.available/100,pending:state.pending/100,withdrawn:state.withdrawn/100,pendingItems:state.items.map(item=>({...item,amount:item.cents/100})),securityHold:state.blocked,legacyBalanceReview:!!(legacy.data?.saldo||legacy.data?.pending)};
+    const doc=await db.get('financialWallets/'+user.uid),state=await marketDeliveryWallet(db,doc.data);
+    const legacy=await db.get('wallets/'+user.uid);
+    const day=marketWithdrawalDay();
+    const codeRequired=env.WITHDRAWAL_EMAIL_ENABLED==='true';
+    const challenge=codeRequired ? await db.get('withdrawalChallenges/'+user.uid) : null;
+    const verifiedToday=codeRequired&&await marketWithdrawalVerified(challenge.data,user,day);
+    const limits=await marketWithdrawalLimits(db,doc.data,user.uid,member,day);
+    await db.commit([{doc,patch:{...marketWalletPatch(state),...marketWithdrawalUsage(day,limits.normalUsed,limits.turboUsed)}}]);
+    return {saldo:state.available/100,pending:state.pending/100,withdrawn:state.withdrawn/100,pendingItems:state.items.map(item=>({...item,amount:item.cents/100})),securityHold:state.blocked,legacyBalanceReview:!!(legacy.data?.saldo||legacy.data?.pending),withdrawalLimits:{...limits,codeRequired,verifiedToday}};
   });
 }
 function marketCheckPayment(payment,order,id) {
@@ -927,7 +944,24 @@ async function marketSettle(db,payment,orderId) {
     return {status:'approved',approved:true};
   });
 }
-async function marketWithdraw(db,user,input) {
+const marketWithdrawalCalendar = new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'});
+function marketWithdrawalDay(now=Date.now()) {return marketWithdrawalCalendar.format(now);}
+async function marketWithdrawalLimits(db,wallet,uid,member,day) {
+  const today=wallet?.withdrawalDay===day ? wallet : {};
+  const limits={limit:member.active&&member.expiresAt>Date.now()?2:1,normalUsed:today.withdrawalNormalUsed||0,turboUsed:today.withdrawalTurboUsed||0};
+  // Older wallets have no counter. Include requests already made on rollout day.
+  if(wallet&&!wallet.withdrawalDay) {
+    for(const item of await db.withdrawalsForQuota(uid)) {
+      if(Number.isFinite(item.createdAtMs)&&marketWithdrawalDay(item.createdAtMs)===day) limits[item.mode==='turbo'?'turboUsed':'normalUsed']++;
+    }
+  }
+  return limits;
+}
+function marketWithdrawalUsage(day,normalUsed,turboUsed) {return {withdrawalDay:day,withdrawalNormalUsed:normalUsed,withdrawalTurboUsed:turboUsed};}
+function marketCheckWithdrawalLimit(limits,mode) {
+  if(limits[mode+'Used']>=limits.limit) marketError('Você atingiu o limite diário de saques '+(mode==='turbo'?'Turbo':'Normal')+'. O limite renova à meia-noite, no horário de Brasília.',409);
+}
+function marketWithdrawalDetails(user,input) {
   const amount=marketCents(input.amount);
   if(amount<100) marketError('Valor mínimo de saque: R$ 1.');
   const mode=input.mode==='turbo'?'turbo':'normal',fee=mode==='turbo'?200:0;
@@ -935,16 +969,87 @@ async function marketWithdraw(db,user,input) {
   if(amount>limit) marketError(mode==='turbo'?'Limite por saque Turbo: R$ 1.500,00.':'Limite por saque Normal: R$ 2.000,00.');
   const pixKey=String(input.pixKey||'').trim(),cpf=String(input.cpf||'').replace(/\D/g,'');
   if(!pixKey||pixKey.length>200||!maxValidCPF(cpf)) marketError('Confira a chave Pix e o CPF.');
+  return {amount,mode,fee,pixKey,cpf,holderName:String(input.holderName||user.name).slice(0,120),pixType:String(input.pixType||'cpf').slice(0,30)};
+}
+function marketCheckWithdrawalBalance(state,amount,fee) {
+  if(state.blocked) marketError('Saque em análise administrativa.',409);
+  if(amount+fee>state.available) marketError('Saldo disponível insuficiente.',409);
+}
+async function marketWithdrawalKey(env,user) {
+  if(!user.emailVerified||!user.email) marketError('Confirme o e-mail da sua conta para solicitar saques.',403);
+  if(!env.WITHDRAWAL_EMAIL_API_KEY||!env.WITHDRAWAL_EMAIL_FROM||!/^[a-f0-9]{64}$/i.test(env.WITHDRAWAL_CODE_SECRET||'')) {
+    marketError('A confirmação de saque por e-mail está indisponível no momento.',503);
+  }
+  return crypto.subtle.importKey('raw',Uint8Array.from(env.WITHDRAWAL_CODE_SECRET.match(/../g),part=>parseInt(part,16)),{name:'HMAC',hash:'SHA-256'},false,['sign','verify']);
+}
+async function marketWithdrawalEmailHash(user) {
+  return btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(user.uid+'\n'+user.email)))));
+}
+async function marketWithdrawalVerified(challenge,user,day) {
+  return !!(user.emailVerified&&challenge?.verifiedDay===day&&challenge.verifiedEmailHash===await marketWithdrawalEmailHash(user));
+}
+function marketWithdrawalProof(user,id,details,code) {
+  return new TextEncoder().encode(JSON.stringify([user.uid,user.email,id,details,code]));
+}
+async function marketSendWithdrawalCode(db,user,input,env,fetcher,member) {
+  const key=await marketWithdrawalKey(env,user);
+  const details=marketWithdrawalDetails(user,input);
+  const id=crypto.randomUUID(), random=new Uint32Array(1);
+  do {crypto.getRandomValues(random);} while(random[0]>=4294000000);
+  const code=String(random[0]%1000000).padStart(6,'0');
+  const digest=btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.sign('HMAC',key,marketWithdrawalProof(user,id,details,code)))));
+  const alreadyVerified=await marketAtomic(db,async()=>{
+    const now=Date.now(),doc=await db.get('withdrawalChallenges/'+user.uid);
+    const day=marketWithdrawalDay(now);
+    if(await marketWithdrawalVerified(doc.data,user,day)) return true;
+    if(doc.data?.createdAtMs+60000>now) marketError('Aguarde um minuto para pedir outro código.',429);
+    const wallet=await db.get('financialWallets/'+user.uid);
+    marketCheckWithdrawalLimit(await marketWithdrawalLimits(db,wallet.data,user.uid,member,day),details.mode);
+    marketCheckWithdrawalBalance(await marketDeliveryWallet(db,wallet.data),details.amount,details.fee);
+    await db.commit([{doc,patch:{id,digest,attempts:0,createdAtMs:now,expiresAtMs:now+600000,issuedDay:day}}]);
+  });
+  if(alreadyVerified) return {verifiedToday:true};
+  const sent=await fetcher('https://api.resend.com/emails',{method:'POST',signal:AbortSignal.timeout(10000),headers:{Authorization:'Bearer '+env.WITHDRAWAL_EMAIL_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({
+    from:env.WITHDRAWAL_EMAIL_FROM,to:[user.email],subject:'Código para confirmar seu saque na ZuhStore',
+    text:`Seu código é ${code} para o saque de R$ ${(details.amount/100).toFixed(2).replace('.',',')}. Ele vale por 10 minutos. Se não solicitou o saque, ignore este e-mail. Nunca compartilhe o código.`
+  })}).catch(()=>null);
+  if(!sent?.ok) marketError('Não foi possível enviar o código. Aguarde um minuto e tente novamente.',503);
+  return {challengeId:id};
+}
+async function marketWithdraw(db,user,input,{member={},confirmation}={}) {
+  const details=marketWithdrawalDetails(user,input);
+  const {amount,mode,fee,pixKey,cpf,holderName,pixType}=details;
   const withdrawalId='WD'+crypto.randomUUID().replace(/-/g,'').toUpperCase();
   return marketAtomic(db,async()=>{
-    const wallet=await db.get('financialWallets/'+user.uid),state=await marketDeliveryWallet(db,wallet.data);
-    if(state.blocked) marketError('Saque em análise administrativa.',409);
-    if(amount+fee>state.available) marketError('Saldo disponível insuficiente.',409);
+    const changes=[];
+    const now=Date.now(),day=marketWithdrawalDay(now);
+    const wallet=await db.get('financialWallets/'+user.uid);
+    const limits=await marketWithdrawalLimits(db,wallet.data,user.uid,member,day);
+    marketCheckWithdrawalLimit(limits,mode);
+    if(confirmation) {
+      const doc=await db.get('withdrawalChallenges/'+user.uid),challenge=doc.data;
+      if(await marketWithdrawalVerified(challenge,user,day)) {
+        if(confirmation.id||confirmation.code) marketError('O código já foi confirmado hoje. Atualize a carteira antes de solicitar outro saque.',409);
+      } else {
+        if(typeof confirmation.code!=='string'||!/^\d{6}$/.test(confirmation.code)||!challenge?.digest||challenge.id!==confirmation.id||challenge.issuedDay!==day||challenge.expiresAtMs<=now||challenge.attempts>=5) {
+          marketError('Peça um novo código de saque.',403);
+        }
+        const valid=await crypto.subtle.verify('HMAC',confirmation.key,Uint8Array.from(atob(challenge.digest),char=>char.charCodeAt(0)),marketWithdrawalProof(user,challenge.id,details,confirmation.code));
+        if(!valid) {
+          await db.commit([{doc,patch:{attempts:challenge.attempts+1}}]);
+          marketError('Código incorreto ou dados do saque alterados.',403);
+        }
+        changes.push({doc,patch:{digest:'',expiresAtMs:0,verifiedDay:day,verifiedEmailHash:await marketWithdrawalEmailHash(user)}});
+      }
+    }
+    const state=await marketDeliveryWallet(db,wallet.data,now);
+    marketCheckWithdrawalBalance(state,amount,fee);
     state.available-=amount+fee; state.withdrawn+=amount;
-    const withdrawal=await db.get('secureWithdrawals/'+withdrawalId),now=Date.now();
+    const withdrawal=await db.get('secureWithdrawals/'+withdrawalId);
     const availableAtMs=now+(mode==='turbo'?1800000:3*86400000);
-    await db.commit([{doc:wallet,patch:marketWalletPatch(state)},{doc:withdrawal,patch:{secureVersion:1,userId:user.uid,userName:user.name,userEmail:user.email,holderName:String(input.holderName||user.name).slice(0,120),holderCpf:cpf,pixKey,pixType:String(input.pixType||'cpf').slice(0,30),amount:amount/100,fee:fee/100,mode,status:'processando',availableAtMs,createdAtMs:now}}]);
-    return {id:withdrawalId,availableAtMs,mode,fee:fee/100};
+    const normalUsed=limits.normalUsed+Number(mode==='normal'),turboUsed=limits.turboUsed+Number(mode==='turbo');
+    await db.commit([...changes,{doc:wallet,patch:{...marketWalletPatch(state),...marketWithdrawalUsage(day,normalUsed,turboUsed)}},{doc:withdrawal,patch:{secureVersion:1,userId:user.uid,userName:user.name,userEmail:user.email,holderName,holderCpf:cpf,pixKey,pixType,amount:amount/100,fee:fee/100,mode,status:'processando',availableAtMs,createdAtMs:now}}]);
+    return {id:withdrawalId,availableAtMs,mode,fee:fee/100,withdrawalLimits:{limit:limits.limit,normalUsed,turboUsed,codeRequired:!!confirmation,verifiedToday:!!confirmation}};
   });
 }
 async function marketChangeStatus(db,user,id,next) {
@@ -1074,7 +1179,8 @@ async function marketHandle(request,env,dependencies={}) {
     if(path==='/market/identity/submit'&&request.method==='POST'&&user.emailVerified)await rate(env,'identity:submit',40,86400000);
     if(path.startsWith('/market/identity/'))return reply(await manualIdentity(db,user,env,request,path));
     if(path.startsWith('/market/staff/'))return reply(await staffOperations(db,user,request,path,env));
-    if(path==='/market/wallet'&&request.method==='GET') return reply(await marketWallet(db,user.uid));
+    const readMember=dependencies.readMember||maxReadMember;
+    if(path==='/market/wallet'&&request.method==='GET') return reply(await marketWallet(db,user,env,await readMember(env.MAX_DB,user.uid)));
     if(path==='/status'&&request.method==='GET') {
       const id=marketId(url.searchParams.get('orderId')),doc=await db.get('orders/'+id); marketParty(doc.data,user); await marketSecure(db,doc.data);
       if(!doc.data.mpPaymentId) return reply({status:doc.data.status,approved:false});
@@ -1090,7 +1196,15 @@ async function marketHandle(request,env,dependencies={}) {
     if(path==='/market/help')return reply(await marketHelp(db,user,body));
     if(path==='/market/help-resolve')return reply(await marketResolveHelp(db,user,body));
     if(path==='/market/review') return reply(await marketReview(db,user,body));
-    if(path==='/market/withdraw') return reply(await marketWithdraw(db,user,body));
+    if(path==='/market/withdraw/code') {
+      if(env.WITHDRAWAL_EMAIL_ENABLED!=='true') marketError('Confirmação de saque por e-mail indisponível.',404);
+      await rate(env,user.uid+':withdraw-code-hour',6,3600000,'Limite de envio atingido. Tente novamente mais tarde.');
+      return reply(await marketSendWithdrawalCode(db,user,body,env,fetcher,await readMember(env.MAX_DB,user.uid)));
+    }
+    if(path==='/market/withdraw') {
+      const confirmation=env.WITHDRAWAL_EMAIL_ENABLED==='true' ? {key:await marketWithdrawalKey(env,user),id:body.challengeId,code:body.code} : null;
+      return reply(await marketWithdraw(db,user,body,{member:await readMember(env.MAX_DB,user.uid),confirmation}));
+    }
     if(path==='/market/payment-data') {
       const doc=await db.get('orders/'+marketId(body.orderId)); marketParty(doc.data,user); await marketSecure(db,doc.data);
       if(doc.data.buyerUid!==user.uid||doc.data.status!=='aguardando_pagamento'||doc.data.mpPaymentId) marketError('Não é possível alterar os dados deste pagamento.',409);

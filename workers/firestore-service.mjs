@@ -57,6 +57,14 @@ export function firestoreService(env, fetcher = fetch) {
       const data=await call('/'+collection+'?'+new URLSearchParams({pageSize:String(Math.min(80,pageSize)),...(pageToken?{pageToken}:{})}));
       return {documents:(data.documents||[]).map(doc=>({path:doc.name.split('/documents/')[1],version:doc.updateTime,data:firestoreDecode({mapValue:{fields:doc.fields}})})),nextPageToken:data.nextPageToken||''};
     },
+    async withdrawalsForQuota(uid) {
+      const rows=await call(':runQuery',{method:'POST',body:{structuredQuery:{
+        from:[{collectionId:'secureWithdrawals'}],
+        select:{fields:[{fieldPath:'mode'},{fieldPath:'createdAtMs'}]},
+        where:{fieldFilter:{field:{fieldPath:'userId'},op:'EQUAL',value:firestoreValue(uid)}}
+      }}});
+      return rows.filter(row=>row.document).map(({document:doc})=>firestoreDecode({mapValue:{fields:doc.fields}}));
+    },
     async reviewQueue() {
       const rows=await call(':runQuery',{method:'POST',body:{structuredQuery:{
         from:[{collectionId:'ads'}],

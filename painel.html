@@ -1530,7 +1530,16 @@ img { max-width: 100%; display: block; }
             <input type="text" id="saqueCpf" placeholder="000.000.000-00">
           </div>
           <p class="sub" id="saqueHint">Saque <strong>Normal</strong>: até <strong>R$ 2.000,00</strong> por solicitação, processado em até <strong>3 dias</strong>.</p>
-          <button type="button" class="btn btn-primary btn-block" id="btnSaque"><i class="fas fa-money-bill-wave"></i> Solicitar saque</button>
+          <p class="sub" id="saqueLimiteDiario" role="status">Consultando seu limite diário de saques…</p>
+          <button type="button" class="btn btn-primary btn-block" id="btnSaque" disabled>Solicitar saque</button>
+          <div id="saqueConfirmacao" hidden>
+            <div class="form-group">
+              <label for="saqueCodigo">Código de 6 dígitos do e-mail da sua conta</label>
+              <input type="text" id="saqueCodigo" inputmode="numeric" autocomplete="one-time-code" maxlength="6" aria-describedby="saqueCodigoAjuda">
+              <p class="sub" id="saqueCodigoAjuda">O código vale por até 10 minutos. Depois de confirmar o primeiro saque, a verificação vale até meia-noite, no horário de Brasília. Se alterar os dados do primeiro saque, peça outro código.</p>
+            </div>
+            <button type="button" class="btn btn-primary btn-block" id="btnConfirmarSaque">Confirmar saque</button>
+          </div>
         </div>
         <div style="margin-top:20px">
           <h2 style="font-size:1.05rem;margin-bottom:10px">Minhas retiradas</h2>
@@ -1791,6 +1800,7 @@ img { max-width: 100%; display: block; }
       var elP = document.getElementById('walletPending');
       if (elS) elS.textContent = money(cacheWallet.saldo);
       if (elP) elP.textContent = money(cacheWallet.pending);
+      renderWithdrawalControls();
       try { renderSaqueHistorico(); } catch (e) {}
       renderPendingWallet();
       ensureWalletCountdown();
@@ -2002,7 +2012,25 @@ img { max-width: 100%; display: block; }
     
 
 
-    document.getElementById('btnSaque').addEventListener('click', async function () {
+    const sendWithdrawalCode = document.getElementById('btnSaque');
+    const confirmWithdrawal = document.getElementById('btnConfirmarSaque');
+    const withdrawalCode = document.getElementById('saqueCodigo');
+    const withdrawalConfirmation = document.getElementById('saqueConfirmacao');
+    let withdrawalChallenge = null;
+    let withdrawalBusy = false;
+    function renderWithdrawalControls() {
+      const limits = cacheWallet.withdrawalLimits;
+      const needsCode = limits?.codeRequired && !limits.verifiedToday;
+      const needsConfirmation = needsCode && !!withdrawalChallenge;
+      withdrawalConfirmation.hidden = !needsConfirmation;
+      sendWithdrawalCode.textContent = needsConfirmation ? 'Enviar outro código' : needsCode ? 'Enviar código por e-mail' : 'Solicitar saque';
+      sendWithdrawalCode.disabled = withdrawalBusy;
+      confirmWithdrawal.disabled = withdrawalBusy || !needsConfirmation;
+      document.getElementById('saqueLimiteDiario').textContent = limits ? 'Saques restantes hoje: Normal ' + Math.max(0,limits.limit-limits.normalUsed) + ' de ' + limits.limit + ' · Turbo ' + Math.max(0,limits.limit-limits.turboUsed) + ' de ' + limits.limit + '. Renova à meia-noite, no horário de Brasília.' : 'Limite diário não disponível no momento.';
+    }
+    async function submitWithdrawal(confirm) {
+      const limits = cacheWallet.withdrawalLimits;
+      if (withdrawalBusy) return;
       const val = parseFloat(document.getElementById('saqueValor').value);
       const pix = document.getElementById('saquePix').value.trim();
       const nome = (document.getElementById('saqueNome') && document.getElementById('saqueNome').value.trim()) || '';
@@ -2014,18 +2042,54 @@ img { max-width: 100%; display: block; }
         return;
       }
       if (!pix) { msg('Informe a chave Pix.', 'err'); return; }
+      if (limits && limits[saqueMode+'Used'] >= limits.limit) {msg('Você atingiu o limite diário desta modalidade de saque.', 'err'); return;}
+      const code = withdrawalCode.value.trim();
+      const user = firebase.auth().currentUser;
+      if (!user) return;
+      if (confirm && (withdrawalChallenge?.uid !== user.uid || !/^\d{6}$/.test(code))) {
+        msg('Informe o código de 6 dígitos enviado ao e-mail da sua conta.', 'err');
+        return;
+      }
+      const details = {amount:val,pixKey:pix,mode:saqueMode,holderName:nome,cpf:cpf,pixType:pixType};
+      const sendingCode = !confirm && limits?.codeRequired && !limits.verifiedToday;
+      withdrawalBusy = true;
+      renderWithdrawalControls();
       try {
-        if (typeof fsRequestWithdraw !== 'function') throw new Error('Sistema de saque nao carregou. Atualize a pagina.');
-        var res = await fsRequestWithdraw(val, pix, { mode: saqueMode, holderName: nome, cpf: cpf, pixType: pixType });
-        var id = res && res.id ? res.id : res;
-        msg('Saque ' + id + ' solicitado! ' + (saqueMode==='turbo' ? 'Turbo: até 30 minutos.' : 'Normal: até 3 dias.'), 'ok');
+        if (sendingCode) {
+          const result = await bloxzuhMarketApi('/market/withdraw/code', details);
+          if (firebase.auth().currentUser?.uid !== user.uid) return;
+          if (result.verifiedToday) {
+            limits.verifiedToday = true;
+            withdrawalChallenge = null;
+            msg('Seu e-mail já foi confirmado hoje. Você pode solicitar o saque.', 'ok');
+            return;
+          }
+          withdrawalChallenge = {uid:user.uid,id:result.challengeId};
+          withdrawalCode.value = '';
+          renderWithdrawalControls();
+          withdrawalCode.focus();
+          msg('Código enviado ao e-mail da sua conta.', 'ok');
+          return;
+        }
+        const result = await fsRequestWithdraw(val,pix,confirm ? {...details,challengeId:withdrawalChallenge.id,code:code} : details);
+        if (firebase.auth().currentUser?.uid !== user.uid) return;
+        withdrawalChallenge = null;
+        withdrawalCode.value = '';
+        cacheWallet.withdrawalLimits = result.withdrawalLimits;
+        renderWithdrawalControls();
+        msg('Saque ' + result.id + ' solicitado! ' + (result.mode==='turbo' ? 'Turbo: até 30 minutos.' : 'Normal: até 3 dias.'), 'ok');
         document.getElementById('saqueValor').value = '';
         if (typeof loadAll === 'function') await loadAll();
         await renderSaqueHistorico();
       } catch (err) {
-        msg(publicErrorMessage(err, 'Não foi possível solicitar o saque.'), 'err');
+        if (firebase.auth().currentUser?.uid === user.uid) msg(publicErrorMessage(err, sendingCode ? 'Não foi possível enviar o código.' : 'Não foi possível solicitar o saque.'), 'err');
+      } finally {
+        withdrawalBusy = false;
+        renderWithdrawalControls();
       }
-    });
+    }
+    sendWithdrawalCode.addEventListener('click', function () {submitWithdrawal(false);});
+    confirmWithdrawal.addEventListener('click', function () {submitWithdrawal(true);});
 
     function renderSellerAvatar(user, photo) {
       const image = document.getElementById('sellerAvatarPhoto');

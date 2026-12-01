@@ -50,6 +50,10 @@ async function maxMember(db, uid) {
   }
   return paid;
 }
+export async function maxReadMember(db, uid) {
+  await maxInit(db);
+  return maxMember(db, uid);
+}
 async function maxTrialEligible(db, uid) {
   const used = await db.prepare('SELECT uid FROM max_test_grants WHERE uid = ?').bind(uid).first();
   const paid = await db.prepare('SELECT payment_id FROM max_payments WHERE uid = ? AND paid_at IS NOT NULL LIMIT 1').bind(uid).first();

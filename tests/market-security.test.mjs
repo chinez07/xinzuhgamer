@@ -9,7 +9,7 @@ const order={secureVersion:1,code:'BZTEST',adId:'ADTEST',buyerUid:'buyer',seller
 const payment={id:123,external_reference:'BZTEST',metadata:{bloxzuh_order:'BZTEST',buyer_uid:'buyer'},transaction_amount:20,currency_id:'BRL',payment_method_id:'pix',status:'approved',live_mode:true,date_approved:new Date().toISOString()};
 function memory(initial={}) {
   const rows=new Map(Object.entries(initial).map(([key,value])=>[key,{data:structuredClone(value),version:1}]));
-  return {rows,async get(path){const entry=rows.get(path);return {path,data:entry?structuredClone(entry.data):null,version:entry?.version||null};},async commit(changes){
+  return {rows,async withdrawalsForQuota(uid){return [...rows].filter(([path,entry])=>path.startsWith('secureWithdrawals/')&&entry.data.userId===uid).map(([,entry])=>entry.data);},async get(path){const entry=rows.get(path);return {path,data:entry?structuredClone(entry.data):null,version:entry?.version||null};},async commit(changes){
     for(const {doc} of changes) if((rows.get(doc.path)?.version||null)!==doc.version) {const error=Error('conflict');error.conflict=true;throw error;}
     for(const {doc,patch} of changes) {const previous=rows.get(doc.path);rows.set(doc.path,{data:{...previous?.data,...structuredClone(patch)},version:(previous?.version||0)+1});}
   }};
@@ -82,6 +82,60 @@ test('Saldo em análise ou não comprovado não permite saque',async()=>{
     const db=memory({'financialWallets/seller':wallet});await assert.rejects(marketWithdraw(db,seller,{amount:1,pixKey:'pix',cpf:'52998224725'}));
     assert.equal([...db.rows.keys()].filter(key=>key.startsWith('secureWithdrawals/')).length,0);
   }
+});
+test('Cota diária é separada por modalidade, respeita o MAX e inclui saques anteriores do mesmo dia',async()=>{
+  const wallet={secureVersion:1,secureSaldoCents:10000},now=Date.now();
+  const db=memory({'financialWallets/seller':wallet,'secureWithdrawals/OLD':{userId:seller.uid,mode:'normal',createdAtMs:now}});
+  const input={amount:1,pixKey:'pix',cpf:'52998224725'};
+  await assert.rejects(marketWithdraw(db,seller,input),/limite diário de saques Normal/);
+  await marketWithdraw(db,seller,{...input,mode:'turbo'});
+  await assert.rejects(marketWithdraw(db,seller,{...input,mode:'turbo'}),/limite diário de saques Turbo/);
+  const premium={member:{active:true,expiresAt:now+60000}};
+  const requests=await Promise.allSettled([marketWithdraw(db,seller,input,premium),marketWithdraw(db,seller,input,premium)]);
+  assert.equal(requests.filter(result=>result.status==='fulfilled').length,1);
+  await marketWithdraw(db,seller,{...input,mode:'turbo'},premium);
+  await assert.rejects(marketWithdraw(db,seller,{...input,mode:'turbo'},premium),/limite diário/);
+  const nextDay=memory({'financialWallets/seller':{...wallet,withdrawalDay:'2000-01-01',withdrawalNormalUsed:2,withdrawalTurboUsed:2}});
+  const reset=await marketWithdraw(nextDay,seller,input);
+  assert.equal(reset.withdrawalLimits.normalUsed,1);
+  assert.equal(reset.withdrawalLimits.turboUsed,0);
+});
+test('Saque por e-mail consome o código no primeiro saque e dispensa novo código no mesmo dia',async()=>{
+  const db=memory({'financialWallets/seller':{secureVersion:1,secureSaldoCents:2000}});
+  const env={WITHDRAWAL_EMAIL_ENABLED:'true',WITHDRAWAL_EMAIL_API_KEY:'fake',WITHDRAWAL_EMAIL_FROM:'ZuhStore <saque@example.test>',WITHDRAWAL_CODE_SECRET:'aa'.repeat(32)};
+  const input={amount:3,pixKey:'pix@example.test',cpf:'52998224725',email:buyer.email};
+  let email;
+  const deps={db,rate:async()=>{},readMember:async()=>({active:true,expiresAt:Date.now()+60000}),auth:async()=>({...seller,emailVerified:true}),async fetcher(url,init){
+    assert.equal(url,'https://api.resend.com/emails');
+    email=JSON.parse(init.body);
+    return new Response(null,{status:200});
+  }};
+  function post(path,body,settings=env,customDeps=deps) {
+    return marketHandle(new Request('https://worker.test/market/withdraw'+path,{method:'POST',body:JSON.stringify(body)}),settings,customDeps);
+  }
+  assert.equal((await post('/code',input,{})).status,404);
+  assert.equal((await post('',input,{WITHDRAWAL_EMAIL_ENABLED:'true'})).status,503);
+  assert.equal((await post('/code',input,env,{...deps,auth:async()=>seller})).status,403);
+  assert.equal((await post('',input)).status,403);
+  const issued=await post('/code',input);
+  assert.equal(issued.status,200);
+  const {challengeId}=await issued.json();
+  assert.deepEqual(email.to,[seller.email]);
+  assert.ok(!email.text.includes(input.cpf)&&!email.text.includes(input.pixKey));
+  assert.equal((await post('/code',input)).status,429);
+  const code=email.text.match(/\b\d{6}\b/)[0], confirmed={...input,challengeId,code};
+  assert.equal((await post('',{...confirmed,pixKey:'outro@example.test'})).status,403);
+  assert.equal((await post('',{...confirmed,amount:4})).status,403);
+  assert.equal((await db.get('financialWallets/seller')).data.secureSaldoCents,2000);
+  const results=await Promise.all([post('',confirmed),post('',confirmed)]);
+  assert.deepEqual(results.map(response=>response.status).sort(),[200,409]);
+  assert.equal((await db.get('financialWallets/seller')).data.secureSaldoCents,1700);
+  assert.equal((await db.get('withdrawalChallenges/seller')).data.digest,'');
+  assert.equal((await post('',input)).status,200);
+  assert.equal((await post('',{...input,mode:'turbo'})).status,200);
+  const challengeDoc=await db.get('withdrawalChallenges/seller');
+  await db.commit([{doc:challengeDoc,patch:{verifiedDay:'2000-01-01'}}]);
+  assert.equal((await post('',{...input,mode:'turbo'})).status,403);
 });
 test('Comprador e vendedor não conseguem aprovar Pix ou concluir pedido não pago',async()=>{
   const db=dbWithOrder();
