@@ -34,18 +34,24 @@
     return value.replace(/^(\d{5})(\d+)/,'$1-$2');
   }
 
-  function formState(form,values) {
+  function formState(form,values,locked=false) {
     for (const [key,value] of Object.entries(values || {})) {
-      const field = key === 'cpfMasked' ? cpf : form.elements[key];
+      if (key === 'cpfMasked') continue;
+      const field = form.elements[key];
       if (field && typeof value === 'string') field.value = key === 'cep' ? formatCep(value) : value;
     }
-    form.querySelector('fieldset').disabled = Boolean(values) || !firebase.auth().currentUser?.emailVerified;
-    form.querySelector('button').hidden = Boolean(values);
+    if (form === personal) {
+      cpf.placeholder = values?.cpfMasked || '000.000.000-00';
+      cpf.value = locked ? values?.cpfMasked || '' : '';
+      cpf.required = !values?.cpfMasked;
+    }
+    form.querySelector('fieldset').disabled = locked || !firebase.auth().currentUser?.emailVerified;
+    form.querySelector('button').hidden = locked;
   }
 
-  async function open() {
+  async function open(refresh=false) {
     const user = firebase.auth().currentUser;
-    if (!user || loading || loaded) return;
+    if (!user || loading || (loaded&&!refresh)) return;
     loading = true;
     const version = revision;
     for (const id of ['sellerPersonalStatus','sellerAddressStatus']) status(id,'Consultando dados…');
@@ -53,11 +59,12 @@
       const data = await api('');
       if (version !== revision) return;
       loaded = true;
-      formState(personal,data.personal);
-      formState(address,data.address);
-      const emailNote = user.emailVerified ? '' : 'Confirme seu e-mail na Central de Verificações para salvar.';
-      status('sellerPersonalStatus',data.personal ? 'Dados pessoais salvos.' : emailNote);
-      status('sellerAddressStatus',data.address ? 'Endereço salvo.' : emailNote);
+      formState(personal,data.personal,data.locked);
+      formState(address,data.address,data.locked);
+      const note = data.locked ? (data.status==='approved'?'Dados bloqueados após a aprovação.':'Dados bloqueados durante a análise.') :
+        user.emailVerified ? '' : 'Confirme seu e-mail na Central de Verificações para salvar.';
+      status('sellerPersonalStatus',note || (data.personal ? 'Rascunho salvo. Deixe o CPF em branco para manter o número atual.' : ''));
+      status('sellerAddressStatus',note || (data.address ? 'Rascunho salvo.' : ''));
     } catch (error) {
       if (version !== revision) return;
       const text = 'Não foi possível carregar os dados. Abra esta aba novamente para tentar.';
@@ -94,8 +101,8 @@
       }
     };
   }
-  bindSave(personal,'personal','sellerPersonalStatus','Dados pessoais salvos.');
-  bindSave(address,'address','sellerAddressStatus','Endereço salvo.');
+  bindSave(personal,'personal','sellerPersonalStatus','Rascunho salvo. Deixe o CPF em branco para manter o número atual.');
+  bindSave(address,'address','sellerAddressStatus','Rascunho salvo.');
 
   cpf.oninput = () => {
     const digits = cpf.value.replace(/\D/g,'').slice(0,11);
@@ -143,6 +150,8 @@
     clearTimeout(cepTimer);
     lastCep = '';
     autoFilled.clear();
+    cpf.required = true;
+    cpf.placeholder = '000.000.000-00';
     for (const form of [personal,address]) {
       form.reset();
       form.querySelector('fieldset').disabled = true;
@@ -151,5 +160,5 @@
     for (const id of ['sellerPersonalStatus','sellerAddressStatus','sellerCepStatus']) status(id,'');
     if (user && location.hash === '#dados') open();
   });
-  window.ZuhStoreAccountData = {open};
+  window.ZuhStoreAccountData = {open:() => open(true)};
 })();

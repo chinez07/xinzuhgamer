@@ -51,7 +51,7 @@ test('Submitting the three identity photos shows progress and closes the form fo
  let finishUpload,body,status='not_started';
  const upload=new Promise(resolve=>{finishUpload=resolve;});
  const f=await settings({verified:true,identityApi:async(route,input)=>{
-  if(route.endsWith('/status'))return {available:true,mode:'manual',noticeVersion:3,status};
+  if(route.endsWith('/status'))return {available:true,mode:'manual',noticeVersion:4,accountDataReady:true,status};
   body=input;
   return upload;
  }});
@@ -62,7 +62,7 @@ test('Submitting the three identity photos shows progress and closes the form fo
  assert.equal(f.element('sellerIdentitySubmit').textContent,'Enviando…');
  assert.equal(f.element('sellerIdentityDocumentBack').disabled,true);
  await new Promise(resolve=>setImmediate(resolve));
- assert.deepEqual(JSON.parse(JSON.stringify(body)),{document:'AAA=',documentBack:'AAA=',selfie:'AAA=',noticeVersion:3});
+ assert.deepEqual(JSON.parse(JSON.stringify(body)),{document:'AAA=',documentBack:'AAA=',selfie:'AAA=',noticeVersion:4});
  finishUpload({available:true,mode:'manual',status:'in_review'});
  await sending;
  assert.equal(f.element('sellerIdentityStatus').textContent,'Em análise');
@@ -74,6 +74,13 @@ test('Submitting the three identity photos shows progress and closes the form fo
  assert.equal(f.element('sellerIdentityStatus').textContent,'Aprovada');
  assert.equal(f.element('sellerIdentityForm').hidden,true);
  assert.equal(f.element('sellerIdentityStart').hidden,true);
+});
+test('The document form points to Meus dados until the personal and address drafts are complete',async()=>{
+ const f=await settings({verified:true,identityApi:async()=>({
+  available:true,mode:'manual',noticeVersion:4,status:'not_started',accountDataReady:false
+ })});
+ assert.equal(f.element('sellerIdentityStart').hidden,true);
+ assert.equal(f.element('sellerIdentityDataLink').hidden,false);
 });
 test('Google-only accounts never receive an email/password change form',async()=>{
  const f=await settings({google:true});assert.equal(f.element('sellerPasswordCard').hidden,true);assert.equal(f.element('sellerGoogleSecurity').hidden,false);await f.trigger('sellerPasswordForm','submit');assert.equal(f.passwords.length,0);

@@ -1,10 +1,13 @@
+import {identityCrypt} from './private-encryption.mjs';
+import {prepareAccountReview,completeAccountReview,readAccountReview} from './account-data.mjs';
+
 export const identityReviewerUid='cQaqR7WBJVZGodL23p6Csi7vrEn2';
 export const identityReviewerRole='identity';
 const reviewLifetime=7*86400000;
 // Three encrypted JPEG strings must fit into one Firestore document.
 const maxPhotoBytes=240*1024;
 const manualPhotoFields=['document','documentBack','selfie'];
-const manualNoticeVersion=3;
+const manualNoticeVersion=4;
 export const manualIdentityRequestLimit=manualPhotoFields.length*Math.ceil(maxPhotoBytes/3)*4+200;
 
 function manualError(message,status=400) {
@@ -50,26 +53,6 @@ async function manualKey(env) {
   return crypto.subtle.importKey('raw',bytes,'AES-GCM',false,['encrypt','decrypt']);
 }
 
-function identityBase64(bytes) {
-  let binary='';
-  for(let offset=0;offset<bytes.length;offset+=8192)binary+=String.fromCharCode(...bytes.subarray(offset,offset+8192));
-  return btoa(binary);
-}
-
-export async function identityCrypt(key,context,input,encrypt) {
-  const bytes=encrypt?input:Uint8Array.from(atob(input),char=>char.charCodeAt(0));
-  const iv=encrypt?crypto.getRandomValues(new Uint8Array(12)):bytes.slice(0,12);
-  const method=encrypt?'encrypt':'decrypt';
-  const result=new Uint8Array(await crypto.subtle[method](
-    {name:'AES-GCM',iv,additionalData:new TextEncoder().encode(context)},key,encrypt?bytes:bytes.slice(12)
-  ));
-  if(!encrypt)return identityBase64(result);
-  const output=new Uint8Array(12+result.length);
-  output.set(iv);
-  output.set(result,12);
-  return identityBase64(output);
-}
-
 async function manualCommit(db,changes) {
   try{await db.commit(changes);}
   catch(error){if(error.conflict)manualError('A solicitação mudou. Atualize a página.',409);throw error;}
@@ -91,6 +74,8 @@ async function finishManualReview(db,review,decision,reason,actorUid) {
   await manualCommit(db,[
     {doc:review,patch:{document:'',documentBack:'',selfie:'',expiresAtMs:0,status:decision,updatedAtMs}},
     ...(matches?[{doc:state,patch:{status:decision,reason,updatedAtMs}}]:[]),
+    ...(matches&&review.data.noticeVersion===manualNoticeVersion?
+      await completeAccountReview(db,uid,review.data.requestId,decision):[]),
     await manualAudit(db,uid,actorUid,decision,review.data.requestId)
   ]);
 }
@@ -114,7 +99,10 @@ export async function manualIdentity(db,user,env,request,path) {
   const method=request.method;
   if(path==='/market/identity/status'&&method==='GET') {
     const {data}=await db.get('identityVerifications/'+user.uid);
-    return {available:enabled&&await cleanupReady(db),canSubmit:user.uid!==identityReviewerUid,mode:'manual',
+    const canSubmit=user.uid!==identityReviewerUid;
+    const account=canSubmit&&!['approved','in_review'].includes(data?.status)?
+      (await db.get('accountPrivate/'+user.uid)).data:null;
+    return {available:enabled&&await cleanupReady(db),canSubmit,accountDataReady:!!(account?.personal&&account?.address),mode:'manual',
       noticeVersion:manualNoticeVersion,status:data?.status==='pending'?'not_started':data?.status||'not_started',
       reason:data?.status==='rejected'&&data.provider==='manual'?data.reason||'':''};
   }
@@ -126,9 +114,10 @@ export async function manualIdentity(db,user,env,request,path) {
     const state=await db.get('identityVerifications/'+user.uid);
     if(['approved','in_review'].includes(state.data?.status))manualError('Já existe uma verificação para esta conta.',409);
     const input=await manualBody(request,manualIdentityRequestLimit);
-    if(input?.noticeVersion!==manualNoticeVersion)manualError('Atualize a página e leia o aviso sobre as três fotos antes de enviar.');
+    if(input?.noticeVersion!==manualNoticeVersion)manualError('Atualize a página e leia o aviso sobre os dados e as fotos antes de enviar.');
     if(manualPhotoFields.some(field=>!input[field]))manualError('Envie a frente e o verso da identidade e uma selfie.');
     const key=await manualKey(env),requestId=crypto.randomUUID();
+    const accountChanges=await prepareAccountReview(db,env,user.uid,requestId);
     const photos=Object.fromEntries(await Promise.all(manualPhotoFields.map(async field=>
       [field,await identityCrypt(key,user.uid+':'+requestId+':'+field,jpegBytes(input[field]),true)]
     )));
@@ -136,7 +125,8 @@ export async function manualIdentity(db,user,env,request,path) {
     const createdAtMs=Date.now();
     await manualCommit(db,[
       {doc:review,patch:{...photos,requestId,createdAtMs,expiresAtMs:createdAtMs+reviewLifetime,status:'in_review',noticeVersion:input.noticeVersion,viewedBy:''}},
-      {doc:state,patch:{provider:'manual',status:'in_review',requestId,reason:'',updatedAtMs:createdAtMs}}
+      {doc:state,patch:{provider:'manual',status:'in_review',requestId,reason:'',updatedAtMs:createdAtMs}},
+      ...accountChanges
     ]);
     return {available:true,mode:'manual',status:'in_review'};
   }
@@ -147,7 +137,7 @@ export async function manualIdentity(db,user,env,request,path) {
   }
   if(path==='/market/identity/queue'&&method==='GET') {
     const rows=await db.manualIdentityQueue(Date.now());
-    return {reviews:rows.filter(({path,data})=>(owner||[2,3].includes(data.noticeVersion))&&path!=='identityManual/'+user.uid)
+    return {reviews:rows.filter(({path,data})=>(owner||[2,3,4].includes(data.noticeVersion))&&path!=='identityManual/'+user.uid)
       .map(({path,data})=>({uid:path.split('/').at(-1),requestId:data.requestId,createdAtMs:data.createdAtMs}))};
   }
   if(!['/market/identity/photos','/market/identity/decision'].includes(path)||method!=='POST')manualError('Rota não encontrada.',404);
@@ -157,18 +147,19 @@ export async function manualIdentity(db,user,env,request,path) {
   const review=await db.get('identityManual/'+uid);
   if(review.data?.status!=='in_review'||review.data.expiresAtMs<=Date.now()||
      review.data.requestId!==body.requestId)manualError('A solicitação está indisponível.',409);
-  if(!owner&&![2,3].includes(review.data.noticeVersion))manualError('Esta solicitação só pode ser revisada pelo proprietário.',403);
+  if(!owner&&![2,3,4].includes(review.data.noticeVersion))manualError('Esta solicitação só pode ser revisada pelo proprietário.',403);
   if(path==='/market/identity/photos') {
     const key=await manualKey(env);
-    const fields=review.data.noticeVersion===manualNoticeVersion?manualPhotoFields:['document','selfie'];
+    const fields=[3,4].includes(review.data.noticeVersion)?manualPhotoFields:['document','selfie'];
     const photos=Object.fromEntries(await Promise.all(fields.map(async field=>
       [field,await identityCrypt(key,uid+':'+body.requestId+':'+field,review.data[field],false)]
     )));
+    const account=review.data.noticeVersion===manualNoticeVersion?await readAccountReview(db,env,uid,body.requestId):null;
     await manualCommit(db,[
       {doc:review,patch:{viewedBy:user.uid}},
       await manualAudit(db,uid,user.uid,'viewed',body.requestId)
     ]);
-    return {...photos,...(fields===manualPhotoFields?{noticeVersion:manualNoticeVersion}:{})};
+    return {...photos,...(fields===manualPhotoFields?{noticeVersion:review.data.noticeVersion}:{}),...(account?{account}:{})};
   }
   const reason=typeof body.reason==='string'?body.reason.trim():'';
   if(review.data.viewedBy!==user.uid)manualError('Abra as fotos antes de decidir.',409);

@@ -58,6 +58,14 @@
 .staff .identity-photos img { height: auto; max-height: 650px; }
 .staff .identity-photos figure { margin: 0; }
 .staff .identity-photos figcaption { padding-block: 6px; color: var(--muted); }
+.identity-account-details dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0,1fr);
+  gap: 6px 12px;
+  margin-block: 12px;
+}
+.identity-account-details dt { font-weight: 700; }
+.identity-account-details dd { margin: 0; overflow-wrap: anywhere; }
 
 .staff-chat-thread {
   margin-block: 16px;

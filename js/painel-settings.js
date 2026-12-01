@@ -28,7 +28,10 @@
     verificationTag('sellerIdentityStatus',view[0],status==='approved');
     el('sellerIdentityNote').textContent=view[1];
     var button=el('sellerIdentityStart');
-    button.hidden=!result.available||result.canSubmit===false||result.mode!=='manual'||identityNoticeVersion!==3||!user.emailVerified||!['not_started','rejected','expired'].includes(status);
+    const eligible=result.available&&result.canSubmit!==false&&result.mode==='manual'&&identityNoticeVersion===4&&
+      user.emailVerified&&['not_started','rejected','expired'].includes(status);
+    el('sellerIdentityDataLink').hidden=!eligible||result.accountDataReady===true;
+    button.hidden=!eligible||result.accountDataReady!==true;
     if(button.hidden)clearIdentityForm();
     if(status==='in_review')watchIdentity(user);
     else {
@@ -84,6 +87,7 @@
     const current=()=>same(uid,version)&&request===identityRequest&&!identitySending;
     verificationTag('sellerIdentityStatus','Consultando…',false);
     el('sellerIdentityStart').hidden=true;
+    el('sellerIdentityDataLink').hidden=true;
     el('sellerIdentityNote').textContent='';
     var continueLink=el('sellerVerificationContinue');
     var publishNote=el('sellerPublishRequirements');
@@ -123,7 +127,7 @@
   el('sellerIdentityForm').addEventListener('submit',async function(event){
     event.preventDefault();
     var user=me(), version=revision, noticeVersion=identityNoticeVersion;
-    if(!user?.emailVerified||noticeVersion!==3||!el('sellerIdentityNotice').checked||identitySending||this.hidden)return;
+    if(!user?.emailVerified||noticeVersion!==4||!el('sellerIdentityNotice').checked||identitySending||this.hidden)return;
     identityRequest++;
     message('sellerIdentityFeedback','');
     setIdentitySending(true);
@@ -237,6 +241,7 @@
     setIdentitySending(false);
     clearIdentityForm();
     el('sellerIdentityStart').hidden=true; el('sellerIdentityStart').disabled=false;
+    el('sellerIdentityDataLink').hidden=true;
     ['sellerDataName','sellerDataEmail','sellerDataBio','sellerAccountUid','sellerNewPassword','sellerConfirmPassword'].forEach(function (id) {el(id).value = '';});
     ['sellerDataMessage','sellerUidMessage','sellerVerificationMessage','sellerPasswordMessage','sellerIdentityFeedback'].forEach(function (id) {message(id,'');});
     el('sellerCopyUid').disabled = true;

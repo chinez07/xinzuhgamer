@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {accountData,accountLookupCep} from '../workers/account-data.mjs';
+import {accountData,accountLookupCep,prepareAccountReview,completeAccountReview} from '../workers/account-data.mjs';
 import {marketHandle} from '../workers/market-core.mjs';
 
 const env={MANUAL_IDENTITY_KEY:Buffer.alloc(32,7).toString('base64')};
@@ -23,22 +23,31 @@ function database() {
 
 test('A CPF claim is atomic across accounts and a successful retry preserves the saved data',async()=>{
   const db=database();
+  await Promise.all([alice,bob].flatMap(user=>[
+    accountData(db,env,user,'personal',personal),accountData(db,env,user,'address',address)
+  ]));
   const outcomes=await Promise.allSettled([
-    accountData(db,env,alice,'personal',personal),
-    accountData(db,env,bob,'personal',{...personal,cpf:'52998224725'})
+    prepareAccountReview(db,env,alice.uid,'review-alice').then(db.commit),
+    prepareAccountReview(db,env,bob.uid,'review-bob').then(db.commit)
   ]);
   assert.equal(outcomes.filter(r=>r.status==='fulfilled').length,1);
-  assert.equal(outcomes.find(r=>r.status==='rejected').reason.status,409);
+  assert.ok(outcomes.find(r=>r.status==='rejected').reason.conflict||
+    outcomes.find(r=>r.status==='rejected').reason.status===409);
   const winner=outcomes[0].status==='fulfilled'?alice:bob;
   const loser=winner===alice?bob:alice;
-  const reply=await accountData(db,env,winner,'personal',personal);
+  const reply=await accountData(db,env,winner,'read');
   assert.deepEqual(reply.personal,{name:personal.name,birthDate:personal.birthDate,cpfMasked:'***.***.***-25'});
   await assert.rejects(accountData(db,env,winner,'personal',{...personal,name:'Outro nome'}),{status:409});
-  assert.deepEqual(await accountData(db,env,loser,'read'),{personal:null,address:null});
+  assert.equal((await accountData(db,env,loser,'read')).locked,false);
+  await assert.rejects(prepareAccountReview(db,env,loser.uid,'another-request'),{status:409});
   const stored=JSON.stringify([...db.rows]);
   assert.ok(!stored.includes('52998224725'));
   assert.ok(!stored.includes(personal.name));
   assert.equal([...db.rows.keys()].filter(path=>path.startsWith('accountCpfClaims/')).length,1);
+  await db.commit(await completeAccountReview(db,winner.uid,'review-'+winner.uid,'rejected'));
+  await accountData(db,env,winner,'personal',{...personal,name:'Nome corrigido',cpf:''});
+  assert.equal((await accountData(db,env,winner,'read')).personal.name,'Nome corrigido');
+  await db.commit(await prepareAccountReview(db,env,loser.uid,'review-new'));
 });
 
 test('Address and personal data can be saved independently and require valid server-side fields',async()=>{
@@ -75,5 +84,5 @@ test('The account route uses the session UID and prevents unverified accounts fr
   assert.ok(!db.rows.has('accountPrivate/bob'));
   const read=await marketHandle(new Request('https://test/market/account-data?uid=alice'),env,{...options,auth:async()=>bob});
   assert.equal(read.headers.get('Cache-Control'),'no-store');
-  assert.deepEqual(await read.json(),{personal:null,address:null});
+  assert.deepEqual(await read.json(),{personal:null,address:null,status:'not_started',locked:false});
 });

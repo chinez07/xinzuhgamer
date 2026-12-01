@@ -2,13 +2,21 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {identityReviewerUid,manualIdentity,purgeManualIdentity} from '../workers/manual-identity.mjs';
 import {staffOperations} from '../workers/staff-operations.mjs';
+import {accountData} from '../workers/account-data.mjs';
 
 const owner={uid:identityReviewerUid,emailVerified:true};
 const seller={uid:'seller',emailVerified:true};
 const support={uid:'supporter',emailVerified:true};
 const env={MANUAL_IDENTITY_ENABLED:'true',MANUAL_IDENTITY_KEY:Buffer.alloc(32,4).toString('base64')};
 const photo=Buffer.from([255,216,255,224,1,255,217]).toString('base64');
-const currentPhotos={document:photo,documentBack:photo,selfie:photo,noticeVersion:3};
+const currentPhotos={document:photo,documentBack:photo,selfie:photo,noticeVersion:4};
+const privateAddress={cep:'01001000',street:'Rua de teste',number:'1',complement:'',district:'Centro',city:'São Paulo',state:'SP',country:'Brasil'};
+async function draft(db,user,cpf='52998224725'){
+  const personal={name:'Pessoa de teste',cpf,birthDate:'1990-02-28'};
+  await accountData(db,env,user,'personal',personal);
+  await accountData(db,env,user,'address',privateAddress);
+  return {personal,address:privateAddress};
+}
 
 function dataStore(initial={}) {
   const entries=new Map(Object.entries({'identityOps/cleanup':{lastSuccessAtMs:Date.now()},...initial}));
@@ -145,6 +153,9 @@ test('identity reviewers can decide only notified sellers’ submissions while t
   await assert.rejects(staff(db,reviewer,'moderation'),{status:403});
   await assert.rejects(identity(db,{...reviewer,emailVerified:false},'queue'),{status:403});
 
+  const sellerAccount=await draft(db,seller);
+  await draft(db,reviewer,'11144477735');
+  await draft(db,olderSeller,'12345678909');
   await identity(db,seller,'submit',input);
   await identity(db,reviewer,'submit',input);
   await identity(db,olderSeller,'submit',input);
@@ -158,7 +169,7 @@ test('identity reviewers can decide only notified sellers’ submissions while t
   assert.deepEqual(await identity(db,owner,'photos',requestFor(olderSeller.uid)),{document:photo,selfie:photo});
 
   const submission=requestFor(seller.uid);
-  assert.deepEqual(await identity(db,reviewer,'photos',submission),currentPhotos);
+  assert.deepEqual(await identity(db,reviewer,'photos',submission),{...currentPhotos,account:sellerAccount});
   await staff(db,owner,'roles',{uid:reviewer.uid,roles:[]});
   await assert.rejects(identity(db,reviewer,'decision',{...submission,decision:'approved'}),{status:403});
   await assert.rejects(identity(db,reviewer,'photos',submission),{status:403});
@@ -173,8 +184,10 @@ test('manual review is disabled by default, encrypts uploads and deletes photos 
   const input=currentPhotos;
   await assert.rejects(identity(db,seller,'submit',input,{}),{status:503});
   await assert.rejects(identity(db,{...seller,emailVerified:false},'submit',input),{status:403});
+  await assert.rejects(identity(db,seller,'submit',input),/Salve os dados pessoais/);
+  const sellerAccount=await draft(db,seller);
   await assert.rejects(identity(db,seller,'submit',{...input,document:'not an image'}),{status:400});
-  await assert.rejects(identity(db,seller,'submit',{document:photo,selfie:photo,noticeVersion:3}),/frente e o verso/);
+  await assert.rejects(identity(db,seller,'submit',{document:photo,selfie:photo,noticeVersion:4}),/frente e o verso/);
   await assert.rejects(identity(db,seller,'submit',{document:photo,selfie:photo,noticeVersion:2}),{status:400});
   await identity(db,seller,'submit',input);
   await assert.rejects(identity(db,seller,'submit',input),{status:409});
@@ -187,10 +200,12 @@ test('manual review is disabled by default, encrypts uploads and deletes photos 
   await assert.rejects(identity(db,seller,'photos',item),{status:403});
   await assert.rejects(identity(db,support,'decision',{...item,decision:'approved'}),{status:403});
   await assert.rejects(identity(db,owner,'decision',{...item,decision:'approved'}),{status:409});
-  assert.deepEqual(await identity(db,owner,'photos',item),currentPhotos);
+  assert.deepEqual(await identity(db,owner,'photos',item),{...currentPhotos,account:sellerAccount});
+  await assert.rejects(accountData(db,env,seller,'address',privateAddress),{status:409});
   await identity(db,owner,'decision',{...item,decision:'approved'});
   assert.equal((await identity(db,seller,'status')).status,'approved');
   await assert.rejects(identity(db,seller,'submit',input),{status:409});
+  await assert.rejects(accountData(db,env,seller,'personal',sellerAccount.personal),{status:409});
   assert.equal(db.entries.get('identityManual/seller').document,'');
   assert.equal(db.entries.get('identityManual/seller').selfie,'');
   assert.equal(db.entries.get('identityManual/seller').documentBack,'');
@@ -200,6 +215,7 @@ test('manual review is disabled by default, encrypts uploads and deletes photos 
 
 test('expired photos cannot be viewed and are cleared without approving the seller',async () => {
   const db=dataStore();
+  await draft(db,seller);
   await identity(db,seller,'submit',currentPhotos);
   const stored=db.entries.get('identityManual/seller');
   stored.expiresAtMs=Date.now()-1;

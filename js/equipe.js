@@ -227,9 +227,11 @@
         const card = node('article','');
         const files = node('div','');
         files.className = 'review-images identity-photos';
+        const accountDetails = node('div','');
+        accountDetails.className = 'identity-account-details';
         const notice = node('p','');
         notice.setAttribute('role','status');
-        const toggle = node('button','Abrir fotos');
+        const toggle = node('button','Abrir revisão');
         toggle.className = 'action';
         const decisionForm = document.createElement('form');
         decisionForm.hidden = true;
@@ -247,20 +249,21 @@
         toggle.onclick = async () => {
           if (!decisionForm.hidden) {
             files.replaceChildren();
+            accountDetails.replaceChildren();
             decisionForm.reset();
             decisionForm.hidden = true;
-            toggle.textContent = 'Abrir fotos';
+            toggle.textContent = 'Abrir revisão';
             return;
           }
           queue.querySelectorAll('article .identity-photos').forEach(group => {
             if (group !== files && !group.parentElement.querySelector('form').hidden) group.parentElement.querySelector('button').click();
           });
           toggle.disabled = true;
-          notice.textContent = 'Carregando documentos…';
+          notice.textContent = 'Carregando a revisão…';
           try {
             const photos = await api('photos',{uid,requestId},'identity');
             if (version !== identityRevision || !card.isConnected) return;
-            const fields = photos.noticeVersion === 3
+            const fields = [3,4].includes(photos.noticeVersion)
               ? [['document','Frente da identidade'],['documentBack','Verso da identidade'],['selfie','Selfie']]
               : [['document','Documento com foto'],['selfie','Selfie']];
             const images = fields.map(([field,alt]) => {
@@ -271,7 +274,20 @@
             });
             const loaded = await Promise.allSettled(images.map(image => image.decode()));
             if (version !== identityRevision || !card.isConnected) return;
-            const ready = loaded.every(result => result.status === 'fulfilled');
+            const ready = loaded.every(result => result.status === 'fulfilled') &&
+              (photos.noticeVersion !== 4 || Boolean(photos.account?.personal && photos.account?.address));
+            if (photos.account) {
+              const {personal,address} = photos.account;
+              const details = node('dl','');
+              const date = personal.birthDate.split('-').reverse().join('/');
+              const street = [address.street,address.number,address.complement].filter(Boolean).join(', ');
+              const locality = [address.district,address.city,address.state,address.cep,address.country].filter(Boolean).join(' · ');
+              for (const [label,value] of [['Nome completo',personal.name],['CPF',personal.cpf],
+                ['Nascimento',date],['Endereço',street],['Localidade',locality]]) {
+                details.append(node('dt',label),node('dd',value));
+              }
+              accountDetails.append(node('h4','Dados enviados com os documentos'),details);
+            }
             images.forEach((image,index) => {
               if (loaded[index].status !== 'fulfilled') return;
               const figure = document.createElement('figure');
@@ -279,10 +295,10 @@
               files.append(figure);
             });
             decisionForm.querySelector('[value=approved]').disabled = !ready;
-            toggle.textContent = 'Ocultar fotos';
+            toggle.textContent = 'Ocultar revisão';
             decisionForm.hidden = false;
-            notice.textContent = ready ? 'Confira a legibilidade do documento e se o rosto corresponde à selfie.' :
-              'Uma das fotos não abriu. Reprove o envio e peça uma nova imagem.';
+            notice.textContent = ready ? 'Confira as fotos e compare os dados enviados com o documento.' :
+              'A revisão está incompleta. Reprove o envio e explique o que deve ser corrigido.';
           } catch (error) {
             notice.textContent = publicErrorMessage(error);
           } finally {
@@ -307,7 +323,7 @@
             buttons.forEach(button => button.disabled = false);
           }
         };
-        card.append(node('h3',uid),node('p',new Date(createdAtMs).toLocaleString('pt-BR')),toggle,files,notice,decisionForm);
+        card.append(node('h3',uid),node('p',new Date(createdAtMs).toLocaleString('pt-BR')),toggle,accountDetails,files,notice,decisionForm);
         queue.append(card);
       }
     } catch (error) {

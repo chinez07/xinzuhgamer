@@ -1560,7 +1560,7 @@ img { max-width: 100%; display: block; }
         <div class="seller-settings-card"><form id="sellerDataForm" class="seller-settings-form"><label>Nome de usuário<input id="sellerDataName" type="text" autocomplete="nickname" minlength="1" maxlength="60" required></label><label>E-mail da conta<input id="sellerDataEmail" type="email" disabled></label><p class="seller-settings-note">O e-mail é o identificador usado para entrar na sua conta.</p><label>Biografia<textarea id="sellerDataBio" maxlength="1000" rows="5" placeholder="Conte um pouco sobre você e sua loja."></textarea></label><button class="btn btn-primary" id="sellerDataSave" type="submit" disabled>Salvar meus dados</button></form><p id="sellerDataMessage" class="seller-settings-message" role="status" aria-live="polite"></p></div>
         <div class="seller-settings-card">
           <h2>Dados pessoais</h2>
-          <p class="seller-settings-note">Use seu nome completo, CPF e data de nascimento. Cada CPF pode ser vinculado a uma única conta. Confira os dados antes de salvar. Para pedir uma correção, use o <a href="/suporte">Suporte</a>.</p>
+          <p class="seller-settings-note">Use seu nome completo, CPF e data de nascimento. Cada CPF pode ser vinculado a uma única conta. Os dados salvos serão revisados com suas fotos e ficam bloqueados durante a análise e depois da aprovação.</p>
           <form id="sellerPersonalForm" class="seller-settings-form">
             <fieldset class="seller-private-fields" disabled>
               <label class="seller-private-wide">Nome completo<input name="name" type="text" autocomplete="name" maxlength="120" required></label>
@@ -1573,7 +1573,7 @@ img { max-width: 100%; display: block; }
         </div>
         <div class="seller-settings-card">
           <h2>Endereço</h2>
-          <p class="seller-settings-note">Digite o CEP para consultar o endereço. Complete os campos que ficarem vazios e confira antes de salvar. Para pedir uma correção, use o <a href="/suporte">Suporte</a>.</p>
+          <p class="seller-settings-note">Digite o CEP, complete os campos que ficarem vazios e confira antes de salvar. O endereço salvo será revisado junto com os dados pessoais e as fotos.</p>
           <form id="sellerAddressForm" class="seller-settings-form">
             <fieldset class="seller-private-fields" disabled>
               <label class="seller-private-wide">CEP<input name="cep" type="text" inputmode="numeric" autocomplete="postal-code" maxlength="9" pattern="[0-9]{5}-?[0-9]{3}" placeholder="00000-000" aria-describedby="sellerCepStatus" required></label>
@@ -1605,14 +1605,15 @@ img { max-width: 100%; display: block; }
         <div class="seller-settings-card">
           <div class="seller-settings-status-row"><h2>Identidade e documentos</h2><span id="sellerIdentityStatus" class="seller-settings-tag">Consultando…</span></div>
           <p id="sellerIdentityNote" class="seller-settings-note" role="status"></p>
+          <a id="sellerIdentityDataLink" href="#dados" data-panel="dados" hidden>Preencher dados pessoais e endereço</a>
           <button class="btn btn-outline" type="button" id="sellerIdentityStart" aria-expanded="false" aria-controls="sellerIdentityForm" hidden>Verificar com documento e selfie</button>
           <form id="sellerIdentityForm" class="seller-settings-form" hidden>
             <p class="seller-settings-note">Envie três fotos. Use seu RG ou sua Carteira de Identidade Nacional (CIN). Fotografe a frente e o verso do mesmo documento, com os quatro cantos e os dados visíveis, sem cortes ou reflexos. Tire também uma selfie recente, de frente, com o rosto bem iluminado e sem filtro. Use JPG, PNG ou WebP, com até 15 MB por foto.</p>
             <label>Identidade (RG ou CIN) — frente<input type="file" id="sellerIdentityDocument" accept="image/jpeg,image/png,image/webp" required></label>
             <label>Identidade (RG ou CIN) — verso<input type="file" id="sellerIdentityDocumentBack" accept="image/jpeg,image/png,image/webp" required></label>
             <label>Selfie com o rosto visível<input type="file" id="sellerIdentitySelfie" accept="image/jpeg,image/png,image/webp" required></label>
-            <p class="seller-settings-note">O proprietário ou uma pessoa autorizada para verificação de identidade poderá revisar as fotos. A loja apaga as fotos após a decisão ou após o prazo de análise de sete dias e mantém o resultado e o registro de acesso. <a href="/privacidade">Política de privacidade</a></p>
-            <p><label for="sellerIdentityNotice">Li o aviso sobre o uso das fotos.</label> <input type="checkbox" id="sellerIdentityNotice" required></p>
+            <p class="seller-settings-note">Seu nome completo, CPF, nascimento e endereço salvos em Meus dados serão enviados com as fotos para o proprietário ou uma pessoa autorizada para verificação de identidade. A loja apaga as fotos após a decisão ou o prazo de análise de sete dias. Os dados cadastrais continuam armazenados com o resultado e o registro de acesso. <a href="/privacidade">Política de privacidade</a></p>
+            <p><label for="sellerIdentityNotice">Li o aviso sobre o uso dos dados e das fotos.</label> <input type="checkbox" id="sellerIdentityNotice" required></p>
             <button class="btn btn-outline" id="sellerIdentitySubmit" type="submit">Enviar para revisão</button>
           </form>
           <p id="sellerIdentityFeedback" class="seller-settings-message" role="status"></p>
@@ -1639,8 +1640,8 @@ img { max-width: 100%; display: block; }
   <script src="/js/staff-access-link.js?v=3"></script>
   <script src="js/photos.js?v=graphite-2"></script>
   <script src="js/notificacoes.js"></script>
-  <script src="/js/account-data.js?v=1"></script>
-  <script src="js/painel-settings.js?v=account-data-1"></script>
+  <script src="/js/account-data.js?v=review-1"></script>
+  <script src="js/painel-settings.js?v=account-review-1"></script>
   <script>
   (function () {
     function msg(text, type) {
