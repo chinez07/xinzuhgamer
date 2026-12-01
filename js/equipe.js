@@ -3,6 +3,7 @@
   const node = (tag, text) => Object.assign(document.createElement(tag), {textContent:text});
   const status = el('staffStatus');
   const roleForm = el('staffRoleForm');
+  el('staffLogin').href = '/login?' + new URLSearchParams({redirect:location.pathname + location.search});
   const roleNames = {support:'Suporte',moderation:'Moderação de anúncios',identity:'Verificação de identidade',chatReview:'Moderação de chat'};
   let revision = 0;
   let ownerAccess = false;

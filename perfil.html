@@ -160,8 +160,8 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
       const uid = (params.get('uid') || '').trim();
       let name = params.get('name') || 'Vendedor';
       const page = document.getElementById('page');
-      if (!uid && !name) {
-        page.innerHTML = '<p class="empty">Perfil não encontrado.</p>';
+      if (!/^[A-Za-z0-9_-]{1,128}$/.test(uid)) {
+        page.innerHTML = '<p class="empty">Perfil não encontrado. <a href="/anuncios">Ver anúncios</a></p>';
         return;
       }
       let photo = '';
@@ -406,7 +406,7 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
         (ads.length
           ? '<div class="grid">' + ads.map(function (a) {
               const img = a.cover
-                ? '<img src="' + a.cover + '" alt="">'
+                ? '<img src="' + esc(a.cover) + '" alt="">'
                 : '<i class="fas fa-gamepad" style="color:#fff;opacity:.5"></i>';
               return '<a class="product-card" href="anuncio.html?id=' + encodeURIComponent(a.id) + '">' +
                 '<div class="product-img">' + img + '</div>' +
