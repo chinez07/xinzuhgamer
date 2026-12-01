@@ -771,6 +771,12 @@ const staffOwnerUid=identityReviewerUid;
 const staffRoles=['support','moderation',identityReviewerRole,'chatReview'];
 const staffIdentifier=/^[A-Za-z0-9_-]{1,128}$/;
 
+async function publicStaffRoles(db,uid) {
+  if(uid===staffOwnerUid)return ['owner'];
+  const {data}=await db.get('staffAccess/'+uid);
+  return staffRoles.filter(role=>Array.isArray(data?.roles)&&data.roles.includes(role));
+}
+
 function staffError(message,status=403) {
   throw Object.assign(new Error(message),{status});
 }
@@ -1278,7 +1284,12 @@ async function marketHandle(request,env,dependencies={}) {
     }
     if(request.method==='GET'&&['/market/public-profile','/market/public-profiles'].includes(path)) {
       await (dependencies.rate||marketRate)(env,'public-profile:'+(request.headers.get('CF-Connecting-IP')||'anonymous'),120);
-      if(path==='/market/public-profile'){const uid=marketId(url.searchParams.get('uid')),doc=await db.get('profiles/'+uid);return reply({profile:doc.data?marketPublicProfile(uid,doc.data):null});}
+      if(path==='/market/public-profile'){
+        const uid=marketId(url.searchParams.get('uid')),doc=await db.get('profiles/'+uid);
+        if(!doc.data)return reply({profile:null});
+        const profile=marketPublicProfile(uid,doc.data),roles=await publicStaffRoles(db,uid);
+        return reply({profile:roles.length?{...profile,staffRoles:roles}:profile});
+      }
       const page=await db.list('profiles',80);return reply({profiles:page.documents.map(doc=>marketPublicProfile(doc.path.split('/').at(-1),doc.data))});
     }
     const user=await (dependencies.auth||maxUser)(request,fetcher);

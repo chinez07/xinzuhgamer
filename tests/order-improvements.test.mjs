@@ -39,7 +39,23 @@ test('New order reports record the chat review notice from the report form',asyn
 
 // Public profile delivery must not require a login or expose the private document.
 test('Anonymous profile route returns only the public projection',async()=>{
- const {marketHandle}=await import('../workers/market-core.mjs');const db=memory({'profiles/seller':{displayName:'Loja',email:'private@example.test',experimentalBg:'private',photo:'photo'}});
+ const {marketHandle}=await import('../workers/market-core.mjs');const db=memory({'profiles/seller':{displayName:'Loja',email:'private@example.test',experimentalBg:'private',photo:'photo',staffRoles:['owner']}});
  const response=await marketHandle(new Request('https://worker.test/market/public-profile?uid=seller'),{}, {db,rate:async()=>{},auth:async()=>{throw Error('Public route should not request credentials');}});
  assert.equal(response.status,200);assert.deepEqual((await response.json()).profile,{uid:'seller',displayName:'Loja',photo:'photo'});
+});
+
+test('Public badges reflect only owner-granted roles and vanish after revocation',async()=>{
+ const {marketHandle}=await import('../workers/market-core.mjs');
+ const db=memory({'profiles/seller':{displayName:'Loja',staffRoles:['owner']},
+  ['profiles/'+admin.uid]:{displayName:'Administração'},
+  'staffAccess/seller':{roles:['support','chatReview','private-role'],updatedAtMs:123}});
+ const profile=async uid=>{
+  const response=await marketHandle(new Request('https://worker.test/market/public-profile?uid='+uid),{}, {db,rate:async()=>{}});
+  assert.equal(response.status,200);
+  return (await response.json()).profile;
+ };
+ assert.deepEqual(await profile('seller'),{uid:'seller',displayName:'Loja',staffRoles:['support','chatReview']});
+ assert.deepEqual((await profile(admin.uid)).staffRoles,['owner']);
+ db.rows.set('staffAccess/seller',{roles:[]});
+ assert.deepEqual(await profile('seller'),{uid:'seller',displayName:'Loja'});
 });

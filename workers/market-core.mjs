@@ -3,7 +3,7 @@ import {firestoreService} from './firestore-service.mjs';
 import {maxReadMember, maxUser, maxValidCPF} from './max-core.mjs';
 import {homeTrends,trendCategory} from './home-trends.mjs';
 import {manualIdentity} from './manual-identity.mjs';
-import {staffOperations} from './staff-operations.mjs';
+import {publicStaffRoles,staffOperations} from './staff-operations.mjs';
 import '../js/order-report-policy.js';
 const MARKET_RELEASE = 10*86400000;
 let marketRateReady;
@@ -359,7 +359,12 @@ export async function marketHandle(request,env,dependencies={}) {
     }
     if(request.method==='GET'&&['/market/public-profile','/market/public-profiles'].includes(path)) {
       await (dependencies.rate||marketRate)(env,'public-profile:'+(request.headers.get('CF-Connecting-IP')||'anonymous'),120);
-      if(path==='/market/public-profile'){const uid=marketId(url.searchParams.get('uid')),doc=await db.get('profiles/'+uid);return reply({profile:doc.data?marketPublicProfile(uid,doc.data):null});}
+      if(path==='/market/public-profile'){
+        const uid=marketId(url.searchParams.get('uid')),doc=await db.get('profiles/'+uid);
+        if(!doc.data)return reply({profile:null});
+        const profile=marketPublicProfile(uid,doc.data),roles=await publicStaffRoles(db,uid);
+        return reply({profile:roles.length?{...profile,staffRoles:roles}:profile});
+      }
       const page=await db.list('profiles',80);return reply({profiles:page.documents.map(doc=>marketPublicProfile(doc.path.split('/').at(-1),doc.data))});
     }
     const user=await (dependencies.auth||maxUser)(request,fetcher);

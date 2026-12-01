@@ -1560,9 +1560,7 @@ img { max-width: 100%; display: block; }
         <div class="seller-settings-card"><form id="sellerDataForm" class="seller-settings-form"><label>Nome de usuário<input id="sellerDataName" type="text" autocomplete="nickname" minlength="1" maxlength="60" required></label><label>E-mail da conta<input id="sellerDataEmail" type="email" disabled></label><p class="seller-settings-note">O e-mail é o identificador usado para entrar na sua conta.</p><label>Biografia<textarea id="sellerDataBio" maxlength="1000" rows="5" placeholder="Conte um pouco sobre você e sua loja."></textarea></label><button class="btn btn-primary" id="sellerDataSave" type="submit" disabled>Salvar meus dados</button></form><p id="sellerDataMessage" class="seller-settings-message" role="status" aria-live="polite"></p></div>
         <div class="seller-settings-card"><h2>Sua conta</h2><dl class="seller-settings-facts"><div><dt>Membro desde</dt><dd id="sellerJoined">—</dd></div><div><dt>Formas de acesso</dt><dd id="sellerProviders">Carregando…</dd></div></dl><p class="seller-settings-note">Para trocar sua foto ou acessar as demais opções da conta, abra <a href="conta.html">Minha conta</a>.</p></div>
         <div class="seller-settings-card">
-          <h2>Identificador da conta</h2>
-          <p id="sellerUidHelp" class="seller-settings-note">Compartilhe seu UID com o proprietário da ZuhStore se ele precisar atribuir um cargo à sua conta.</p>
-          <div class="seller-settings-form"><label>Seu UID<input id="sellerAccountUid" type="text" readonly aria-describedby="sellerUidHelp"></label></div>
+          <div class="seller-settings-form"><label>Seu UID<input id="sellerAccountUid" type="text" readonly></label></div>
           <div class="seller-settings-actions"><button class="btn btn-outline" id="sellerCopyUid" type="button" disabled>Copiar UID</button></div>
           <p id="sellerUidMessage" class="seller-settings-message" role="status"></p>
         </div>

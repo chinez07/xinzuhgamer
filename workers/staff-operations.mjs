@@ -7,6 +7,12 @@ const staffOwnerUid=identityReviewerUid;
 const staffRoles=['support','moderation',identityReviewerRole,'chatReview'];
 const staffIdentifier=/^[A-Za-z0-9_-]{1,128}$/;
 
+export async function publicStaffRoles(db,uid) {
+  if(uid===staffOwnerUid)return ['owner'];
+  const {data}=await db.get('staffAccess/'+uid);
+  return staffRoles.filter(role=>Array.isArray(data?.roles)&&data.roles.includes(role));
+}
+
 function staffError(message,status=403) {
   throw Object.assign(new Error(message),{status});
 }

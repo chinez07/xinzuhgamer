@@ -1,0 +1,23 @@
+.staff-badges:not([hidden]) {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-inline-start: 6px;
+  vertical-align: middle;
+}
+
+.staff-badge {
+  padding: 2px 7px;
+  border: 1px solid #4e708b;
+  border-radius: 6px;
+  background: #182b3b;
+  color: #c4e7ff;
+  font: 650 .68rem/1.35 system-ui, sans-serif;
+  white-space: normal;
+}
+
+.staff-badge-owner {
+  border-color: #95703a;
+  background: #352815;
+  color: #ffdc9c;
+}

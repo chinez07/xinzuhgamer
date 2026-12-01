@@ -3,6 +3,7 @@
  'use strict';
  const $=id=>document.getElementById(id),state={id:new URLSearchParams(location.search).get('id')||'',user:null,order:null,messages:new Map(),pending:new Map(),photos:new Map(),oldest:null,loading:false,readBusy:false,readThrough:0,image:'',unsubOrder:null,unsubMessages:null};
  const labels={aguardando_pagamento:'Aguardando pagamento',pago:'Pago',em_entrega:'Em entrega',concluido:'Concluído',cancelado:'Cancelado',expirado:'Pix expirado',reembolsado:'Reembolsado'};
+ const staffRoles=new Map();
  function toast(text){$('orderToast').textContent=text;$('orderToast').hidden=false;clearTimeout(state.toast);state.toast=setTimeout(()=>$('orderToast').hidden=true,5000);}
  function api(route,body){return window.bloxzuhMarketApi(route,body);}
  function paid(o){return o?.secureVersion===1&&o.paymentVerified===true&&['pago','em_entrega','concluido'].includes(o.status);}
@@ -50,7 +51,10 @@
    if(m.text)bubble.append(element('p',m.text));
    if(m.image&&safeImage(m.image)){const photo=element('img');photo.className='message-photo';photo.src=m.image;photo.alt='Imagem enviada por '+(m.senderName||'participante');photo.loading='lazy';photo.onclick=()=>{$('fullImage').src=m.image;$('imageDialog').showModal();};bubble.append(photo);}
    let status=m.local?(m.failed?'Falha no envio':'Enviando…'):me?((m.read||Number(m.createdAtMs)<=otherRead)?'Lida':'Enviada'):'';
-   const footer=element('footer'),name=element('span',m.senderName||'Participante');name.setAttribute('data-max-uid',m.senderUid||'');name.setAttribute('data-max-name','');footer.append(name,document.createTextNode(' · '+date.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+(status?' · '+status:'')));bubble.append(footer);
+   const footer=element('footer'),name=element('span',m.senderName||'Participante');name.setAttribute('data-max-uid',m.senderUid||'');name.setAttribute('data-max-name','');
+   const badges=element('span',undefined,'staff-badges');
+   window.renderStaffBadges(badges,staffRoles.get(m.senderUid));
+   footer.append(name,badges,document.createTextNode(' · '+date.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+(status?' · '+status:'')));bubble.append(footer);
    if(m.failed){const retry=element('button','Tentar novamente','outline');retry.type='button';retry.onclick=()=>deliver(m);bubble.append(retry);}
    const avatar=safeImage(state.photos.get(m.senderUid));if(avatar){const image=element('img');image.src=avatar;image.alt='';image.className='chat-avatar';row.append(image);}row.append(bubble);fragment.append(row);
   });
@@ -137,7 +141,31 @@
   try{const ref=firebase.firestore().collection('orders').doc(state.id),snapshot=await ref.get();if(!snapshot.exists)throw Error('Pedido não encontrado.');const o=snapshot.data();if(![o.buyerUid,o.sellerUid].includes(user.uid))throw Error('Você não tem acesso a este pedido.');
    if(matchMedia('(max-width:760px)').matches)$('summaryDetails').open=false;
    state.unsubOrder?.();state.unsubOrder=ref.onSnapshot(doc=>{if(doc.exists)updateOrder({id:doc.id,...doc.data()});},e=>toast(publicErrorMessage(e)));
-   async function presence(){if(document.visibilityState!=='visible')return;try{const p=await fsGetProfile(user.uid===o.buyerUid?o.sellerUid:o.buyerUid);$('partnerPresence').textContent=p&&isUserOnline(p)?'Online':'Offline';const photo=safeImage(p?.photo||p?.photoURL);if(photo){state.photos.set(user.uid===o.buyerUid?o.sellerUid:o.buyerUid,photo);$('partnerAvatar').src=photo;$('partnerAvatar').hidden=false;renderMessages(false);}}catch(e){$('partnerPresence').textContent='';}}
+   const partnerUid=user.uid===o.buyerUid?o.sellerUid:o.buyerUid;
+   async function presence(){
+    if(document.visibilityState!=='visible')return;
+    let changed=false;
+    await Promise.all([partnerUid,user.uid].map(async uid=>{
+     try{
+      const profile=await window.bloxzuhPublicProfile(uid),roles=profile?.staffRoles||[];
+      if(roles.join(',')!==(staffRoles.get(uid)||[]).join(',')){
+       staffRoles.set(uid,roles);
+       changed=true;
+      }
+      if(uid!==partnerUid)return;
+      $('partnerPresence').textContent=profile&&isUserOnline(profile)?'Online':'Offline';
+      window.renderStaffBadges($('chatPartnerBadges'),roles);
+      const photo=safeImage(profile?.photo||profile?.photoURL);
+      if(photo&&photo!==state.photos.get(uid)){
+       state.photos.set(uid,photo);
+       $('partnerAvatar').src=photo;
+       $('partnerAvatar').hidden=false;
+       changed=true;
+      }
+     }catch(e){if(uid===partnerUid)$('partnerPresence').textContent='';}
+    }));
+    if(changed)renderMessages(false);
+   }
    presence();state.presence=setInterval(presence,30000);
   }catch(e){$('orderLoading').textContent=publicErrorMessage(e);}
  });

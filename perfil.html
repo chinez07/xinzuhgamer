@@ -107,6 +107,8 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
   <link rel="stylesheet" href="css/max.css?v=graphite-2" data-bloxzuh-max-css="1">
   <link rel="stylesheet" href="css/profile-max.css?v=graphite-1">
 <link rel="stylesheet" href="/css/review-reputation.css?v=graphite-2">
+<link rel="stylesheet" href="/css/staff-badges.css?v=1">
+<script src="/js/staff-badges.js?v=1"></script>
 <script src="/js/review-reputation.js?v=2"></script>
 <link rel="stylesheet" href="/css/storefront-spacing.css?v=responsive-3">
 </head>
@@ -368,7 +370,7 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
         '<section class="profile-hero"><div class="profile-cover-slot" data-max-profile="' + esc(uid) + '"></div>' +
         '<div class="head">' +
           '<div class="av">' + av + '</div>' +
-          '<div class="profile-identity"><h1 class="profile-name">' + '<span data-max-uid="' + esc(uid) + '" data-max-name>' + esc(name) + '</span> <span class="' + ((window.__perfilMeta && window.__perfilMeta.online) ? 'on' : 'off') + '">' + ((window.__perfilMeta && window.__perfilMeta.online) ? 'ON' : 'OFF') + '</span></h1>' +
+          '<div class="profile-identity"><h1 class="profile-name">' + '<span data-max-uid="' + esc(uid) + '" data-max-name>' + esc(name) + '</span><span id="profileStaffBadges" class="staff-badges" hidden></span> <span class="' + ((window.__perfilMeta && window.__perfilMeta.online) ? 'on' : 'off') + '">' + ((window.__perfilMeta && window.__perfilMeta.online) ? 'ON' : 'OFF') + '</span></h1>' +
           '<div class="level" id="profileLevelBadge">Carregando nível…</div></div>' +
         '</div>' +
         '<a class="profile-customize" id="profileCustomize" href="plano-max.html#maxSettings" hidden>Personalizar perfil <i class="fas fa-palette" aria-hidden="true"></i></a></section>' +
@@ -414,6 +416,9 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
         '</div></div></div>';
 
       if (uid) {
+        window.bloxzuhPublicProfile(uid).then(function (profile) {
+          window.renderStaffBadges(document.getElementById('profileStaffBadges'), profile?.staffRoles);
+        }).catch(function () {});
         BloxzuhLevels.load(uid).then(function (level) {
           BloxzuhLevels.render(document.getElementById('profileLevelBadge'), level, true);
           BloxzuhLevels.render(document.getElementById('profileLevelProgress'), level);
