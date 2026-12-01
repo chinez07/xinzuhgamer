@@ -22,10 +22,13 @@
     var copy={approved:['Aprovada','Sua identidade foi aprovada. O envio de documentos está encerrado.'],in_review:['Em análise','Recebemos suas fotos. O resultado da revisão aparecerá aqui.'],rejected:['Não aprovada',result.reason||'Envie novas fotos da frente e do verso da identidade e uma selfie.'],expired:['Expirada','O prazo de análise encerrou. Envie novas fotos.'],not_started:['Pendente','Envie a frente e o verso da sua identidade e uma selfie.']};
     var view=result.available||status==='approved'||status==='in_review'?copy[status]:null;
     if(!view)view=['Indisponível','A verificação por documento e selfie ainda não está disponível.'];
+    if(result.canSubmit===false&&status!=='approved'&&status!=='in_review') {
+      view=['Envio indisponível','Esta conta administra as verificações. O envio de fotos é feito pela conta do vendedor.'];
+    }
     verificationTag('sellerIdentityStatus',view[0],status==='approved');
     el('sellerIdentityNote').textContent=view[1];
     var button=el('sellerIdentityStart');
-    button.hidden=!result.available||result.mode!=='manual'||identityNoticeVersion!==3||!user.emailVerified||!['not_started','rejected','expired'].includes(status);
+    button.hidden=!result.available||result.canSubmit===false||result.mode!=='manual'||identityNoticeVersion!==3||!user.emailVerified||!['not_started','rejected','expired'].includes(status);
     if(button.hidden)clearIdentityForm();
     if(status==='in_review')watchIdentity(user);
     else {

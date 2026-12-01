@@ -114,7 +114,8 @@ export async function manualIdentity(db,user,env,request,path) {
   const method=request.method;
   if(path==='/market/identity/status'&&method==='GET') {
     const {data}=await db.get('identityVerifications/'+user.uid);
-    return {available:enabled&&await cleanupReady(db),mode:'manual',noticeVersion:manualNoticeVersion,status:data?.status==='pending'?'not_started':data?.status||'not_started',
+    return {available:enabled&&await cleanupReady(db),canSubmit:user.uid!==identityReviewerUid,mode:'manual',
+      noticeVersion:manualNoticeVersion,status:data?.status==='pending'?'not_started':data?.status||'not_started',
       reason:data?.status==='rejected'&&data.provider==='manual'?data.reason||'':''};
   }
   if(!enabled)manualError('A verificação manual ainda está indisponível.',503);

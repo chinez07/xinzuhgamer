@@ -136,6 +136,8 @@ test('identity reviewers can decide only notified sellers’ submissions while t
   const db=dataStore();
   const grant={uid:reviewer.uid,roles:['identity']};
   const input=currentPhotos;
+  assert.equal((await identity(db,owner,'status')).canSubmit,false);
+  assert.equal((await identity(db,seller,'status')).canSubmit,true);
   await assert.rejects(staff(db,reviewer,'roles',grant),{status:403});
   await staff(db,owner,'roles',grant);
   assert.deepEqual(await staff(db,reviewer,'me'),{owner:false,support:false,moderation:false,identity:true,chatReview:false});
