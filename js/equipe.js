@@ -5,11 +5,13 @@
   const roleForm = el('staffRoleForm');
   const roleNames = {support:'Suporte',moderation:'Moderação de anúncios',identity:'Verificação de identidade',chatReview:'Moderação de chat'};
   let revision = 0;
+  let ownerAccess = false;
+  let ownerReviewRevision = 0;
 
   async function api(path, body, group = 'staff') {
     const user = firebase.auth().currentUser;
     if (!user) throw Error('Entre novamente para continuar.');
-    const response = await fetch('https://bloxzuh-pix.hskkaj48.workers.dev/market/' + group + '/' + path, {
+    const response = await fetch('https://bloxzuh-pix.hskkaj48.workers.dev/market/' + (group ? group + '/' : '') + path, {
       method:body === undefined ? 'GET' : 'POST',
       headers:{'Content-Type':'application/json',Authorization:'Bearer ' + await user.getIdToken()},
       body:body === undefined ? undefined : JSON.stringify(body)
@@ -72,10 +74,62 @@
   const loadTickets = bindPage('support','staffTickets','staffMoreTickets','tickets', ticket => {
     const card = node('article','');
     const ticketStatus = {resolvido:'Resolvida',encerrado:'Mediação encerrada',cancelado:'Mediação cancelada'};
-    card.append(node('h3',ticket.id),node('p',ticketStatus[ticket.status] || 'Em análise'),
-      node('p',ticket.reason));
+    const state = node('p',ticketStatus[ticket.status] || 'Em análise');
+    const reasonPreview = node('p',ticket.reason);
+    card.append(node('h3',ticket.id),state,reasonPreview);
     if (ticket.orderId) card.append(node('p','Pedido ' + ticket.orderId));
     if (ticket.createdAtMs) card.append(node('time',new Date(ticket.createdAtMs).toLocaleString('pt-BR')));
+    if (ownerAccess) {
+      const details = node('details','');
+      const content = node('div','');
+      details.append(node('summary','Ver detalhes da solicitação'),content);
+      details.addEventListener('toggle',async () => {
+        if (!details.open || content.childElementCount) return;
+        content.textContent = 'Carregando detalhes…';
+        try {
+          const doc = await firebase.firestore().collection('supportTickets').doc(ticket.id).get({source:'server'});
+          if (!ownerAccess || !card.isConnected) return;
+          const full = doc.data();
+          if (!full) throw Error('Solicitação indisponível.');
+          reasonPreview.textContent = full.reason;
+          content.replaceChildren();
+          if (full.resolution) content.append(node('p','Resposta registrada: ' + full.resolution));
+          if (full.status === 'resolvido') return;
+          const form = node('form','');
+          const label = node('label','Solução registrada');
+          const reason = node('textarea','');
+          reason.required = true;
+          reason.minLength = 10;
+          reason.maxLength = 2000;
+          label.append(reason);
+          const confirmation = node('label','');
+          const check = node('input','');
+          check.type = 'checkbox';
+          check.required = true;
+          confirmation.append(check,' Confirmo a conclusão e autorizo retirar o bloqueio desta solicitação.');
+          const submit = node('button','Concluir análise');
+          submit.className = 'action';
+          const result = node('p','');
+          result.setAttribute('role','status');
+          form.append(label,confirmation,submit,result);
+          form.onsubmit = async event => {
+            event.preventDefault();
+            if (!ownerAccess) return;
+            submit.disabled = true;
+            try {
+              await api('help-resolve',{ticketId:ticket.id,resolution:reason.value,releaseHold:check.checked},'');
+              if (card.isConnected) {
+                state.textContent = 'Resolvida';
+                form.replaceWith(node('p','Análise concluída.'));
+              }
+            } catch (error) { result.textContent = publicErrorMessage(error); }
+            finally { submit.disabled = false; }
+          };
+          content.append(form);
+        } catch (error) { content.textContent = publicErrorMessage(error); }
+      });
+      card.append(details);
+    }
     return card;
   },'Nenhuma solicitação.');
 
@@ -100,6 +154,11 @@
   async function loadAds() {
     const version = revision;
     const container = el('staffAds');
+    if (ownerAccess) {
+      const request = ++ownerReviewRevision;
+      return window.loadOwnerAdReview(container, () => version === revision && request === ownerReviewRevision &&
+        ownerAccess && activeArea === 'moderation');
+    }
     container.textContent = 'Carregando anúncios…';
     try {
       const {ads} = await api('moderation');
@@ -424,12 +483,21 @@
   el('staffRefreshChatReports').onclick = loadChatReports;
 
   const areas = [...document.querySelectorAll('[data-staff-area]')];
-  const loadArea = {roles:loadMembers,support:loadTickets,moderation:loadAds,identity:loadIdentityQueue,chatReview:loadChatReports};
+  const loadArea = {roles:loadMembers,ownerPanel:window.ZuhStoreOwnerPanel.open,support:loadTickets,moderation:loadAds,identity:loadIdentityQueue,chatReview:loadChatReports};
   const loadedAreas = new Set();
   let activeArea;
 
   function selectArea(area) {
     if (area?.hidden) return;
+    if (activeArea === 'ownerPanel' && area?.dataset.staffArea !== 'ownerPanel') {
+      window.ZuhStoreOwnerPanel.clear();
+      loadedAreas.delete('ownerPanel');
+    }
+    if (ownerAccess && activeArea === 'moderation' && area?.dataset.staffArea !== 'moderation') {
+      ownerReviewRevision++;
+      el('staffAds').replaceChildren();
+      loadedAreas.delete('moderation');
+    }
     if (activeArea === 'identity' && area?.dataset.staffArea !== 'identity') {
       identityRevision++;
       el('staffIdentityQueue').replaceChildren();
@@ -460,6 +528,7 @@
     el('staffLogin').hidden = !!user;
     areas.forEach(area => {area.hidden = true;});
     selectArea();
+    ownerAccess = false;
     loadedAreas.clear();
     roleForm.reset();
     for (const [role, id] of [['identity','staffIdentityRole'],['chatReview','staffChatReviewRole']]) {
@@ -472,18 +541,20 @@
     try {
       const {owner,support,moderation,identity,identityAssignable,chatReview,chatReviewAssignable} = await api('me');
       if (version !== revision) return;
+      ownerAccess = owner === true;
       const canAssignIdentity = owner === true && identityAssignable === true;
       el('staffIdentityRole').hidden = !canAssignIdentity;
       roleForm.elements.identity.disabled = !canAssignIdentity;
       const canAssignChatReview = owner === true && chatReviewAssignable === true;
       el('staffChatReviewRole').hidden = !canAssignChatReview;
       roleForm.elements.chatReview.disabled = !canAssignChatReview;
-      const access = {roles:owner,support,moderation,identity,chatReview};
+      const access = {roles:owner,ownerPanel:owner,support,moderation,identity,chatReview};
       for (const area of areas) area.hidden = access[area.dataset.staffArea] !== true;
       const firstArea = areas.find(area => !area.hidden);
       status.textContent = firstArea ? '' : 'Sua conta não tem acesso à central.';
       el('staffTools').hidden = !firstArea;
-      selectArea(firstArea);
+      const requestedArea = new URLSearchParams(location.search).get('area');
+      selectArea(areas.find(area => !area.hidden && area.dataset.staffArea === requestedArea) || firstArea);
     } catch (error) {
       if (version === revision) status.textContent = publicErrorMessage(error);
     }

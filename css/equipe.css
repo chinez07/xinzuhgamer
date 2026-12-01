@@ -89,3 +89,32 @@
 }
 
 .staff-chat-moderator strong { color: #ffa5ac; }
+
+.owner-navigation, .owner-toolbar, .owner-record-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.owner-navigation button[aria-current='true'] {
+  background: #54bfff1a;
+  border-color: #54bfff55;
+  color: var(--accent);
+}
+.owner-toolbar label { flex-basis: 100%; }
+.staff .owner-toolbar input { flex: 1 1 200px; }
+.owner-record {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px 16px;
+}
+.owner-record-details { margin: 4px 0 0; }
+.owner-record-status {
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: #54bfff1a;
+  color: var(--accent);
+  font-size: .85rem;
+}

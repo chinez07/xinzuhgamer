@@ -7,7 +7,7 @@
   <title>Central da equipe | ZuhStore</title>
   <link rel="stylesheet" href="/css/community.css?v=graphite-2">
   <link rel="stylesheet" href="/css/info-pages.css">
-  <link rel="stylesheet" href="/css/equipe.css?v=mediation-1">
+  <link rel="stylesheet" href="/css/equipe.css?v=owner-1">
 </head>
 <body>
   <header class="community-header"><div class="shell header-inner"><a href="/">ZuhStore</a><a href="/painel">Painel do Vendedor</a></div></header>
@@ -18,6 +18,7 @@
     <div id="staffTools" hidden>
       <nav id="staffNavigation" class="staff-navigation" aria-label="Áreas da equipe">
         <button type="button" data-staff-area="roles" aria-controls="staffRoles" hidden>Acessos da equipe</button>
+        <button type="button" data-staff-area="ownerPanel" aria-controls="staffOwnerPanel" hidden>Administração</button>
         <button type="button" data-staff-area="support" aria-controls="staffSupport" hidden>Suporte</button>
         <button type="button" data-staff-area="moderation" aria-controls="staffModeration" hidden>Moderação de anúncios</button>
         <button type="button" data-staff-area="identity" aria-controls="staffIdentity" hidden>Verificação de identidade</button>
@@ -43,7 +44,21 @@
         <h3>Contas da equipe</h3>
         <div id="staffMembers"></div>
         <button id="staffMoreMembers" class="action" type="button" hidden>Carregar mais contas</button>
-        <a href="/admin">Painel do proprietário</a>
+      </section>
+      <section id="staffOwnerPanel" class="info-card" hidden>
+        <h2>Administração</h2>
+        <nav id="ownerNavigation" class="owner-navigation" aria-label="Áreas da administração">
+          <button class="action" type="button" data-owner-tab="orders">Pedidos</button>
+          <button class="action" type="button" data-owner-tab="withdrawals">Saques</button>
+          <button class="action" type="button" data-owner-tab="ads">Anúncios</button>
+        </nav>
+        <div class="owner-toolbar">
+          <label for="ownerSearch" id="ownerSearchLabel">Pesquisar pedidos</label>
+          <input id="ownerSearch" type="search" autocomplete="off">
+          <button id="ownerRefresh" class="action" type="button">Atualizar lista</button>
+        </div>
+        <p id="ownerListStatus" role="status"></p>
+        <div id="ownerRecords"></div>
       </section>
       <section id="staffSupport" class="info-card" hidden>
         <h2>Solicitações de suporte</h2>
@@ -52,6 +67,7 @@
       </section>
       <section id="staffModeration" class="info-card" hidden>
         <h2>Moderação de anúncios</h2>
+        <p>Confira o anúncio e suas imagens antes de registrar a decisão.</p>
         <button id="staffRefreshAds" class="action" type="button">Atualizar fila</button>
         <div id="staffAds"></div>
       </section>
@@ -75,6 +91,10 @@
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
   <script src="/js/firebase-auth.js?v=mensagens-1"></script>
-  <script src="/js/equipe.js?v=mediation-1"></script>
+  <script src="/js/content-policy.js?v=moderation-queue-3"></script>
+  <script src="/js/ad-catalog.js?v=moderation-queue-3"></script>
+  <script src="/js/image-review-admin.js?v=owner-1"></script>
+  <script src="/js/owner-panel.js?v=1"></script>
+  <script src="/js/equipe.js?v=owner-1"></script>
 </body>
 </html>

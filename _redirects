@@ -9,3 +9,8 @@
 /categoria/assinaturas /anuncios 200
 /categoria/outros-jogos /anuncios 200
 
+/admin /equipe?area=ownerPanel 302
+/admin.html /equipe?area=ownerPanel 302
+/revisao-anuncios /equipe?area=moderation 302
+/revisao-anuncios.html /equipe?area=moderation 302
+
