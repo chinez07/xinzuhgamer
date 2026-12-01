@@ -1,4 +1,5 @@
 export const identityReviewerUid='cQaqR7WBJVZGodL23p6Csi7vrEn2';
+export const identityReviewerRole='identity';
 const reviewLifetime=7*86400000;
 const maxPhotoBytes=280*1024;
 const maxRequestBytes=2*Math.ceil(maxPhotoBytes/3)*4+200;
@@ -110,7 +111,7 @@ export async function manualIdentity(db,user,env,request,path) {
   const method=request.method;
   if(path==='/market/identity/status'&&method==='GET') {
     const {data}=await db.get('identityVerifications/'+user.uid);
-    return {available:enabled&&await cleanupReady(db),mode:'manual',status:data?.status==='pending'?'not_started':data?.status||'not_started',
+    return {available:enabled&&await cleanupReady(db),mode:'manual',noticeVersion:2,status:data?.status==='pending'?'not_started':data?.status||'not_started',
       reason:data?.status==='rejected'&&data.provider==='manual'?data.reason||'':''};
   }
   if(!enabled)manualError('A verificação manual ainda está indisponível.',503);
@@ -121,7 +122,7 @@ export async function manualIdentity(db,user,env,request,path) {
     const state=await db.get('identityVerifications/'+user.uid);
     if(['approved','in_review'].includes(state.data?.status))manualError('Já existe uma verificação para esta conta.',409);
     const input=await manualBody(request,maxRequestBytes);
-    if(input?.noticeVersion!==1)manualError('Leia o aviso de privacidade antes de enviar.');
+    if(![1,2].includes(input?.noticeVersion))manualError('Leia o aviso de privacidade antes de enviar.');
     const key=await manualKey(env),requestId=crypto.randomUUID();
     const [document,selfie]=await Promise.all(['document','selfie'].map(field=>
       identityCrypt(key,user.uid+':'+requestId+':'+field,jpegBytes(input[field]),true)
@@ -129,15 +130,20 @@ export async function manualIdentity(db,user,env,request,path) {
     const review=await db.get('identityManual/'+user.uid);
     const createdAtMs=Date.now();
     await manualCommit(db,[
-      {doc:review,patch:{document,selfie,requestId,createdAtMs,expiresAtMs:createdAtMs+reviewLifetime,status:'in_review',noticeVersion:1,viewedBy:''}},
+      {doc:review,patch:{document,selfie,requestId,createdAtMs,expiresAtMs:createdAtMs+reviewLifetime,status:'in_review',noticeVersion:input.noticeVersion,viewedBy:''}},
       {doc:state,patch:{provider:'manual',status:'in_review',requestId,reason:'',updatedAtMs:createdAtMs}}
     ]);
     return {available:true,mode:'manual',status:'in_review'};
   }
-  if(user.uid!==identityReviewerUid)manualError('Apenas o proprietário pode revisar documentos.',403);
+  const owner=user.uid===identityReviewerUid;
+  if(!owner) {
+    const {data}=await db.get('staffAccess/'+user.uid);
+    if(!Array.isArray(data?.roles)||!data.roles.includes(identityReviewerRole))manualError('Este acesso é reservado à equipe de verificação de identidade.',403);
+  }
   if(path==='/market/identity/queue'&&method==='GET') {
     const rows=await db.manualIdentityQueue(Date.now());
-    return {reviews:rows.map(({path,data})=>({uid:path.split('/').at(-1),requestId:data.requestId,createdAtMs:data.createdAtMs}))};
+    return {reviews:rows.filter(({path,data})=>(owner||data.noticeVersion===2)&&path!=='identityManual/'+user.uid)
+      .map(({path,data})=>({uid:path.split('/').at(-1),requestId:data.requestId,createdAtMs:data.createdAtMs}))};
   }
   if(!['/market/identity/photos','/market/identity/decision'].includes(path)||method!=='POST')manualError('Rota não encontrada.',404);
   const body=await manualBody(request,2048);
@@ -146,6 +152,7 @@ export async function manualIdentity(db,user,env,request,path) {
   const review=await db.get('identityManual/'+uid);
   if(review.data?.status!=='in_review'||review.data.expiresAtMs<=Date.now()||
      review.data.requestId!==body.requestId)manualError('A solicitação está indisponível.',409);
+  if(!owner&&review.data.noticeVersion!==2)manualError('Esta solicitação só pode ser revisada pelo proprietário.',403);
   if(path==='/market/identity/photos') {
     const key=await manualKey(env);
     const [document,selfie]=await Promise.all(['document','selfie'].map(field=>

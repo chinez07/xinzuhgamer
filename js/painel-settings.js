@@ -1,7 +1,7 @@
 // JavaScript / painel-settings.js / navegadores atuais / configurações da própria conta no painel.
 (function () {
   'use strict';
-  var revision = 0, loaded = false, loading = false;
+  var revision = 0, loaded = false, loading = false, identityNoticeVersion = 1;
   function el(id) {return document.getElementById(id);}
   function me() {return firebase.auth().currentUser;}
   function same(uid, version) {var user = me(); return user && user.uid === uid && version === revision;}
@@ -73,7 +73,10 @@
     try {
       var result=typeof bloxzuhMarketApi==='function'?await bloxzuhMarketApi('/market/identity/status').catch(()=>({available:false})):null;
       if(!same(uid,version))return;
-      if(result?.mode==='manual'){renderIdentity(result,user);return;}
+      if(result?.mode==='manual'){
+        identityNoticeVersion=result.noticeVersion===2?2:1;
+        renderIdentity(result,user);return;
+      }
       var doc=await firebase.firestore().collection('identityVerifications').doc(uid).get({source:'server'});
       if(same(uid,version))renderIdentity({status:doc.exists?doc.data().status:''},user);
     } catch(error) {
@@ -89,13 +92,13 @@
   });
   el('sellerIdentityForm').addEventListener('submit',async function(event){
     event.preventDefault();
-    var user=me(), version=revision, button=event.submitter;
+    var user=me(), version=revision, button=event.submitter, noticeVersion=identityNoticeVersion;
     if(!user?.emailVerified||!el('sellerIdentityNotice').checked||button.disabled)return;
     button.disabled=true;
     try{
       var photos=await Promise.all(['sellerIdentityDocument','sellerIdentitySelfie'].map(id=>identityPhoto(el(id).files[0])));
       if(!same(user.uid,version))return;
-      var result=await bloxzuhMarketApi('/market/identity/submit',{document:photos[0],selfie:photos[1],noticeVersion:1});
+      var result=await bloxzuhMarketApi('/market/identity/submit',{document:photos[0],selfie:photos[1],noticeVersion:noticeVersion});
       if(!same(user.uid,version))return;
       renderIdentity(result,user);
     }catch(error){if(same(user.uid,version))el('sellerIdentityNote').textContent=publicErrorMessage(error, 'Não foi possível enviar. Tente novamente.');}
@@ -188,7 +191,7 @@
     finally {el('sellerNewPassword').value = ''; el('sellerConfirmPassword').value = ''; if (same(uid,version)) el('sellerPasswordSave').disabled = false;}
   });
   firebase.auth().onAuthStateChanged(function (user) {
-    revision++; loaded = false; loading = false;
+    revision++; loaded = false; loading = false; identityNoticeVersion = 1;
     clearIdentityForm();
     el('sellerIdentityStart').hidden=true; el('sellerIdentityStart').disabled=false;
     ['sellerDataName','sellerDataEmail','sellerDataBio','sellerAccountUid','sellerNewPassword','sellerConfirmPassword'].forEach(function (id) {el(id).value = '';});

@@ -21,6 +21,9 @@ test('Team shortcut only appears after the server confirms a role for the curren
  box.bloxzuhMarketApi=async()=>({support:true});
  await auth.refresh();
  assert.equal(link.hidden,false);
+ box.bloxzuhMarketApi=async()=>({identity:true});
+ await auth.refresh();
+ assert.equal(link.hidden,false);
  auth.currentUser=null;
  await auth.refresh();
  assert.equal(link.hidden,true);

@@ -1577,7 +1577,7 @@ img { max-width: 100%; display: block; }
           <p id="sellerIdentityNote" class="seller-settings-note" role="status"></p>
           <button class="btn btn-outline" type="button" id="sellerIdentityStart" aria-expanded="false" aria-controls="sellerIdentityForm" hidden>Verificar com documento e selfie</button>
           <form id="sellerIdentityForm" class="seller-settings-form" hidden>
-            <p class="seller-settings-note">Envie uma foto legível do lado do documento que mostra seu rosto e uma selfie recente, sem filtro. O proprietário da ZuhStore revisará as fotos para conferir a identidade desta conta. As fotos serão apagadas após a decisão ou após o prazo de análise de sete dias. A loja mantém o resultado e o registro de acesso. <a href="/privacidade">Política de privacidade</a></p>
+            <p class="seller-settings-note">Envie uma foto legível do lado do documento que mostra seu rosto e uma selfie recente, sem filtro. O proprietário ou uma pessoa autorizada para verificação de identidade revisará as fotos. As fotos serão apagadas após a decisão ou após o prazo de análise de sete dias. A loja mantém o resultado e o registro de acesso. <a href="/privacidade">Política de privacidade</a></p>
             <label>Documento com foto<input type="file" id="sellerIdentityDocument" accept="image/jpeg,image/png,image/webp" required></label>
             <label>Selfie<input type="file" id="sellerIdentitySelfie" accept="image/jpeg,image/png,image/webp" required></label>
             <p><label for="sellerIdentityNotice">Li o aviso sobre o uso das fotos.</label> <input type="checkbox" id="sellerIdentityNotice" required></p>
@@ -1603,10 +1603,10 @@ img { max-width: 100%; display: block; }
   <script src="/js/background-settings.js?v=2"></script>
   <script src="/js/experimental.js?v=graphite-2"></script>
   <script src="js/content-policy.js?v=moderation-queue-3"></script><script src="js/ad-catalog.js?v=moderation-queue-3"></script><script src="js/ad-moderation.js?v=moderation-queue-3"></script><script src="js/firestore-db.js?v=verificacao-anuncio-1"></script>
-  <script src="/js/staff-access-link.js?v=1"></script>
+  <script src="/js/staff-access-link.js?v=2"></script>
   <script src="js/photos.js?v=graphite-2"></script>
   <script src="js/notificacoes.js"></script>
-  <script src="js/painel-settings.js?v=account-uid-1"></script>
+  <script src="js/painel-settings.js?v=identity-review-2"></script>
   <script>
   (function () {
     function msg(text, type) {

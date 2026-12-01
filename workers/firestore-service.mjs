@@ -80,7 +80,7 @@ export function firestoreService(env, fetcher = fetch) {
       const positive={fieldFilter:{field:{fieldPath:'expiresAtMs'},op:'GREATER_THAN',value:firestoreValue(0)}};
       const rows=await call(':runQuery',{method:'POST',body:{structuredQuery:{
         from:[{collectionId:'identityManual'}],
-        select:{fields:['requestId','createdAtMs'].map(fieldPath=>({fieldPath}))},
+        select:{fields:['requestId','createdAtMs','noticeVersion'].map(fieldPath=>({fieldPath}))},
         where:expired?{compositeFilter:{op:'AND',filters:[positive,bound]}}:bound,
         orderBy:[{field:{fieldPath:'expiresAtMs'},direction:'ASCENDING'}],
         limit:40

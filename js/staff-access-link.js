@@ -12,7 +12,7 @@
     try {
       const access = await bloxzuhMarketApi('/market/staff/me');
       if (request !== revision || auth.currentUser?.uid !== user.uid) return;
-      if (access.owner === true || access.support === true || access.moderation === true) {
+      if (access.owner === true || access.support === true || access.moderation === true || access.identity === true) {
         links.forEach(link => {link.hidden = false;});
       }
     } catch {

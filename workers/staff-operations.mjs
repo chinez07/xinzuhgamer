@@ -1,10 +1,10 @@
 import '../js/ad-catalog.js';
 import '../js/content-policy.js';
-import {identityReviewerUid, manualIdentityEnabled} from './manual-identity.mjs';
+import {identityReviewerUid, identityReviewerRole, manualIdentityEnabled} from './manual-identity.mjs';
 
 // Autorizações da equipe da loja. As atribuições são privadas e validadas no servidor.
 const staffOwnerUid=identityReviewerUid;
-const staffRoles=['support','moderation'];
+const staffRoles=['support','moderation',identityReviewerRole];
 
 function staffError(message,status=403) {
   throw Object.assign(new Error(message),{status});
@@ -21,7 +21,7 @@ export async function staffOperations(db,user,request,path,env={}) {
   const roles=owner?staffRoles:user.emailVerified?(await db.get('staffAccess/'+user.uid)).data?.roles:[];
   const can=(role)=>owner||(Array.isArray(roles)&&roles.includes(role));
   if(path==='/market/staff/me'&&request.method==='GET') {
-    return {owner,support:can('support'),moderation:can('moderation'),identity:owner&&user.emailVerified===true&&manualIdentityEnabled(env)};
+    return {owner,support:can('support'),moderation:can('moderation'),identity:can(identityReviewerRole)&&user.emailVerified===true&&manualIdentityEnabled(env),...(owner?{identityAssignable:true}:{})};
   }
   if(path==='/market/staff/support'&&request.method==='GET') {
     if(!can('support'))staffError('Este acesso é reservado à equipe de suporte.');

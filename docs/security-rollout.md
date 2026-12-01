@@ -46,7 +46,7 @@ Esse acesso é sensível e precisa de autorização explícita antes de criar a 
 
 As regras podem exigir aprovação de vendedor quando `settings/security.requireSellerIdentity` for ativado por um operador no console. O documento `identityVerifications/UID` deve conter `status: approved` e só ser gravado por um serviço autorizado. A exigência fica desativada até existir um fluxo real de verificação.
 
-A central do vendedor envia uma foto do documento e uma selfie para revisão manual. O Worker limita o tamanho e criptografa as imagens com AES-GCM antes de gravá-las em `identityManual`. As regras do Firestore bloqueiam acesso direto à coleção. A visualização é restrita ao proprietário autenticado com e-mail confirmado, e cada abertura e decisão gera um registro em `identityAudit`. A conferência visual depende do operador e não oferece prova de vida.
+A central do vendedor envia uma foto do documento e uma selfie para revisão manual. O Worker limita o tamanho e criptografa as imagens com AES-GCM antes de gravá-las em `identityManual`. As regras do Firestore bloqueiam acesso direto à coleção. As aberturas e decisões são registradas em `identityAudit`. O proprietário com e-mail confirmado pode revisar todas as solicitações. O cargo `identity` só pode revisar solicitações enviadas com o aviso atualizado (`noticeVersion: 2`) e exige e-mail confirmado. A conferência visual é manual.
 
 1. Antes de receber fotos reais, confirme a finalidade, a base legal aplicável, a política de retenção para resultado e auditoria e o canal de direitos dos titulares na política de privacidade.
 2. Publique o Worker preservando os secrets e bindings existentes. Em produção, confirme o bloqueio das coleções privadas para clientes, inclusive para suporte e moderação. Use fotos artificiais para validar o fluxo sem expor documentos reais.
@@ -56,7 +56,7 @@ A central do vendedor envia uma foto do documento e uma selfie para revisão man
 
 ## Central da equipe
 
-Em `/equipe`, o proprietário atribui suporte e moderação por UID do Firebase. Cada integrante usa conta própria com e-mail confirmado. Suporte consulta a fila com campos limitados. Moderação decide anúncios pendentes que já têm recibo de revisão. O Worker consulta os cargos a cada operação, e as alterações de acesso são registradas em `staffAudit`. Revogue os cargos desmarcando ambos. Compras, saques, repasses e documentos continuam com o proprietário.
+Em `/equipe`, o proprietário atribui suporte, moderação e verificação de identidade por UID. Cada integrante usa conta própria com e-mail confirmado e vê as áreas correspondentes aos seus cargos. Suporte consulta a fila com campos limitados. Moderação decide anúncios pendentes com recibo de revisão. A verificação de identidade permite abrir as fotos e decidir solicitações de outros vendedores. O Worker consulta os cargos a cada operação, e as alterações de acesso são registradas em `staffAudit`. Desmarque os cargos para revogar o acesso. Compras, saques e repasses continuam com o proprietário.
 
 ## Conferências que ainda precisam de ambiente real
 

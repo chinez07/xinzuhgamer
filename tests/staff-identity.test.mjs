@@ -35,7 +35,7 @@ function call(handler,db,user,prefix,route,body) {
 
 const identity=(db,user,route,body,config=env)=>
   call((db,user,request,path)=>manualIdentity(db,user,config,request,path),db,user,'identity',route,body);
-const staff=(db,user,route,body)=>call(staffOperations,db,user,'staff',route,body);
+const staff=(db,user,route,body)=>call((db,user,request,path)=>staffOperations(db,user,request,path,env),db,user,'staff',route,body);
 
 test('owner assigns and revokes isolated roles with a record of each change',async () => {
   const db=dataStore({'supportTickets/ticket':{status:'aberto',reason:'Preciso de ajuda.',payerCpf:'private'}});
@@ -65,6 +65,39 @@ test('only a linked pending advertisement can be decided by a moderator',async (
   assert.equal(db.entries.get('ads/ad').status,'ativo');
   assert.equal(db.entries.get('imageReviews/review').reviewedBy,moderator.uid);
   await assert.rejects(staff(db,moderator,'moderation',input),{status:409});
+});
+
+test('identity reviewers can decide only notified sellers’ submissions while their role is active',async () => {
+  const reviewer={uid:'reviewer',emailVerified:true};
+  const olderSeller={uid:'olderSeller',emailVerified:true};
+  const db=dataStore();
+  const grant={uid:reviewer.uid,roles:['identity']};
+  const input={document:photo,selfie:photo,noticeVersion:2};
+  await assert.rejects(staff(db,reviewer,'roles',grant),{status:403});
+  await staff(db,owner,'roles',grant);
+  assert.deepEqual(await staff(db,reviewer,'me'),{owner:false,support:false,moderation:false,identity:true});
+  await assert.rejects(staff(db,reviewer,'support'),{status:403});
+  await assert.rejects(staff(db,reviewer,'moderation'),{status:403});
+  await assert.rejects(identity(db,{...reviewer,emailVerified:false},'queue'),{status:403});
+
+  await identity(db,seller,'submit',input);
+  await identity(db,reviewer,'submit',input);
+  await identity(db,olderSeller,'submit',{...input,noticeVersion:1});
+  const requestFor=uid=>({uid,requestId:db.entries.get('identityManual/'+uid).requestId});
+  assert.deepEqual((await identity(db,reviewer,'queue')).reviews.map(row=>row.uid),[seller.uid]);
+  await assert.rejects(identity(db,reviewer,'photos',requestFor(reviewer.uid)),{status:400});
+  await assert.rejects(identity(db,reviewer,'photos',requestFor(olderSeller.uid)),{status:403});
+  assert.deepEqual(await identity(db,owner,'photos',requestFor(olderSeller.uid)),{document:photo,selfie:photo});
+
+  const submission=requestFor(seller.uid);
+  assert.deepEqual(await identity(db,reviewer,'photos',submission),{document:photo,selfie:photo});
+  await staff(db,owner,'roles',{uid:reviewer.uid,roles:[]});
+  await assert.rejects(identity(db,reviewer,'decision',{...submission,decision:'approved'}),{status:403});
+  await assert.rejects(identity(db,reviewer,'photos',submission),{status:403});
+  await staff(db,owner,'roles',grant);
+  await identity(db,reviewer,'decision',{...submission,decision:'approved'});
+  assert.equal(db.entries.get('identityManual/seller').document,'');
+  assert.ok([...db.entries.values()].some(row=>row.action==='approved'&&row.actorUid===reviewer.uid));
 });
 
 test('manual review is disabled by default, encrypts uploads and deletes photos after a decision',async () => {
