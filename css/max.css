@@ -8,3 +8,22 @@
 .max-panel-controls{display:grid;gap:12px;margin-top:24px;padding-top:20px;border-top:1px solid #ffffff1a}.max-panel-controls label{display:flex;align-items:center;justify-content:space-between;gap:12px}.max-panel-controls output{color:#e6ecf3;font-size:12px;font-weight:750;background:#84510b30;border-radius:99px;padding:3px 8px}.max-form .max-panel-controls input[type=range]{accent-color:var(--zuh-focus, #54bfff);padding:0;height:26px;background:transparent;border:0;margin:0;cursor:pointer}.max-panel-controls .fine{margin:0;font-size:12px!important}.max-theme-demo-card{background:var(--store-panel-background,#25252df5);color:var(--store-panel-text,#f4f4f8);border-color:var(--store-panel-border,#ffffff20)}.max-theme-demo-card strong{color:var(--store-panel-text,#f4f4f8)}.max-theme-demo-card p{color:var(--store-panel-muted,#c7c4d5)}.max-theme-demo-card b{color:var(--store-panel-readable,#a9dcff)}
 
 .benefit i.fa-crown,.max-membership-crown{color:#fbbf24}.benefit i.fa-crown{background:#fbbf2422}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (background-clip: text) {
+    .fa-crown::before {
+      background-image: linear-gradient(115deg, currentColor 41%, #fff1b0 48%, #fff 50%, #fff1b0 52%, currentColor 59%);
+      background-size: 280% 100%;
+      background-position: 100% 50%;
+      background-repeat: no-repeat;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      animation: max-crown-shine 4s linear infinite;
+    }
+  }
+}
+
+@keyframes max-crown-shine {
+  0% { background-position: 100% 50%; }
+  35%, 100% { background-position: 0% 50%; }
+}
