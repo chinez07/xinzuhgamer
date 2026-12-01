@@ -98,7 +98,10 @@
  function refreshReportAvailability(){
    clearTimeout(reportExpiryTimer);
    const now=Date.now(),end=reportPolicy.deadline(state.order),available=reportPolicy.canReport(state.order,now);
-   $('helpButton').hidden=!available;
+   const button=$('helpButton');
+   button.hidden=!state.order;
+   button.disabled=!available;
+   $('helpButtonLabel').textContent=state.order&&!available?'Reportar problema · Prazo expirado':'Reportar problema';
    if(available&&end!==null)reportExpiryTimer=setTimeout(refreshReportAvailability,Math.min(2147483647,end-now));
    if(!available&&$('helpDialog').open&&!state.order?.supportOpenId&&!reportBusy){
      $('helpResult').textContent='O prazo para reportar um problema neste pedido terminou.';
