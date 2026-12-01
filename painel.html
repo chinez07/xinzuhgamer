@@ -1559,6 +1559,13 @@ img { max-width: 100%; display: block; }
         <h1 id="sellerDataTitle">Meus dados</h1><p class="sub">Seu nome e sua apresentação na ZuhStore.</p>
         <div class="seller-settings-card"><form id="sellerDataForm" class="seller-settings-form"><label>Nome de usuário<input id="sellerDataName" type="text" autocomplete="nickname" minlength="1" maxlength="60" required></label><label>E-mail da conta<input id="sellerDataEmail" type="email" disabled></label><p class="seller-settings-note">O e-mail é o identificador usado para entrar na sua conta.</p><label>Biografia<textarea id="sellerDataBio" maxlength="1000" rows="5" placeholder="Conte um pouco sobre você e sua loja."></textarea></label><button class="btn btn-primary" id="sellerDataSave" type="submit" disabled>Salvar meus dados</button></form><p id="sellerDataMessage" class="seller-settings-message" role="status" aria-live="polite"></p></div>
         <div class="seller-settings-card"><h2>Sua conta</h2><dl class="seller-settings-facts"><div><dt>Membro desde</dt><dd id="sellerJoined">—</dd></div><div><dt>Formas de acesso</dt><dd id="sellerProviders">Carregando…</dd></div></dl><p class="seller-settings-note">Para trocar sua foto ou acessar as demais opções da conta, abra <a href="conta.html">Minha conta</a>.</p></div>
+        <div class="seller-settings-card">
+          <h2>Identificador da conta</h2>
+          <p id="sellerUidHelp" class="seller-settings-note">Compartilhe seu UID com o proprietário da ZuhStore se ele precisar atribuir um cargo à sua conta.</p>
+          <div class="seller-settings-form"><label>Seu UID<input id="sellerAccountUid" type="text" readonly aria-describedby="sellerUidHelp"></label></div>
+          <div class="seller-settings-actions"><button class="btn btn-outline" id="sellerCopyUid" type="button" disabled>Copiar UID</button></div>
+          <p id="sellerUidMessage" class="seller-settings-message" role="status"></p>
+        </div>
       </section>
       <section class="painel-panel" id="panel-verificacoes" aria-labelledby="sellerVerificationTitle">
         <h1 id="sellerVerificationTitle">Central de Verificações</h1><p class="sub">Confira o que falta para liberar a criação de anúncios na ZuhStore.</p>
@@ -1599,7 +1606,7 @@ img { max-width: 100%; display: block; }
   <script src="/js/staff-access-link.js?v=1"></script>
   <script src="js/photos.js?v=graphite-2"></script>
   <script src="js/notificacoes.js"></script>
-  <script src="js/painel-settings.js?v=verificacao-anuncio-1"></script>
+  <script src="js/painel-settings.js?v=account-uid-1"></script>
   <script>
   (function () {
     function msg(text, type) {
@@ -1623,9 +1630,21 @@ img { max-width: 100%; display: block; }
     let cacheAds = [];
     let cacheSales = [];
     let cacheWallet = { saldo: 0, pending: 0, pendingItems: [] };
+    let walletUnavailable = false;
+    let walletLoad = null;
 
-    async function syncSellerEverything() {
-      return fsGetWallet();
+    function refreshWallet() {
+      if (!walletLoad) {
+        walletLoad = fsGetWallet().then(function (wallet) {
+          cacheWallet = wallet;
+          walletUnavailable = false;
+        }).catch(function () {
+          walletUnavailable = true;
+        }).finally(function () {
+          walletLoad = null;
+        });
+      }
+      return walletLoad;
     }
 
 
@@ -1660,7 +1679,7 @@ img { max-width: 100%; display: block; }
     });
 
     function renderDash() {
-      document.getElementById('statSaldo').textContent = money(cacheWallet.saldo);
+      document.getElementById('statSaldo').textContent = walletUnavailable ? '—' : money(cacheWallet.saldo);
       document.getElementById('statVendas').textContent = String(cacheSales.length);
       document.getElementById('statAtivos').textContent = String(cacheAds.filter(function (a) { return a.status === 'ativo'; }).length);
       renderAverageRating();
@@ -1780,6 +1799,7 @@ img { max-width: 100%; display: block; }
       var listEl = document.getElementById('walletPendingList');
       var pending = (cacheWallet.pendingItems || []).filter(function (item) {return !item.released;});
       if (!listEl) return;
+      if (walletUnavailable) {listEl.textContent = ''; return;}
       listEl.innerHTML = pending.length ? '<strong style="color:var(--text)">Valores a liberar</strong>' +
         pending.map(function (it) {
           var at = Number(it.releaseAtMs) || 0;
@@ -1798,11 +1818,11 @@ img { max-width: 100%; display: block; }
     function renderWallet() {
       var notice = document.getElementById('walletSecurityNotice');
       if (!notice) {notice = document.createElement('p'); notice.id = 'walletSecurityNotice'; notice.className = 'sub'; notice.setAttribute('role','status'); document.getElementById('panel-wallet').prepend(notice);}
-      notice.textContent = cacheWallet.securityHold ? 'Sua carteira está em análise. Entre em contato com o suporte antes de solicitar um saque.' : (cacheWallet.legacyBalanceReview ? 'Há valores do sistema anterior aguardando conferência. Eles foram preservados e precisam ser conciliados pelo administrador.' : 'Saldo calculado pelo servidor a partir de pagamentos comprovados.');
+      notice.textContent = walletUnavailable ? 'Não foi possível consultar o saldo agora. O painel tentará atualizar automaticamente.' : cacheWallet.securityHold ? 'Sua carteira está em análise. Entre em contato com o suporte antes de solicitar um saque.' : (cacheWallet.legacyBalanceReview ? 'Há valores do sistema anterior aguardando conferência. Eles foram preservados e precisam ser conciliados pelo administrador.' : 'Saldo calculado pelo servidor a partir de pagamentos comprovados.');
       var elS = document.getElementById('walletSaldo');
       var elP = document.getElementById('walletPending');
-      if (elS) elS.textContent = money(cacheWallet.saldo);
-      if (elP) elP.textContent = money(cacheWallet.pending);
+      if (elS) elS.textContent = walletUnavailable ? '—' : money(cacheWallet.saldo);
+      if (elP) elP.textContent = walletUnavailable ? '—' : money(cacheWallet.pending);
       renderWithdrawalControls();
       try { renderSaqueHistorico(); } catch (e) {}
       renderPendingWallet();
@@ -1893,8 +1913,7 @@ img { max-width: 100%; display: block; }
       try {
         var u = firebase.auth().currentUser;
         var db = firebase.firestore();
-        // 1) sincroniza carteira + estoque/vendas nos anúncios
-        cacheWallet = await syncSellerEverything();
+        const walletRequest = refreshWallet();
         // 2) anúncios atualizados
         try {
           cacheAds = typeof fsGetMyAds === 'function' ? await fsGetMyAds() : [];
@@ -1927,6 +1946,7 @@ img { max-width: 100%; display: block; }
           }
         });
         cacheSales.sort(function (a, b) { return (b.id > a.id ? 1 : -1); });
+        await walletRequest;
         renderAll();
       } catch (err) {
         console.error(err);
@@ -2022,18 +2042,18 @@ img { max-width: 100%; display: block; }
     let withdrawalChallenge = null;
     let withdrawalBusy = false;
     function renderWithdrawalControls() {
-      const limits = cacheWallet.withdrawalLimits;
+      const limits = walletUnavailable ? null : cacheWallet.withdrawalLimits;
       const needsCode = limits?.codeRequired && !limits.verifiedToday;
       const needsConfirmation = needsCode && !!withdrawalChallenge;
       withdrawalConfirmation.hidden = !needsConfirmation;
       sendWithdrawalCode.textContent = needsConfirmation ? 'Enviar outro código' : needsCode ? 'Enviar código por e-mail' : 'Solicitar saque';
-      sendWithdrawalCode.disabled = withdrawalBusy;
-      confirmWithdrawal.disabled = withdrawalBusy || !needsConfirmation;
+      sendWithdrawalCode.disabled = withdrawalBusy || walletUnavailable;
+      confirmWithdrawal.disabled = withdrawalBusy || walletUnavailable || !needsConfirmation;
       document.getElementById('saqueLimiteDiario').textContent = limits ? 'Saques restantes hoje: Normal ' + Math.max(0,limits.limit-limits.normalUsed) + ' de ' + limits.limit + ' · Turbo ' + Math.max(0,limits.limit-limits.turboUsed) + ' de ' + limits.limit + '. Renova à meia-noite, no horário de Brasília.' : 'Limite diário não disponível no momento.';
     }
     async function submitWithdrawal(confirm) {
       const limits = cacheWallet.withdrawalLimits;
-      if (withdrawalBusy) return;
+      if (withdrawalBusy || walletUnavailable) return;
       const val = parseFloat(document.getElementById('saqueValor').value);
       const pix = document.getElementById('saquePix').value.trim();
       const nome = (document.getElementById('saqueNome') && document.getElementById('saqueNome').value.trim()) || '';
@@ -2133,12 +2153,12 @@ img { max-width: 100%; display: block; }
       loadAll();
       if (window.__walletPoll) clearInterval(window.__walletPoll);
       window.__walletPoll = setInterval(function () {
-        syncSellerEverything().then(function (w) {
-          cacheWallet = w;
+        if (walletLoad) return;
+        refreshWallet().then(function () {
           loadAdsOnly();
           renderDash();
           renderWallet();
-        }).catch(function () {});
+        });
       }, 8000);
     });
   })();

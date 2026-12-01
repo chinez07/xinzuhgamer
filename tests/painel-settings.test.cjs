@@ -3,12 +3,22 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 async function settings(options={}){
  const nodes=new Map(),authListeners=[],writes=[],passwords=[],sent=[],tokens=[];
  const user={uid:'alice',email:'alice@example.test',displayName:'Alice',emailVerified:false,phoneNumber:options.phone,providerData:[{providerId:options.google?'google.com':'password'}],metadata:{creationTime:'2026-10-01T00:00:00Z'},async sendEmailVerification(){sent.push(true)},async reload(){this.emailVerified=true},async getIdToken(force){tokens.push(force)},async updatePassword(value){if(options.recentLogin)throw {code:'auth/requires-recent-login'};passwords.push(value)}};
- function element(id){if(!nodes.has(id))nodes.set(id,{value:'',textContent:'',hidden:false,disabled:false,handlers:{},classList:{toggle(){}},setAttribute(){},reset(){},addEventListener(event,fn){this.handlers[event]=fn}});return nodes.get(id)}
- const local=[];
+ function element(id){if(!nodes.has(id))nodes.set(id,{value:'',textContent:'',hidden:false,disabled:false,handlers:{},classList:{toggle(){}},setAttribute(){},reset(){},focus(){},select(){this.selected=true},addEventListener(event,fn){this.handlers[event]=fn}});return nodes.get(id)}
+ const local=[],copied=[];
  const box={window:{},location:{hash:'#verificacoes'},document:{getElementById:element},firebase:{auth:()=>({currentUser:user,onAuthStateChanged:fn=>{authListeners.push(fn);fn(user)}}),firestore:()=>({collection:()=>({doc:()=>({get:async()=>({exists:!!options.identity,data:()=>({status:options.identity})})})})})},fsGetProfile:async()=>{if(options.readError)throw Error('offline');return {bio:'Bio salva',photo:'preserved'}},fsSaveProfile:async data=>writes.push(data),updateDisplayName:async name=>{user.displayName=name},localStorage:{setItem:(key,value)=>local.push([key,value])},Date,console};
+ box.navigator={clipboard:{async writeText(text){if(options.clipboardBlocked)throw Error('blocked');copied.push(text)}}};
  vm.runInNewContext(fs.readFileSync('js/painel-settings.js','utf8'),box);await new Promise(resolve=>setImmediate(resolve));
- return {user,nodes,writes,passwords,sent,tokens,local,element,async trigger(id,event='click'){await element(id).handlers[event]({preventDefault(){}})}};
+ return {user,nodes,writes,passwords,sent,tokens,local,copied,element,async trigger(id,event='click'){await element(id).handlers[event]({preventDefault(){}})}};
 }
+test('The user can copy their own account ID even if profile loading failed',async()=>{
+ const settingsPage=await settings({readError:true});
+ assert.equal(settingsPage.element('sellerAccountUid').value,'alice');
+ await settingsPage.trigger('sellerCopyUid');
+ assert.deepEqual(settingsPage.copied,['alice']);
+ const blocked=await settings({clipboardBlocked:true});
+ await blocked.trigger('sellerCopyUid');
+ assert.equal(blocked.element('sellerAccountUid').selected,true);
+});
 test('Data updates save only name and biography, preserving existing photo and email',async()=>{
  const f=await settings();assert.equal(f.element('sellerDataSave').disabled,false);assert.equal(f.element('sellerDataBio').value,'Bio salva');
  f.element('sellerDataName').value='Nova Alice';f.element('sellerDataBio').value='Nova bio';await f.trigger('sellerDataForm','submit');

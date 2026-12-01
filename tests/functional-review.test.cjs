@@ -63,6 +63,22 @@ test('Wallet countdown shows expired pending funds without making network reques
  box.paintPendingCountdowns();
  assert.deepEqual(timers.map(timer=>timer.textContent),['em 1m','Aguardando conclusão do pedido','Aguardando atualização do saldo']);
 });
+test('Wallet reads share a request and a failed read can recover on the next refresh',async()=>{
+ const source=read('painel.html');
+ let rejectLoad,reads=0;
+ const request=new Promise((_,reject)=>{rejectLoad=reject;});
+ const wallet={saldo:123,pendingItems:[]};
+ const box={walletLoad:null,walletUnavailable:false,cacheWallet:{},fsGetWallet:()=>++reads===1?request:Promise.resolve(wallet)};
+ vm.runInNewContext(source.slice(source.indexOf('    function refreshWallet('),source.indexOf('    function showPanel(')),box);
+ const pending=box.refreshWallet();assert.equal(box.refreshWallet(),pending);
+ rejectLoad(Error('offline'));
+ await pending;
+ assert.equal(box.walletUnavailable,true);
+ await box.refreshWallet();
+ assert.equal(box.walletUnavailable,false);
+ assert.equal(box.cacheWallet,wallet);
+ assert.equal(reads,2);
+});
 test('Public profile preserves neutral reviews and calculates approval from binary votes',()=>{
  const source=read('perfil.html'),box={ReviewReputation};vm.runInNewContext(source.slice(source.indexOf('      function statsOf('),source.indexOf('      // padrão: recebido como vendedor')),box);
  assert.equal(box.statsOf([]).pct,null);
