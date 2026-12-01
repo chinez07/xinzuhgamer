@@ -71,7 +71,8 @@
 
   const loadTickets = bindPage('support','staffTickets','staffMoreTickets','tickets', ticket => {
     const card = node('article','');
-    card.append(node('h3',ticket.id),node('p',ticket.status === 'resolvido' ? 'Resolvida' : 'Em análise'),
+    const ticketStatus = {resolvido:'Resolvida',encerrado:'Mediação encerrada',cancelado:'Mediação cancelada'};
+    card.append(node('h3',ticket.id),node('p',ticketStatus[ticket.status] || 'Em análise'),
       node('p',ticket.reason));
     if (ticket.orderId) card.append(node('p','Pedido ' + ticket.orderId));
     if (ticket.createdAtMs) card.append(node('time',new Date(ticket.createdAtMs).toLocaleString('pt-BR')));
@@ -249,7 +250,7 @@
 
   const loadChatReports = bindPage('chat-reports','staffChatReports','staffMoreChatReports','reports', report => {
     const card = node('article','');
-    const open = node('button','Abrir conversa');
+    const open = node('button','Entrar no chat');
     open.className = 'action';
     open.type = 'button';
     open.setAttribute('aria-expanded','false');
@@ -266,7 +267,7 @@
         thread.replaceChildren();
         result.textContent = '';
         open.setAttribute('aria-expanded','false');
-        open.textContent = 'Abrir conversa';
+        open.textContent = 'Entrar no chat';
         return;
       }
       open.disabled = true;
@@ -274,6 +275,8 @@
       try {
         const path = 'chat-thread?ticketId=' + encodeURIComponent(report.id);
         const firstPage = await api(path);
+        if (!card.isConnected) return;
+        if (firstPage.canParticipate) await api('chat-thread',{ticketId:report.id,action:'join'});
         if (!card.isConnected) return;
         const messages = document.createElement('ol');
         const older = node('button','Carregar mensagens anteriores');
@@ -283,6 +286,7 @@
         function appendPage(page) {
           for (const message of page.messages) {
             const row = document.createElement('li');
+            if (message.kind === 'moderator') row.classList.add('staff-chat-moderator');
             row.append(node('strong',message.author));
             if (message.createdAtMs) {
               row.append(node('time',new Date(message.createdAtMs).toLocaleString('pt-BR')));
@@ -311,6 +315,53 @@
             older.disabled = false;
           }
         };
+        async function refreshMessages() {
+          let page = await api(path);
+          if (!messages.isConnected) return;
+          if (page.canParticipate && reply.hidden) {
+            await api('chat-thread',{ticketId:report.id,action:'join'});
+            page = await api(path);
+            if (!messages.isConnected) return;
+          }
+          reply.hidden = !page.canParticipate;
+          messages.replaceChildren();
+          appendPage(page);
+        }
+        const refresh = node('button','Atualizar mensagens');
+        refresh.type = 'button';
+        refresh.className = 'action';
+        refresh.onclick = async () => {
+          refresh.disabled = true;
+          try { await refreshMessages(); result.textContent = ''; }
+          catch (error) { result.textContent = publicErrorMessage(error); }
+          finally { refresh.disabled = false; }
+        };
+        const reply = document.createElement('form');
+        reply.hidden = !firstPage.canParticipate;
+        const replyLabel = node('label','Mensagem pública da moderação');
+        const replyText = document.createElement('textarea');
+        replyText.required = true;
+        replyText.maxLength = 2000;
+        replyLabel.append(replyText);
+        const send = node('button','Enviar para comprador e vendedor');
+        send.className = 'action';
+        reply.append(replyLabel,send);
+        let pendingReply;
+        reply.onsubmit = async event => {
+          event.preventDefault();
+          const text = replyText.value.trim();
+          if (!text) return;
+          if (pendingReply?.text !== text) pendingReply = {text,requestId:crypto.randomUUID()};
+          send.disabled = true;
+          try {
+            await api('chat-thread',{ticketId:report.id,action:'send',...pendingReply});
+            pendingReply = undefined;
+            reply.reset();
+            result.textContent = 'Mensagem enviada ao chat.';
+            await refreshMessages();
+          } catch (error) { result.textContent = publicErrorMessage(error); }
+          finally { send.disabled = false; }
+        };
         const form = document.createElement('form');
         const label = node('label','Parecer interno');
         const note = document.createElement('textarea');
@@ -338,11 +389,29 @@
           }
         };
         appendPage(firstPage);
-        thread.append(node('h4',messages.childElementCount ? 'Mensagens mais recentes primeiro' : 'Nenhuma mensagem no chat'),messages,older,form);
+        thread.append(node('h4','Mensagens mais recentes primeiro'),refresh,messages,older,reply,form);
+        for (const [action,label] of [['finish','Encerrar mediação'],['cancel','Cancelar mediação']]) {
+          const close = node('button',label);
+          close.type = 'button';
+          close.className = 'action';
+          close.onclick = async () => {
+            if (!window.confirm(label + '? A análise do bloqueio de saque fica com o proprietário.')) return;
+            close.disabled = true;
+            try {
+              await api('chat-thread',{ticketId:report.id,action});
+              if (card.isConnected) card.replaceChildren(node('p',action === 'finish' ? 'Mediação encerrada.' : 'Mediação cancelada.'));
+            } catch (error) {
+              result.textContent = publicErrorMessage(error);
+              close.disabled = false;
+            }
+          };
+          thread.append(close);
+        }
         thread.hidden = false;
         result.textContent = '';
         open.textContent = 'Fechar conversa';
         open.setAttribute('aria-expanded','true');
+        if (firstPage.canParticipate) await refreshMessages();
       } catch (error) {
         if (card.isConnected) result.textContent = publicErrorMessage(error);
       } finally {

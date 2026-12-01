@@ -81,3 +81,11 @@
   max-height: 360px;
   object-fit: contain;
 }
+
+.staff-chat-thread .staff-chat-moderator {
+  padding-inline: 12px;
+  border-inline-start: 3px solid #f88890;
+  background: #39252b;
+}
+
+.staff-chat-moderator strong { color: #ffa5ac; }

@@ -63,7 +63,7 @@ test('chat reviewers can only review open, notified purchase reports and leave p
   }
   await assert.rejects(staff(db,moderator,'support'),{status:403});
   const report=await staff(db,moderator,'chat-thread?ticketId=open');
-  assert.deepEqual(report,{next:'legacy:0',messages:[{author:'Comprador',text:message.text,image,createdAtMs:200}],note:''});
+  assert.deepEqual(report,{next:'legacy:0',messages:[{author:'Comprador',text:message.text,image,createdAtMs:200}],note:'',canParticipate:false});
   assert.equal((await staff(db,moderator,'chat-thread?ticketId=open&before=legacy%3A0')).messages[0].author,'Vendedor');
   await staff(db,moderator,'chat-reports',{ticketId:'open',note:'Conversa revisada.'});
   assert.equal(db.entries.get('chatReportReviews/open').note,'Conversa revisada.');
@@ -86,6 +86,32 @@ test('owner assigns and revokes isolated roles with a record of each change',asy
   await staff(db,owner,'roles',{uid:support.uid,roles:[]});
   await assert.rejects(staff(db,support,'support'),{status:403});
   assert.equal([...db.entries.keys()].filter(path=>path.startsWith('staffAudit/')).length,2);
+});
+
+test('Joining and sending require an open, paid mediation and preserve the financial hold on closure',async()=>{
+  const reviewer={uid:'reviewer',emailVerified:true,name:'Ana'};
+  const ticket={status:'aberto',orderId:'order',buyerUid:'buyer',sellerUid:'seller',userId:'buyer',chatReviewNotice:1};
+  const db=dataStore({
+    'staffAccess/reviewer':{roles:['chatReview']},
+    'orders/order':{supportOpenId:'report',buyerUid:'buyer',sellerUid:'seller',paymentVerified:true,status:'pago'},
+    'supportTickets/report':ticket,
+    'financialWallets/seller':{supportHoldTickets:['report']}
+  });
+  const action=(action,details={})=>staff(db,reviewer,'chat-thread',{ticketId:'report',action,...details});
+  const send={requestId:'moderator-message-1',text:'Posso ajudar com a entrega?'};
+  await assert.rejects(action('send',send),{status:409});
+  await action('join');
+  await action('join');
+  await action('send',send);
+  await action('send',send);
+  await action('finish');
+  const events=[...db.entries].filter(([path])=>path.startsWith('orders/order/messages/')).map(([,row])=>row);
+  assert.deepEqual(events.map(row=>row.kind),['system','moderator','system']);
+  assert.match(events[0].text,/Ana entrou/);
+  assert.equal(events[1].senderName,'Ana');
+  assert.equal(db.entries.get('supportTickets/report').status,'encerrado');
+  assert.deepEqual(db.entries.get('financialWallets/seller').supportHoldTickets,['report']);
+  await assert.rejects(action('send',send),{status:404});
 });
 
 test('only a linked pending advertisement can be decided by a moderator',async () => {

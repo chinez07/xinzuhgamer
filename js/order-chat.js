@@ -29,7 +29,24 @@
   if(!buyer&&o.status==='pago'&&canChat)action('Marcar em entrega',()=>changeStatus('em_entrega'));
   if(buyer&&canChat&&['pago','em_entrega'].includes(o.status)&&!o.supportOpenId)action('Confirmar recebimento',()=>{if(confirm('Você já recebeu e conferiu o produto? A confirmação permite liberar o saldo após o prazo de proteção.'))changeStatus('concluido');});
   $('orderNotice').textContent=o.supportOpenId?'Há uma solicitação de ajuda aberta. O saque fica bloqueado durante a análise.':'O saldo só fica disponível após a confirmação de recebimento e dez dias do pagamento.';
-  $('supportState').replaceChildren();if(o.supportOpenId){const link=element('a','Acompanhar solicitação '+o.supportOpenId);link.href='suporte.html?ticket='+encodeURIComponent(o.supportOpenId);$('supportState').append(link);}
+  const support=$('supportState');
+  support.replaceChildren();
+  if(o.supportOpenId){
+   const link=element('a','Acompanhar solicitação');link.href='suporte.html?ticket='+encodeURIComponent(o.supportOpenId);support.append(link);
+   if(['encerrado','cancelado'].includes(o.supportMediationStatus)){
+    support.append(element('span',' A mediação terminou. A revisão do bloqueio de saque está com o proprietário.'));
+   }else if(o.supportOpenedBy===state.user.uid){
+    const cancel=element('button','Cancelar mediação','outline');
+    cancel.type='button';
+    cancel.onclick=async()=>{
+     if(!confirm('Cancelar o pedido de mediação? O proprietário ainda precisa revisar o bloqueio de saque.'))return;
+     cancel.disabled=true;
+     try{await api('/market/help-cancel',{ticketId:o.supportOpenId});}
+     catch(error){cancel.disabled=false;toast(publicErrorMessage(error));}
+    };
+    support.append(cancel);
+   }
+  }
   refreshReportAvailability();
   $('chatHeading').textContent='Chat com '+(buyer?'vendedor':'comprador');$('chatPartner').textContent=buyer?(o.sellerName||'Vendedor'):(o.buyerName||'Comprador');$('chatPartner').setAttribute('data-max-uid',buyer?o.sellerUid:o.buyerUid);$('chatPartner').setAttribute('data-max-name','');
   $('chatLocked').hidden=canChat;$('chatLocked').textContent=o.secureVersion!==1?'Este pedido antigo precisa de conferência administrativa. Use o botão de ajuda.':'O chat será liberado quando o pagamento for confirmado.';
@@ -39,7 +56,24 @@
   if(!canChat&&state.unsubMessages){state.unsubMessages();state.unsubMessages=null;}
   renderMessages(false);acknowledge();
  }
- function mergedMessages(){const legacy=(state.order?.messages||[]).map((m,i)=>({...m,id:'legacy-'+(m.id||i)}));return legacy.concat(Array.from(state.messages.values())).sort((a,b)=>a.createdAtMs-b.createdAtMs||a.id.localeCompare(b.id));}
+ function paymentNotices(order){
+  if(!paid(order)||!Number.isSafeInteger(order.paidAtMs)||order.paidAtMs<=0)return [];
+  const earliest=order.releaseEarliestAtMs||order.paidAtMs+10*86400000;
+  const date=new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Fortaleza'}).format(earliest);
+  const notices=[
+   ['system','Pagamento aprovado. Combine a entrega neste chat. Confira o produto antes de confirmar o recebimento.'],
+   ['system','A primeira data possível para liberar o saldo desta venda é '+date+' (horário de Fortaleza). A liberação exige a confirmação do recebimento e depende da análise de eventuais bloqueios.']
+  ];
+  if(order.recoveryEmailDeclared)notices.push(['system','O vendedor declarou que a conta tem e-mail de recuperação. Confirme com ele quais dados serão entregues.']);
+  if(order.creatorDeclared)notices.push(['system','O vendedor declarou que criou a conta anunciada.']);
+  if(order.accountDeclared)notices.push(['system','Se tiver dúvidas sobre a procedência ou a recuperação da conta, esclareça com o vendedor antes de confirmar o recebimento.']);
+  notices.push(['guidance','O vendedor deve entregar o produto nas condições anunciadas. Se houver um problema com a compra, registre-o pelo botão Reportar problema.']);
+  return notices.map(([tone,text],index)=>({id:'payment-notice-'+index,kind:'system',tone,text,createdAtMs:order.paidAtMs}));
+ }
+ function mergedMessages(){
+  const legacy=(state.order?.messages||[]).map((m,i)=>({...m,kind:undefined,id:'legacy-'+(m.id||i)}));
+  return paymentNotices(state.order).concat(legacy,Array.from(state.messages.values())).sort((a,b)=>a.createdAtMs-b.createdAtMs||a.id.localeCompare(b.id));
+ }
  function renderMessages(forceBottom){
   if(!state.order)return;const scroll=$('chatScroll'),atBottom=bottom(),oldHeight=scroll.scrollHeight,oldTop=scroll.scrollTop,fragment=document.createDocumentFragment();let day='';
   const otherRead=Number(state.order.buyerUid===state.user.uid?state.order.sellerReadAtMs:state.order.buyerReadAtMs)||0;
@@ -47,7 +81,23 @@
   if(!rows.length)fragment.append(element('p','Nenhuma mensagem ainda. Combine a entrega por aqui.','muted'));
   rows.forEach(m=>{
    const date=new Date(Number(m.createdAtMs)||0),nextDay=date.toLocaleDateString('pt-BR');if(day!==nextDay){day=nextDay;fragment.append(element('div',nextDay,'day-separator'));}
+   if(m.kind==='system'){
+    const warning=['mediation','guidance'].includes(m.tone);
+    const notice=element('div',undefined,'chat-system-message'+(warning?' chat-system-warning':''));
+    const label=m.tone==='mediation'?'Solicitação de mediação':m.tone==='guidance'?'Orientação da compra':'Sistema';
+    notice.append(element('strong',label),element('p',m.text),element('time',date.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})));
+    fragment.append(notice);
+    return;
+   }
    const me=m.senderUid===state.user.uid,row=element('div',undefined,'message-row'+(me?' me':'')),bubble=element('div',undefined,'bubble');
+   if(m.kind==='moderator'){
+    row.classList.add('message-moderator');
+    bubble.append(element('strong',(m.senderName||'Moderador')+' · Moderador','chat-moderator-name'),element('p',m.text),
+     element('footer',date.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})));
+    row.append(bubble);
+    fragment.append(row);
+    return;
+   }
    if(m.text)bubble.append(element('p',m.text));
    if(m.image&&safeImage(m.image)){const photo=element('img');photo.className='message-photo';photo.src=m.image;photo.alt='Imagem enviada por '+(m.senderName||'participante');photo.loading='lazy';photo.onclick=()=>{$('fullImage').src=m.image;$('imageDialog').showModal();};bubble.append(photo);}
    let status=m.local?(m.failed?'Falha no envio':'Enviando…'):me?((m.read||Number(m.createdAtMs)<=otherRead)?'Lida':'Enviada'):'';
@@ -76,7 +126,7 @@
  }
  async function acknowledge(){
   if(!paid(state.order)||document.visibilityState!=='visible'||!document.hasFocus()||!bottom()||state.readBusy)return;
-  const unread=mergedMessages().filter(m=>m.senderUid!==state.user.uid&&!m.read),through=Math.max(0,...unread.map(m=>Number(m.createdAtMs)||0));if(through<=state.readThrough)return;
+  const unread=mergedMessages().filter(m=>!m.kind&&m.senderUid!==state.user.uid&&!m.read),through=Math.max(0,...unread.map(m=>Number(m.createdAtMs)||0));if(through<=state.readThrough)return;
   state.readBusy=true;try{await api('/market/read',{orderId:state.id,upToMs:through});state.readThrough=through;}catch(e){}finally{state.readBusy=false;}
  }
  async function deliver(m){

@@ -68,7 +68,7 @@ export function firestoreService(env, fetcher = fetch) {
     async orderChatMessages(orderId,cursor) {
       const parent='/orders/'+orderId;
       const query={from:[{collectionId:'messages'}],
-        select:{fields:['senderUid','text','image','createdAtMs'].map(fieldPath=>({fieldPath}))},
+        select:{fields:['senderUid','senderName','kind','text','image','createdAtMs'].map(fieldPath=>({fieldPath}))},
         orderBy:[{field:{fieldPath:'createdAtMs'},direction:'DESCENDING'},{field:{fieldPath:'__name__'},direction:'DESCENDING'}],limit:13};
       if(cursor)query.startAt={values:[firestoreValue(cursor.time),{referenceValue:root+parent+'/messages/'+cursor.id}],before:false};
       const rows=await call(parent+':runQuery',{method:'POST',body:{structuredQuery:query}});

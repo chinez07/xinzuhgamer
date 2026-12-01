@@ -496,7 +496,7 @@ function firestoreService(env, fetcher = fetch) {
     async orderChatMessages(orderId,cursor) {
       const parent='/orders/'+orderId;
       const query={from:[{collectionId:'messages'}],
-        select:{fields:['senderUid','text','image','createdAtMs'].map(fieldPath=>({fieldPath}))},
+        select:{fields:['senderUid','senderName','kind','text','image','createdAtMs'].map(fieldPath=>({fieldPath}))},
         orderBy:[{field:{fieldPath:'createdAtMs'},direction:'DESCENDING'},{field:{fieldPath:'__name__'},direction:'DESCENDING'}],limit:13};
       if(cursor)query.startAt={values:[firestoreValue(cursor.time),{referenceValue:root+parent+'/messages/'+cursor.id}],before:false};
       const rows=await call(parent+':runQuery',{method:'POST',body:{structuredQuery:query}});
@@ -783,7 +783,7 @@ function staffError(message,status=403) {
 
 async function staffBody(request) {
   const raw=await request.text();
-  if(raw.length>2000)staffError('Requisição muito grande.',413);
+  if(raw.length>14000)staffError('Requisição muito grande.',413);
   try{return JSON.parse(raw);}catch{staffError('Dados inválidos.',400);}
 }
 
@@ -796,10 +796,25 @@ async function chatReviewCase(db,ticketId,user,owner) {
   if(typeof ticketId!=='string'||!staffIdentifier.test(ticketId))staffError('Informe uma solicitação válida.',400);
   const ticket=await db.get('supportTickets/'+ticketId);
   if(!chatReviewAllowed(ticket.data,user,owner))staffError('Denúncia indisponível.',404);
-  const order=(await db.get('orders/'+ticket.data.orderId)).data;
+  const orderDoc=await db.get('orders/'+ticket.data.orderId),order=orderDoc.data;
   if(!order||order.supportOpenId!==ticketId||order.buyerUid!==ticket.data.buyerUid||order.sellerUid!==ticket.data.sellerUid||
      ![order.buyerUid,order.sellerUid].includes(ticket.data.userId)||(!owner&&[order.buyerUid,order.sellerUid].includes(user.uid)))staffError('Denúncia indisponível.',404);
-  return {ticket,order};
+  return {ticket,order,orderDoc};
+}
+
+async function chatSystemEvent(db,orderDoc,id,text,now,tone='system') {
+  const doc=await db.get(orderDoc.path+'/messages/'+id);
+  return {doc,patch:{kind:'system',tone,text,createdAtMs:now}};
+}
+
+async function closeChatMediation(db,ticket,orderDoc,action,actor) {
+  const now=Date.now(),status=action==='finish'?'encerrado':'cancelado';
+  const text=action==='finish'?'A moderação encerrou a mediação.':
+    'O pedido de mediação foi cancelado '+actor+'.';
+  const message=await chatSystemEvent(db,orderDoc,'SClose'+ticket.path.split('/').at(-1),text,now);
+  await db.commit([{doc:ticket,patch:{status,mediationClosedAtMs:now}},
+    {doc:orderDoc,patch:{supportMediationStatus:status,updatedAtMs:now}},message]);
+  return {ok:true};
 }
 
 async function chatReviewThread(db,order,orderId,before) {
@@ -818,8 +833,12 @@ async function chatReviewThread(db,order,orderId,before) {
     rows=page.messages;
     next=page.next||(legacy.length?'legacy:0':'');
   }
-  return {next,messages:rows.filter(message=>message&&[order.buyerUid,order.sellerUid].includes(message.senderUid)).map(message=>({
-    author:message.senderUid===order.buyerUid?'Comprador':'Vendedor',text:String(message.text||'').slice(0,2000),
+  const modern=!before.startsWith('legacy:');
+  return {next,messages:rows.filter(message=>message&&([order.buyerUid,order.sellerUid].includes(message.senderUid)||
+    (modern&&['system','moderator'].includes(message.kind)))).map(message=>({
+    author:modern&&message.kind==='system'?'Sistema':modern&&message.kind==='moderator'?(message.senderName||'Moderador')+' (Moderador)':message.senderUid===order.buyerUid?'Comprador':'Vendedor',
+    ...(modern&&['system','moderator'].includes(message.kind)?{kind:message.kind}:{}),
+    text:String(message.text||'').slice(0,2400),
     image:typeof message.image==='string'&&message.image.length<=290000&&/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/i.test(message.image)?message.image:'',
     createdAtMs:Number(message.createdAtMs)||0
   }))};
@@ -850,7 +869,35 @@ async function staffOperations(db,user,request,path,env={}) {
     await db.commit([{doc:audit,patch:{actorUid:user.uid,ticketId,action:before?'chat_history_viewed':'chat_opened',updatedAtMs:Date.now()}}]);
     if(before)return page;
     const {data:review}=await db.get('chatReportReviews/'+ticketId);
-    return {...page,note:review?.note||''};
+    return {...page,note:review?.note||'',canParticipate:order.paymentVerified===true&&['pago','em_entrega','concluido'].includes(order.status)};
+  }
+  if(path==='/market/staff/chat-thread'&&request.method==='POST') {
+    if(!can('chatReview'))staffError('Este acesso é reservado à moderação de chat.');
+    const {ticketId,action,text,requestId}=await staffBody(request)||{};
+    const {ticket,order,orderDoc}=await chatReviewCase(db,ticketId,user,owner);
+    try {
+      if(action==='finish'||action==='cancel')return await closeChatMediation(db,ticket,orderDoc,action,'pela moderação');
+      if(!order.paymentVerified||!['pago','em_entrega','concluido'].includes(order.status))staffError('O chat aguarda a confirmação do pagamento.',409);
+      const name=String(user.name||'Moderador').slice(0,100),now=Date.now();
+      const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(ticketId+'\n'+user.uid));
+      const joinId='SJoin'+Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
+      const join=await chatSystemEvent(db,orderDoc,joinId,name+' entrou no chat como moderador.',now);
+      if(action==='join'){
+        if(!join.doc.data)await db.commit([{doc:ticket,patch:{chatActivityAtMs:now}},join]);
+        return {ok:true};
+      }
+      if(action!=='send'||typeof text!=='string'||!text.trim()||text.length>2000||
+         typeof requestId!=='string'||!/^[A-Za-z0-9_-]{12,80}$/.test(requestId))staffError('Envie uma mensagem de até 2.000 caracteres.',400);
+      if(!join.doc.data)staffError('Entre no chat antes de enviar uma mensagem.',409);
+      const message=await db.get(orderDoc.path+'/messages/R'+requestId);
+      if(message.data){
+        if(message.data.senderUid!==user.uid||message.data.text!==text.trim())staffError('Reenvio divergente.',409);
+        return {ok:true};
+      }
+      await db.commit([{doc:ticket,patch:{chatActivityAtMs:now}},
+        {doc:message,patch:{kind:'moderator',senderUid:user.uid,senderName:name,text:text.trim(),createdAtMs:now}}]);
+      return {ok:true};
+    }catch(error){if(error.conflict)staffError('A mediação foi atualizada. Atualize a conversa e tente novamente.',409);throw error;}
   }
   if(path==='/market/staff/chat-reports'&&request.method==='POST') {
     if(!can('chatReview'))staffError('Este acesso é reservado à moderação de chat.');
@@ -931,6 +978,11 @@ async function staffOperations(db,user,request,path,env={}) {
 
 // JavaScript / market-core.mjs / Cloudflare Workers / pedidos e carteira com autoridade no servidor.
 const MARKET_RELEASE = 10*86400000;
+function marketAccountNotice(ad) {
+  const accountDeclared=ad?.productType==='Conta';
+  return {accountDeclared,creatorDeclared:accountDeclared&&ad.origin==='Criador da Conta',
+    recoveryEmailDeclared:accountDeclared&&ad.accountInfo==='Possui e-mail de recuperação'};
+}
 let marketRateReady;
 function marketError(text,status=400) {const error=Error(text); error.status=status; throw error;}
 function marketId(value) {if (!/^[A-Za-z0-9_-]{1,128}$/.test(String(value||''))) marketError('Identificador inválido.'); return String(value);}
@@ -1051,7 +1103,9 @@ async function marketSettle(db,payment,orderId) {
       changes.push({doc:adDoc,patch});
     } else stockIssue=true;
     if(stockIssue) changes[0].patch={...changes[0].patch,securityHold:true,securityHoldReason:'Estoque em conferência: '+order.code};
-    changes.push({doc,patch:{status:'pago',paymentVerified:true,paidAtMs:paidAt,stockApplied:true,stockNeedsReview:stockIssue,sellerWalletApplied:true,sellerNet:cents/100,updatedAtMs:Date.now()}});
+    const accountNotice=typeof order.accountDeclared==='boolean'?{}:marketAccountNotice(ad);
+    changes.push({doc,patch:{status:'pago',paymentVerified:true,paidAtMs:paidAt,releaseEarliestAtMs:paidAt+MARKET_RELEASE,
+      ...accountNotice,stockApplied:true,stockNeedsReview:stockIssue,sellerWalletApplied:true,sellerNet:cents/100,updatedAtMs:Date.now()}});
     changes.push({doc:proof,patch:{paymentVerified:true}});
     changes.push(marketNotification(order.sellerUid,order,'Pagamento confirmado',order.adTitle));
     await db.commit(changes);
@@ -1186,6 +1240,7 @@ async function marketCreate(db,user,input) {
   const order=await db.get('orders/'+code),now=Date.now(),ad=doc.data;
   const payload={secureVersion:1,code,adId:input.adId,adTitle:String(ad.title||'').slice(0,200)+(quote.itemName?' — '+quote.itemName:''),adCover:String(ad.cover||''),sellerUid:ad.sellerUid,sellerName:String(ad.sellerName||'Vendedor'),buyerUid:user.uid,buyerName:user.name,buyerEmail:user.email,category:String(ad.category||''),...quote,status:'aguardando_pagamento',createdAtMs:now,updatedAtMs:now};
   payload.discoveryCategory=trendCategory(ad);
+  Object.assign(payload,marketAccountNotice(ad));
   const proof={path:'marketOrderProofs/'+code,version:null};
   const immutable=Object.fromEntries(['code','adId','buyerUid','sellerUid','total','price','quantity','feePercent','itemIndex'].map(field=>[field,payload[field]]));
   await db.commit([{doc:order,patch:payload},{doc:proof,patch:{...immutable,paymentVerified:false}},marketNotification(ad.sellerUid,payload,'Novo pedido',payload.adTitle)]); return {id:code,...payload};
@@ -1313,6 +1368,7 @@ async function marketHandle(request,env,dependencies={}) {
     if(path==='/market/message') return reply(await marketMessage(db,user,body));
     if(path==='/market/read') return reply(await marketMessage(db,user,body,true));
     if(path==='/market/help')return reply(await marketHelp(db,user,body));
+    if(path==='/market/help-cancel')return reply(await marketCancelHelp(db,user,body));
     if(path==='/market/help-resolve')return reply(await marketResolveHelp(db,user,body));
     if(path==='/market/review') return reply(await marketReview(db,user,body));
     if(path==='/market/withdraw/code') {
@@ -1376,9 +1432,24 @@ async function marketHelp(db,user,input) {
     }
     const id='TK'+crypto.randomUUID().replace(/-/g,''),ticket=await db.get('supportTickets/'+id),now=Date.now();
     const changes=[{doc:ticket,patch:{userId:user.uid,userName:user.name,orderId:orderDoc?.path.split('/').at(-1)||'',sellerUid:order?.sellerUid||'',buyerUid:order?.buyerUid||'',reason,status:'aberto',createdAtMs:now,...(order&&input.chatReviewNotice===1?{chatReviewNotice:1}:{})}}];
-    if(orderDoc)changes.push({doc:orderDoc,patch:{supportOpenId:id,updatedAtMs:now}});
+    if(orderDoc){
+      const actor=user.uid===order.buyerUid?'pelo comprador':'pelo vendedor';
+      changes.push({doc:orderDoc,patch:{supportOpenId:id,supportMediationStatus:'aberto',supportOpenedBy:user.uid,updatedAtMs:now}},
+        await chatSystemEvent(db,orderDoc,'SOpen'+id,'Um pedido de mediação foi aberto '+actor+'. Acompanhe este chat e envie por aqui as informações que ajudam a esclarecer o caso.\n\nMotivo da solicitação\n'+reason,now,'mediation'));
+    }
     if(wallet)changes.push({doc:wallet,patch:{supportHoldTickets:[...new Set([...(wallet.data?.supportHoldTickets||[]),id])]}});
     await db.commit(changes);return {ok:true,id};
+  });
+}
+async function marketCancelHelp(db,user,input) {
+  return marketAtomic(db,async()=>{
+    const ticketId=marketId(input.ticketId),ticket=await db.get('supportTickets/'+ticketId);
+    if(!ticket.data?.orderId||ticket.data.userId!==user.uid)marketError('Só quem abriu o pedido de mediação pode cancelá-lo.',403);
+    const orderDoc=await db.get('orders/'+marketId(ticket.data.orderId)),order=orderDoc.data;
+    marketParty(order,user);
+    if(ticket.data.status==='cancelado')return {ok:true};
+    if(ticket.data.status!=='aberto'||order.supportOpenId!==ticketId)marketError('Este pedido de mediação já foi encerrado.',409);
+    return closeChatMediation(db,ticket,orderDoc,'cancel',user.uid===order.buyerUid?'pelo comprador':'pelo vendedor');
   });
 }
 async function marketResolveHelp(db,user,input) {
@@ -1388,7 +1459,11 @@ async function marketResolveHelp(db,user,input) {
     const ticket=await db.get('supportTickets/'+marketId(input.ticketId));if(!ticket.data)marketError('Solicitação não encontrada.',404);if(ticket.data.status==='resolvido')return {ok:true};
     const changes=[{doc:ticket,patch:{status:'resolvido',resolution,resolvedAtMs:Date.now(),resolvedBy:user.uid}}];
     if(ticket.data.orderId){const order=await db.get('orders/'+marketId(ticket.data.orderId));
-      if(order.data?.supportOpenId===input.ticketId)changes.push({doc:order,patch:{supportOpenId:'',updatedAtMs:Date.now()}});
+      if(order.data?.supportOpenId===input.ticketId){
+        const now=Date.now();
+        changes.push({doc:order,patch:{supportOpenId:'',supportMediationStatus:'resolvido',updatedAtMs:now}});
+        if(ticket.data.status==='aberto')changes.push(await chatSystemEvent(db,order,'SClose'+input.ticketId,'A ZuhStore concluiu a análise do pedido de mediação.',now));
+      }
       if(order.data?.sellerUid){const wallet=await db.get('financialWallets/'+marketId(order.data.sellerUid));if(wallet.data)changes.push({doc:wallet,patch:{supportHoldTickets:(wallet.data.supportHoldTickets||[]).filter(id=>id!==input.ticketId)}});}
     }
     await db.commit(changes);return {ok:true};

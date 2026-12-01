@@ -16,3 +16,21 @@
   opacity: 1;
   white-space: normal;
 }
+
+.chat-system-message {
+  margin-block: 12px;
+  padding: 12px 14px;
+  border-inline-start: 3px solid #62b8fa;
+  border-radius: 10px;
+  background: #202a36;
+  overflow-wrap: anywhere;
+}
+
+.chat-system-message strong { color: #aedaff; font-size: .8rem; }
+.chat-system-message p { margin: 6px 0; white-space: pre-wrap; }
+.chat-system-message time { display: block; text-align: end; color: var(--muted); font-size: .75rem; }
+.chat-system-warning { border-color: #e7aa51; background: #342a1d; }
+.chat-system-warning strong { color: #ffcf84; }
+.message-moderator .bubble { background: #39252b; border-inline-start: 3px solid #f88890; }
+.chat-moderator-name { display: block; color: #ffa5ac; margin-bottom: 4px; }
+.support-banner button { margin-inline-start: 8px; padding: 4px 8px; }

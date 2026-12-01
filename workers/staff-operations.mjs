@@ -19,7 +19,7 @@ function staffError(message,status=403) {
 
 async function staffBody(request) {
   const raw=await request.text();
-  if(raw.length>2000)staffError('Requisição muito grande.',413);
+  if(raw.length>14000)staffError('Requisição muito grande.',413);
   try{return JSON.parse(raw);}catch{staffError('Dados inválidos.',400);}
 }
 
@@ -32,10 +32,25 @@ async function chatReviewCase(db,ticketId,user,owner) {
   if(typeof ticketId!=='string'||!staffIdentifier.test(ticketId))staffError('Informe uma solicitação válida.',400);
   const ticket=await db.get('supportTickets/'+ticketId);
   if(!chatReviewAllowed(ticket.data,user,owner))staffError('Denúncia indisponível.',404);
-  const order=(await db.get('orders/'+ticket.data.orderId)).data;
+  const orderDoc=await db.get('orders/'+ticket.data.orderId),order=orderDoc.data;
   if(!order||order.supportOpenId!==ticketId||order.buyerUid!==ticket.data.buyerUid||order.sellerUid!==ticket.data.sellerUid||
      ![order.buyerUid,order.sellerUid].includes(ticket.data.userId)||(!owner&&[order.buyerUid,order.sellerUid].includes(user.uid)))staffError('Denúncia indisponível.',404);
-  return {ticket,order};
+  return {ticket,order,orderDoc};
+}
+
+export async function chatSystemEvent(db,orderDoc,id,text,now,tone='system') {
+  const doc=await db.get(orderDoc.path+'/messages/'+id);
+  return {doc,patch:{kind:'system',tone,text,createdAtMs:now}};
+}
+
+export async function closeChatMediation(db,ticket,orderDoc,action,actor) {
+  const now=Date.now(),status=action==='finish'?'encerrado':'cancelado';
+  const text=action==='finish'?'A moderação encerrou a mediação.':
+    'O pedido de mediação foi cancelado '+actor+'.';
+  const message=await chatSystemEvent(db,orderDoc,'SClose'+ticket.path.split('/').at(-1),text,now);
+  await db.commit([{doc:ticket,patch:{status,mediationClosedAtMs:now}},
+    {doc:orderDoc,patch:{supportMediationStatus:status,updatedAtMs:now}},message]);
+  return {ok:true};
 }
 
 async function chatReviewThread(db,order,orderId,before) {
@@ -54,8 +69,12 @@ async function chatReviewThread(db,order,orderId,before) {
     rows=page.messages;
     next=page.next||(legacy.length?'legacy:0':'');
   }
-  return {next,messages:rows.filter(message=>message&&[order.buyerUid,order.sellerUid].includes(message.senderUid)).map(message=>({
-    author:message.senderUid===order.buyerUid?'Comprador':'Vendedor',text:String(message.text||'').slice(0,2000),
+  const modern=!before.startsWith('legacy:');
+  return {next,messages:rows.filter(message=>message&&([order.buyerUid,order.sellerUid].includes(message.senderUid)||
+    (modern&&['system','moderator'].includes(message.kind)))).map(message=>({
+    author:modern&&message.kind==='system'?'Sistema':modern&&message.kind==='moderator'?(message.senderName||'Moderador')+' (Moderador)':message.senderUid===order.buyerUid?'Comprador':'Vendedor',
+    ...(modern&&['system','moderator'].includes(message.kind)?{kind:message.kind}:{}),
+    text:String(message.text||'').slice(0,2400),
     image:typeof message.image==='string'&&message.image.length<=290000&&/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/i.test(message.image)?message.image:'',
     createdAtMs:Number(message.createdAtMs)||0
   }))};
@@ -86,7 +105,35 @@ export async function staffOperations(db,user,request,path,env={}) {
     await db.commit([{doc:audit,patch:{actorUid:user.uid,ticketId,action:before?'chat_history_viewed':'chat_opened',updatedAtMs:Date.now()}}]);
     if(before)return page;
     const {data:review}=await db.get('chatReportReviews/'+ticketId);
-    return {...page,note:review?.note||''};
+    return {...page,note:review?.note||'',canParticipate:order.paymentVerified===true&&['pago','em_entrega','concluido'].includes(order.status)};
+  }
+  if(path==='/market/staff/chat-thread'&&request.method==='POST') {
+    if(!can('chatReview'))staffError('Este acesso é reservado à moderação de chat.');
+    const {ticketId,action,text,requestId}=await staffBody(request)||{};
+    const {ticket,order,orderDoc}=await chatReviewCase(db,ticketId,user,owner);
+    try {
+      if(action==='finish'||action==='cancel')return await closeChatMediation(db,ticket,orderDoc,action,'pela moderação');
+      if(!order.paymentVerified||!['pago','em_entrega','concluido'].includes(order.status))staffError('O chat aguarda a confirmação do pagamento.',409);
+      const name=String(user.name||'Moderador').slice(0,100),now=Date.now();
+      const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(ticketId+'\n'+user.uid));
+      const joinId='SJoin'+Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
+      const join=await chatSystemEvent(db,orderDoc,joinId,name+' entrou no chat como moderador.',now);
+      if(action==='join'){
+        if(!join.doc.data)await db.commit([{doc:ticket,patch:{chatActivityAtMs:now}},join]);
+        return {ok:true};
+      }
+      if(action!=='send'||typeof text!=='string'||!text.trim()||text.length>2000||
+         typeof requestId!=='string'||!/^[A-Za-z0-9_-]{12,80}$/.test(requestId))staffError('Envie uma mensagem de até 2.000 caracteres.',400);
+      if(!join.doc.data)staffError('Entre no chat antes de enviar uma mensagem.',409);
+      const message=await db.get(orderDoc.path+'/messages/R'+requestId);
+      if(message.data){
+        if(message.data.senderUid!==user.uid||message.data.text!==text.trim())staffError('Reenvio divergente.',409);
+        return {ok:true};
+      }
+      await db.commit([{doc:ticket,patch:{chatActivityAtMs:now}},
+        {doc:message,patch:{kind:'moderator',senderUid:user.uid,senderName:name,text:text.trim(),createdAtMs:now}}]);
+      return {ok:true};
+    }catch(error){if(error.conflict)staffError('A mediação foi atualizada. Atualize a conversa e tente novamente.',409);throw error;}
   }
   if(path==='/market/staff/chat-reports'&&request.method==='POST') {
     if(!can('chatReview'))staffError('Este acesso é reservado à moderação de chat.');

@@ -41,7 +41,9 @@ test('Confirmações repetidas e concorrentes creditam e baixam estoque uma úni
   const wallet=(await db.get('financialWallets/seller')).data;
   assert.equal(wallet.securePendingItems.length,1);assert.equal(wallet.securePendingItems[0].cents,1800);
   assert.equal((await db.get('ads/ADTEST')).data.stock,4);
-  assert.equal((await db.get('orders/BZTEST')).data.paymentVerified,true);
+  const paidOrder=(await db.get('orders/BZTEST')).data;
+  assert.equal(paidOrder.paymentVerified,true);
+  assert.equal(paidOrder.releaseEarliestAtMs,wallet.securePendingItems[0].releaseAtMs);
 });
 test('Status pendente não cria saldo nem libera chat',async()=>{
   const db=dbWithOrder();assert.equal((await marketSettle(db,{...payment,status:'pending'},'BZTEST')).approved,false);

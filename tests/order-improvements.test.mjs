@@ -1,6 +1,6 @@
 // JavaScript / order-improvements.test.mjs / Node.js / proteção da entrega, chat e perfis.
 import test from 'node:test';import assert from 'node:assert/strict';
-import {marketMessage,marketWalletState,marketDeliveryWallet,marketPublicProfile,marketHelp,marketResolveHelp,marketChangeStatus,marketChatImage} from '../workers/market-core.mjs';
+import {marketMessage,marketWalletState,marketDeliveryWallet,marketPublicProfile,marketHelp,marketCancelHelp,marketResolveHelp,marketChangeStatus,marketChatImage} from '../workers/market-core.mjs';
 const buyer={uid:'buyer',name:'Comprador'},seller={uid:'seller',name:'Vendedor'},admin={uid:'cQaqR7WBJVZGodL23p6Csi7vrEn2'};
 const order={code:'BZ1',secureVersion:1,adId:'AD1',buyerUid:'buyer',sellerUid:'seller',status:'pago',paymentVerified:true,total:10,price:10,quantity:1,feePercent:9.99,itemIndex:null};
 function memory(patch={}){const rows=new Map(Object.entries({'orders/BZ1':{...order},'marketOrderProofs/BZ1':{...order},'ads/AD1':{sales:0},'financialWallets/seller':{secureVersion:1,secureSaldoCents:0,securePendingItems:[{orderId:'BZ1',cents:900,releaseAtMs:1,released:false}]},...patch}));let commits=0;return {rows,get commits(){return commits;},async get(path){return {path,data:structuredClone(rows.get(path))||null,version:1};},async commit(changes){commits++;for(const {doc,patch}of changes)rows.set(doc.path,{...rows.get(doc.path),...structuredClone(patch)});}};}
@@ -35,6 +35,21 @@ test('New order reports record the chat review notice from the report form',asyn
   const db=memory();
   const ticket=await marketHelp(db,buyer,{orderId:'BZ1',reason:'Preciso de ajuda com o pedido.',chatReviewNotice:1});
   assert.equal(db.rows.get('supportTickets/'+ticket.id).chatReviewNotice,1);
+});
+
+test('The opener can cancel mediation and the chat records the correct participant',async()=>{
+  for(const [opener,other,label] of [[buyer,seller,'comprador'],[seller,buyer,'vendedor']]){
+    const db=memory();
+    const {id}=await marketHelp(db,opener,{orderId:'BZ1',reason:'Preciso de ajuda com o pedido.',chatReviewNotice:1});
+    assert.match(db.rows.get('orders/BZ1/messages/SOpen'+id).text,new RegExp('aberto pelo '+label));
+    await assert.rejects(marketCancelHelp(db,other,{ticketId:id}),{status:403});
+    await marketCancelHelp(db,opener,{ticketId:id});
+    assert.match(db.rows.get('orders/BZ1/messages/SClose'+id).text,new RegExp('cancelado pelo '+label));
+    assert.deepEqual(db.rows.get('financialWallets/seller').supportHoldTickets,[id]);
+    await marketResolveHelp(db,admin,{ticketId:id,resolution:'Mediação revista e concluída.',releaseHold:true});
+    assert.match(db.rows.get('orders/BZ1/messages/SClose'+id).text,/cancelado/);
+    assert.deepEqual(db.rows.get('financialWallets/seller').supportHoldTickets,[]);
+  }
 });
 
 // Public profile delivery must not require a login or expose the private document.

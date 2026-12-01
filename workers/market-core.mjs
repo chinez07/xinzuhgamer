@@ -3,9 +3,14 @@ import {firestoreService} from './firestore-service.mjs';
 import {maxReadMember, maxUser, maxValidCPF} from './max-core.mjs';
 import {homeTrends,trendCategory} from './home-trends.mjs';
 import {manualIdentity} from './manual-identity.mjs';
-import {publicStaffRoles,staffOperations} from './staff-operations.mjs';
+import {chatSystemEvent,closeChatMediation,publicStaffRoles,staffOperations} from './staff-operations.mjs';
 import '../js/order-report-policy.js';
 const MARKET_RELEASE = 10*86400000;
+function marketAccountNotice(ad) {
+  const accountDeclared=ad?.productType==='Conta';
+  return {accountDeclared,creatorDeclared:accountDeclared&&ad.origin==='Criador da Conta',
+    recoveryEmailDeclared:accountDeclared&&ad.accountInfo==='Possui e-mail de recuperação'};
+}
 let marketRateReady;
 function marketError(text,status=400) {const error=Error(text); error.status=status; throw error;}
 function marketId(value) {if (!/^[A-Za-z0-9_-]{1,128}$/.test(String(value||''))) marketError('Identificador inválido.'); return String(value);}
@@ -126,7 +131,9 @@ export async function marketSettle(db,payment,orderId) {
       changes.push({doc:adDoc,patch});
     } else stockIssue=true;
     if(stockIssue) changes[0].patch={...changes[0].patch,securityHold:true,securityHoldReason:'Estoque em conferência: '+order.code};
-    changes.push({doc,patch:{status:'pago',paymentVerified:true,paidAtMs:paidAt,stockApplied:true,stockNeedsReview:stockIssue,sellerWalletApplied:true,sellerNet:cents/100,updatedAtMs:Date.now()}});
+    const accountNotice=typeof order.accountDeclared==='boolean'?{}:marketAccountNotice(ad);
+    changes.push({doc,patch:{status:'pago',paymentVerified:true,paidAtMs:paidAt,releaseEarliestAtMs:paidAt+MARKET_RELEASE,
+      ...accountNotice,stockApplied:true,stockNeedsReview:stockIssue,sellerWalletApplied:true,sellerNet:cents/100,updatedAtMs:Date.now()}});
     changes.push({doc:proof,patch:{paymentVerified:true}});
     changes.push(marketNotification(order.sellerUid,order,'Pagamento confirmado',order.adTitle));
     await db.commit(changes);
@@ -261,6 +268,7 @@ async function marketCreate(db,user,input) {
   const order=await db.get('orders/'+code),now=Date.now(),ad=doc.data;
   const payload={secureVersion:1,code,adId:input.adId,adTitle:String(ad.title||'').slice(0,200)+(quote.itemName?' — '+quote.itemName:''),adCover:String(ad.cover||''),sellerUid:ad.sellerUid,sellerName:String(ad.sellerName||'Vendedor'),buyerUid:user.uid,buyerName:user.name,buyerEmail:user.email,category:String(ad.category||''),...quote,status:'aguardando_pagamento',createdAtMs:now,updatedAtMs:now};
   payload.discoveryCategory=trendCategory(ad);
+  Object.assign(payload,marketAccountNotice(ad));
   const proof={path:'marketOrderProofs/'+code,version:null};
   const immutable=Object.fromEntries(['code','adId','buyerUid','sellerUid','total','price','quantity','feePercent','itemIndex'].map(field=>[field,payload[field]]));
   await db.commit([{doc:order,patch:payload},{doc:proof,patch:{...immutable,paymentVerified:false}},marketNotification(ad.sellerUid,payload,'Novo pedido',payload.adTitle)]); return {id:code,...payload};
@@ -388,6 +396,7 @@ export async function marketHandle(request,env,dependencies={}) {
     if(path==='/market/message') return reply(await marketMessage(db,user,body));
     if(path==='/market/read') return reply(await marketMessage(db,user,body,true));
     if(path==='/market/help')return reply(await marketHelp(db,user,body));
+    if(path==='/market/help-cancel')return reply(await marketCancelHelp(db,user,body));
     if(path==='/market/help-resolve')return reply(await marketResolveHelp(db,user,body));
     if(path==='/market/review') return reply(await marketReview(db,user,body));
     if(path==='/market/withdraw/code') {
@@ -451,9 +460,24 @@ export async function marketHelp(db,user,input) {
     }
     const id='TK'+crypto.randomUUID().replace(/-/g,''),ticket=await db.get('supportTickets/'+id),now=Date.now();
     const changes=[{doc:ticket,patch:{userId:user.uid,userName:user.name,orderId:orderDoc?.path.split('/').at(-1)||'',sellerUid:order?.sellerUid||'',buyerUid:order?.buyerUid||'',reason,status:'aberto',createdAtMs:now,...(order&&input.chatReviewNotice===1?{chatReviewNotice:1}:{})}}];
-    if(orderDoc)changes.push({doc:orderDoc,patch:{supportOpenId:id,updatedAtMs:now}});
+    if(orderDoc){
+      const actor=user.uid===order.buyerUid?'pelo comprador':'pelo vendedor';
+      changes.push({doc:orderDoc,patch:{supportOpenId:id,supportMediationStatus:'aberto',supportOpenedBy:user.uid,updatedAtMs:now}},
+        await chatSystemEvent(db,orderDoc,'SOpen'+id,'Um pedido de mediação foi aberto '+actor+'. Acompanhe este chat e envie por aqui as informações que ajudam a esclarecer o caso.\n\nMotivo da solicitação\n'+reason,now,'mediation'));
+    }
     if(wallet)changes.push({doc:wallet,patch:{supportHoldTickets:[...new Set([...(wallet.data?.supportHoldTickets||[]),id])]}});
     await db.commit(changes);return {ok:true,id};
+  });
+}
+export async function marketCancelHelp(db,user,input) {
+  return marketAtomic(db,async()=>{
+    const ticketId=marketId(input.ticketId),ticket=await db.get('supportTickets/'+ticketId);
+    if(!ticket.data?.orderId||ticket.data.userId!==user.uid)marketError('Só quem abriu o pedido de mediação pode cancelá-lo.',403);
+    const orderDoc=await db.get('orders/'+marketId(ticket.data.orderId)),order=orderDoc.data;
+    marketParty(order,user);
+    if(ticket.data.status==='cancelado')return {ok:true};
+    if(ticket.data.status!=='aberto'||order.supportOpenId!==ticketId)marketError('Este pedido de mediação já foi encerrado.',409);
+    return closeChatMediation(db,ticket,orderDoc,'cancel',user.uid===order.buyerUid?'pelo comprador':'pelo vendedor');
   });
 }
 export async function marketResolveHelp(db,user,input) {
@@ -463,7 +487,11 @@ export async function marketResolveHelp(db,user,input) {
     const ticket=await db.get('supportTickets/'+marketId(input.ticketId));if(!ticket.data)marketError('Solicitação não encontrada.',404);if(ticket.data.status==='resolvido')return {ok:true};
     const changes=[{doc:ticket,patch:{status:'resolvido',resolution,resolvedAtMs:Date.now(),resolvedBy:user.uid}}];
     if(ticket.data.orderId){const order=await db.get('orders/'+marketId(ticket.data.orderId));
-      if(order.data?.supportOpenId===input.ticketId)changes.push({doc:order,patch:{supportOpenId:'',updatedAtMs:Date.now()}});
+      if(order.data?.supportOpenId===input.ticketId){
+        const now=Date.now();
+        changes.push({doc:order,patch:{supportOpenId:'',supportMediationStatus:'resolvido',updatedAtMs:now}});
+        if(ticket.data.status==='aberto')changes.push(await chatSystemEvent(db,order,'SClose'+input.ticketId,'A ZuhStore concluiu a análise do pedido de mediação.',now));
+      }
       if(order.data?.sellerUid){const wallet=await db.get('financialWallets/'+marketId(order.data.sellerUid));if(wallet.data)changes.push({doc:wallet,patch:{supportHoldTickets:(wallet.data.supportHoldTickets||[]).filter(id=>id!==input.ticketId)}});}
     }
     await db.commit(changes);return {ok:true};
