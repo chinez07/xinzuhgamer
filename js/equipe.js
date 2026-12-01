@@ -111,8 +111,8 @@
       el('staffAccountName').hidden = false;
       const labels = {approved:'Identidade aprovada',in_review:'Identidade em análise',
         rejected:'Identidade não aprovada',expired:'Verificação expirada',not_started:'Identidade não verificada'};
-      const restriction = account.ownerAccount ? 'Os cargos do proprietário são fixos.' :
-        account.identityStatus === 'approved' ? '' : 'A conta precisa de aprovação para receber cargos.';
+      const restriction = account.ownerAccount ? 'Os cargos do proprietário são fixos' :
+        account.identityStatus === 'approved' ? '' : 'A conta precisa de aprovação para receber cargos';
       el('staffAccountStatus').textContent = [labels[account.identityStatus],restriction].filter(Boolean).join('. ') + '.';
       for (const role of Object.keys(roleNames)) roleForm.elements[role].checked = account.roles.includes(role);
       updateRoleControls();
