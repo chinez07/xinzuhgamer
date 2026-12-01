@@ -13,11 +13,13 @@
     'Assinatura': {id:'premium', sections:[], products:['Assinatura','Gift card','Outros']}
   };
   function get(game) {return games[game] || games['Outros jogos'];}
+  var subscriptionServices=['Netflix','Prime Video','Disney+','HBO Max','Spotify','YouTube Premium',
+    'Crunchyroll','PlayStation Plus','Xbox Game Pass','Discord Nitro','Outras assinaturas'];
   // O catálogo público detalha a seção e conserva os tipos aceitos pela publicação.
   var productGroups = {
     roblox:{labels:{Conta:'Contas Roblox',Robux:'Robux','Serviço':'Serviços e Up'}},
     freefire:{
-      labels:{Codiguin:'Codiguin',Conta:'Contas Free Fire',Diamantes:'Diamantes Free Fire','Likes / Curtidas':'Likes / Curtidas',Outros:'Outros','Passe Booyah':'Passe Booyah'},
+      labels:{Codiguin:'Codiguin',Conta:'Contas Free Fire',Diamantes:'Diamantes Free Fire','Likes / Curtidas':'Likes / Curtidas',Outros:'Outros','Passe Booyah':'Passe Booyah','Serviço':'Serviços'},
       sections:{Codiguin:'Item','Likes / Curtidas':'Serviço','Passe Booyah':'Item'}
     },
     valorant:{
@@ -48,7 +50,12 @@
       aliases:{Caixas:'Conta',Adesivos:'Conta',Chaveiros:'Conta',Item:'Conta','Serviço':'Conta',Outros:'Conta'}
     },
     outros:{labels:{Conta:'Contas de outros jogos',Moedas:'Moedas de jogos',Item:'Itens de outros jogos','Serviço':'Serviços de outros jogos',Outros:'Outros'}},
-    premium:{labels:{Assinatura:'Assinaturas digitais','Gift card':'Gift cards',Outros:'Outros produtos digitais'}}
+    premium:{
+      labels:{...Object.fromEntries(subscriptionServices.slice(0,-1).map(name=>[name,name])),
+        'Gift card':'Gift Cards','Outras assinaturas':'Outras assinaturas',Outros:'Outros produtos digitais'},
+      sections:Object.fromEntries(subscriptionServices.map(name=>[name,'Assinatura'])),
+      aliases:{Assinatura:'Outras assinaturas'}
+    }
   };
   function productGroup(category) {
     return Object.hasOwn(productGroups,category)?productGroups[category]:null;
@@ -56,11 +63,15 @@
   function productFilter(category, type, section) {
     var group=productGroup(category);
     if (!group) return type;
+    if (category==='premium'&&type==='Assinatura'&&typeof section==='string') {
+      var service=subscriptionServices.find(name=>name.toLowerCase()===section.trim().toLowerCase());
+      if(service)return service;
+    }
     if (group.sections&&Object.hasOwn(group.sections,section)&&group.sections[section]===type) return section;
     if (group.legacySections&&Object.hasOwn(group.legacySections,section)&&group.legacySections[section]===type) return group.aliases[section];
     if (Object.hasOwn(group.labels,type)) return type;
     if (group.aliases&&Object.hasOwn(group.aliases,type)) return group.aliases[type];
-    return category==='freefire'&&(type==='Item'||type==='Serviço')?'Outros':'';
+    return category==='freefire'&&type==='Item'?'Outros':'';
   }
   function robloxExperienceLabel(value) {
     if(value==='Pet Simulator')return 'Pet Simulator 99';
