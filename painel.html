@@ -1378,7 +1378,7 @@ img { max-width: 100%; display: block; }
     .painel-nav [data-staff-entry][hidden]{display:none}
     @media(max-width:560px){.seller-dashboard-heading{padding:18px}.seller-welcome{gap:12px}.seller-avatar-wrap{width:56px;height:56px;flex-basis:56px}.seller-profile-link{width:100%}}
   </style>
-  <link rel="stylesheet" href="css/painel-settings.css?v=verificacao-manual-1">
+  <link rel="stylesheet" href="css/painel-settings.css?v=account-data-1">
 <link rel="stylesheet" href="/css/review-reputation.css?v=graphite-2">
 <script src="/js/review-reputation.js?v=2"></script>
 <link rel="stylesheet" href="/css/storefront-spacing.css?v=responsive-3">
@@ -1556,8 +1556,40 @@ img { max-width: 100%; display: block; }
         <div id="reviewsList"></div>
       </section>
       <section class="painel-panel" id="panel-dados" aria-labelledby="sellerDataTitle">
-        <h1 id="sellerDataTitle">Meus dados</h1><p class="sub">Seu nome e sua apresentação na ZuhStore.</p>
+        <h1 id="sellerDataTitle">Meus dados</h1><p class="sub">Gerencie seu perfil, seus dados pessoais e seu endereço.</p>
         <div class="seller-settings-card"><form id="sellerDataForm" class="seller-settings-form"><label>Nome de usuário<input id="sellerDataName" type="text" autocomplete="nickname" minlength="1" maxlength="60" required></label><label>E-mail da conta<input id="sellerDataEmail" type="email" disabled></label><p class="seller-settings-note">O e-mail é o identificador usado para entrar na sua conta.</p><label>Biografia<textarea id="sellerDataBio" maxlength="1000" rows="5" placeholder="Conte um pouco sobre você e sua loja."></textarea></label><button class="btn btn-primary" id="sellerDataSave" type="submit" disabled>Salvar meus dados</button></form><p id="sellerDataMessage" class="seller-settings-message" role="status" aria-live="polite"></p></div>
+        <div class="seller-settings-card">
+          <h2>Dados pessoais</h2>
+          <p class="seller-settings-note">Use seu nome completo, CPF e data de nascimento. Cada CPF pode ser vinculado a uma única conta. Confira os dados antes de salvar. Para pedir uma correção, use o <a href="/suporte">Suporte</a>.</p>
+          <form id="sellerPersonalForm" class="seller-settings-form">
+            <fieldset class="seller-private-fields" disabled>
+              <label class="seller-private-wide">Nome completo<input name="name" type="text" autocomplete="name" maxlength="120" required></label>
+              <label>CPF<input name="cpf" type="text" inputmode="numeric" autocomplete="off" maxlength="14" placeholder="000.000.000-00" required></label>
+              <label>Data de nascimento<input name="birthDate" type="date" autocomplete="bday" min="1900-01-01" required></label>
+              <button type="submit" class="btn btn-primary">Salvar dados pessoais</button>
+            </fieldset>
+          </form>
+          <p id="sellerPersonalStatus" class="seller-settings-message" role="status"></p>
+        </div>
+        <div class="seller-settings-card">
+          <h2>Endereço</h2>
+          <p class="seller-settings-note">Digite o CEP para consultar o endereço. Complete os campos que ficarem vazios e confira antes de salvar. Para pedir uma correção, use o <a href="/suporte">Suporte</a>.</p>
+          <form id="sellerAddressForm" class="seller-settings-form">
+            <fieldset class="seller-private-fields" disabled>
+              <label class="seller-private-wide">CEP<input name="cep" type="text" inputmode="numeric" autocomplete="postal-code" maxlength="9" pattern="[0-9]{5}-?[0-9]{3}" placeholder="00000-000" aria-describedby="sellerCepStatus" required></label>
+              <p id="sellerCepStatus" class="seller-settings-note seller-private-wide" role="status"></p>
+              <label class="seller-private-wide">Endereço<input name="street" type="text" autocomplete="address-line1" maxlength="120" required></label>
+              <label>Número<input name="number" type="text" maxlength="30" placeholder="Sem número"></label>
+              <label>Complemento<input name="complement" type="text" autocomplete="address-line2" maxlength="120"></label>
+              <label>Bairro<input name="district" type="text" maxlength="100" required></label>
+              <label>Cidade<input name="city" type="text" autocomplete="address-level2" maxlength="100" required></label>
+              <label>Estado<select name="state" autocomplete="address-level1" required><option value="">Selecione</option></select></label>
+              <label>País<input name="country" value="Brasil" autocomplete="country-name" readonly></label>
+              <button type="submit" class="btn btn-primary">Salvar endereço</button>
+            </fieldset>
+          </form>
+          <p id="sellerAddressStatus" class="seller-settings-message" role="status"></p>
+        </div>
         <div class="seller-settings-card"><h2>Sua conta</h2><dl class="seller-settings-facts"><div><dt>Membro desde</dt><dd id="sellerJoined">—</dd></div><div><dt>Formas de acesso</dt><dd id="sellerProviders">Carregando…</dd></div></dl><p class="seller-settings-note">Para trocar sua foto ou acessar as demais opções da conta, abra <a href="conta.html">Minha conta</a>.</p></div>
         <div class="seller-settings-card">
           <div class="seller-settings-form"><label>Seu UID<input id="sellerAccountUid" type="text" readonly></label></div>
@@ -1607,7 +1639,8 @@ img { max-width: 100%; display: block; }
   <script src="/js/staff-access-link.js?v=3"></script>
   <script src="js/photos.js?v=graphite-2"></script>
   <script src="js/notificacoes.js"></script>
-  <script src="js/painel-settings.js?v=identity-review-3"></script>
+  <script src="/js/account-data.js?v=1"></script>
+  <script src="js/painel-settings.js?v=account-data-1"></script>
   <script>
   (function () {
     function msg(text, type) {

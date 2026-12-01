@@ -245,5 +245,5 @@
     el('sellerVerificationContinue').hidden = true;
     if (user) {render(user); loadData(); if(location.hash==='#verificacoes')loadIdentity(user);}
   });
-  window.BloxzuhSellerSettings = {open:function (id) {if (['dados','verificacoes','seguranca'].indexOf(id) >= 0) {var user = me(); if (user) {render(user); if(id==='verificacoes')loadIdentity(user);} if (id === 'dados') loadData();}}};
+  window.BloxzuhSellerSettings = {open:function (id) {if (['dados','verificacoes','seguranca'].indexOf(id) >= 0) {var user = me(); if (user) {render(user); if(id==='verificacoes')loadIdentity(user);} if (id === 'dados') {loadData();window.ZuhStoreAccountData?.open();}}}};
 })();

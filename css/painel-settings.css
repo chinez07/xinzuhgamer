@@ -6,3 +6,29 @@
 #sellerIdentityForm{margin-top:16px}
 #sellerIdentityForm input[type=checkbox]{display:inline-block;width:auto;margin:0;accent-color:#54bfff}
 #sellerIdentityForm label[for=sellerIdentityNotice]{display:inline}
+.seller-private-fields {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 14px;
+  min-inline-size: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+.seller-private-fields .seller-private-wide { grid-column: 1 / -1; }
+.seller-private-fields button { grid-column: 1 / -1; }
+.seller-private-fields select {
+  width: 100%;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--zuh-base,#181719);
+  color: #f3f4f6;
+  font: inherit;
+}
+#sellerCepStatus:empty { display: none; }
+#sellerCepStatus.error { color: #fca5a5; }
+@media (max-width: 520px) {
+  .seller-private-fields { grid-template-columns: minmax(0,1fr); }
+}

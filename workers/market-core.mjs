@@ -3,6 +3,7 @@ import {firestoreService} from './firestore-service.mjs';
 import {maxReadMember, maxUser, maxValidCPF} from './max-core.mjs';
 import {homeTrends,trendCategory} from './home-trends.mjs';
 import {manualIdentity,manualIdentityRequestLimit} from './manual-identity.mjs';
+import {accountData,accountLookupCep} from './account-data.mjs';
 import {chatSystemEvent,closeChatMediation,publicStaffRoles,staffOperations} from './staff-operations.mjs';
 import '../js/order-report-policy.js';
 const MARKET_RELEASE = 10*86400000;
@@ -381,6 +382,7 @@ export async function marketHandle(request,env,dependencies={}) {
     if(path==='/market/identity/submit'&&request.method==='POST'&&user.emailVerified)await rate(env,'identity:submit',40,86400000);
     if(path.startsWith('/market/identity/'))return reply(await manualIdentity(db,user,env,request,path));
     if(path.startsWith('/market/staff/'))return reply(await staffOperations(db,user,request,path,env));
+    if(path==='/market/account-data'&&request.method==='GET')return reply(await accountData(db,env,user,'read'));
     const readMember=dependencies.readMember||maxReadMember;
     if(path==='/market/wallet'&&request.method==='GET') return reply(await marketWallet(db,user,env,await readMember(env.MAX_DB,user.uid)));
     if(path==='/status'&&request.method==='GET') {
@@ -391,6 +393,17 @@ export async function marketHandle(request,env,dependencies={}) {
     if(request.method!=='POST') marketError('Rota não encontrada.',404);
     const raw=await request.text(); if(raw.length>(path==='/market/message'?320000:16000)) marketError('Requisição muito grande.',413);
     const body=JSON.parse(raw||'{}');
+    if(['/market/account-data/personal','/market/account-data/address','/market/account-data/cep'].includes(path)){
+      if(!body||typeof body!=='object'||Array.isArray(body))marketError('Confira os campos preenchidos.');
+      const field=path.split('/').at(-1);
+      if(field==='cep'){
+        await rate(env,'account-cep:'+user.uid,15);
+        return reply(await accountLookupCep(body,fetcher));
+      }
+      if(!user.emailVerified)marketError('Confirme seu e-mail antes de salvar os dados.',403);
+      if(field==='personal')await rate(env,'account-personal:'+user.uid,10,86400000,'Muitas tentativas hoje. Tente novamente amanhã.');
+      return reply(await accountData(db,env,user,field,body));
+    }
     if(path==='/market/orders') return reply(await marketCreate(db,user,body));
     if(path==='/market/status') return reply(await marketChangeStatus(db,user,body.orderId,body.status));
     if(path==='/market/message') return reply(await marketMessage(db,user,body));
@@ -421,6 +434,8 @@ export async function marketHandle(request,env,dependencies={}) {
     marketError('Rota não encontrada.',404);
   } catch(error) {
     const unavailable=path.startsWith('/market/identity/')?'Verificação de identidade temporariamente indisponível.':
+      path==='/market/account-data/cep'?'A consulta de CEP está indisponível. Preencha o endereço manualmente.':
+      path.startsWith('/market/account-data')?'Dados da conta temporariamente indisponíveis.':
       path.startsWith('/market/staff/')?'Central da equipe temporariamente indisponível.':'O serviço financeiro está temporariamente indisponível.';
     return reply({error:error.status&&error.status<500?error.message:unavailable},error.status||503);
   }

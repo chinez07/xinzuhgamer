@@ -56,7 +56,7 @@ function identityBase64(bytes) {
   return btoa(binary);
 }
 
-async function identityCrypt(key,context,input,encrypt) {
+export async function identityCrypt(key,context,input,encrypt) {
   const bytes=encrypt?input:Uint8Array.from(atob(input),char=>char.charCodeAt(0));
   const iv=encrypt?crypto.getRandomValues(new Uint8Array(12)):bytes.slice(0,12);
   const method=encrypt?'encrypt':'decrypt';
