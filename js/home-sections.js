@@ -15,7 +15,7 @@
     if (/^data:image\/(?:jpeg|png|webp);base64,[a-z0-9+/=]+$/i.test(value)) return value;
     try {var url = new URL(value);return url.protocol === 'https:' && !url.username && !url.password ? url.href : '';} catch (_) {return '';}
   }
-  var shortcutGames={roblox:{name:'Roblox',path:'roblox',icon:'/assets/categorias/roblox.jpg'},freefire:{name:'Free Fire',path:'free-fire',icon:'/assets/categorias/freefire.jpg'},valorant:{name:'Valorant',path:'valorant',icon:'/assets/categorias/valorant.jpg'},fortnite:{name:'Fortnite',path:'fortnite',icon:'/assets/categorias/fortnite.jpg'},lol:{name:'League of Legends',path:'league-of-legends',icon:'/assets/categorias/lol.jpg'},genshin:{name:'Genshin Impact',path:'genshin-impact',icon:'/assets/categorias/genshin.jpg'},cs2:{name:'CS2',path:'cs2',icon:'/assets/categorias/cs2.jpg'}};
+  var shortcutGames={roblox:{name:'Roblox',path:'roblox',icon:'/assets/categorias/roblox.jpg'},freefire:{name:'Free Fire',path:'free-fire',icon:'/assets/categorias/freefire-capa.jpg'},valorant:{name:'Valorant',path:'valorant',icon:'/assets/categorias/valorant.jpg'},fortnite:{name:'Fortnite',path:'fortnite',icon:'/assets/categorias/fortnite.jpg'},lol:{name:'League of Legends',path:'league-of-legends',icon:'/assets/categorias/lol.jpg'},genshin:{name:'Genshin Impact',path:'genshin-impact',icon:'/assets/categorias/genshin.jpg'},cs2:{name:'CS2',path:'cs2',icon:'/assets/categorias/cs2.jpg'}};
   function shortcutSelection(ranked){
     var ids=[];
     (Array.isArray(ranked)?ranked:[]).concat(['roblox','freefire','valorant']).forEach(function(id){if(Object.hasOwn(shortcutGames,id)&&!ids.includes(id)&&ids.length<3)ids.push(id);});

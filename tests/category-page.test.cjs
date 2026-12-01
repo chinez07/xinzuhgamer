@@ -41,7 +41,7 @@ test('a imagem do cabeçalho acompanha a experiência ou o produto selecionado',
   assert.equal(page.headerArtwork({...defaults,experience:'Outros jogos'}),'/assets/roblox-experiences/outros-jogos-roblox.webp');
   assert.equal(page.headerArtwork({...defaults,product:'Outros'}),'/assets/roblox-experiences/outros-produtos-roblox.webp');
   assert.equal(page.headerArtwork({...defaults,cat:'freefire',product:'Outros'}),'/assets/category-icons/freefire-outros.png');
-  assert.equal(page.headerArtwork({...defaults,cat:'outros'}),'/assets/categorias/outros-jogos-v3.png');
+  assert.equal(page.headerArtwork({...defaults,cat:'outros'}),'/assets/categorias/outros-jogos-capa.jpg');
   assert.equal(page.headerArtwork({...defaults,cat:'freefire',product:'Serviço'}),'/assets/category-icons/freefire-servicos.png');
   assert.equal(page.headerArtwork({...defaults,cat:'freefire',product:'Item'}),'/assets/product-art/item.svg?v=2');
   assert.equal(page.headerArtwork({...defaults,cat:'freefire',product:'Conta'}),'/assets/category-icons/freefire-contas.png');
@@ -97,7 +97,7 @@ test('trocar de categoria remove experiência incompatível e limpar remove filt
   assert.equal(page.filterParams('',{...defaults,min:'-2',max:'NaN',sort:'injetado'}),'cat=roblox');
 });
 test('categorias usam as imagens existentes e valores desconhecidos têm estado geral',()=>{
-  assert.equal(page.info('roblox').name,'Roblox');assert.equal(page.info('premium').image,'assinaturas-vertical.png');assert.equal(page.info('unknown').name,'Todos os anúncios');
+  assert.equal(page.info('roblox').name,'Roblox');assert.equal(page.info('premium').image,'assinaturas-capa.jpg');assert.equal(page.info('unknown').name,'Todos os anúncios');
 });
 test('aspas nos dados do anúncio são escapadas antes de entrar em atributos HTML',()=>{
   const source=fs.readFileSync('anuncios.html','utf8'),start=source.indexOf('    function esc('),end=source.indexOf('    function createProductCard(',start),context=vm.createContext({});

@@ -21,6 +21,7 @@ body.category-page.exp-bg .category-identity h1,body.category-page.exp-bg .categ
 }
 .listing-option-icon.robux-cover,
 .category-emblem img.robux-cover { object-fit: contain; background: #000; }
+.category-emblem img.category-cover-full { object-fit: contain; background: #10151d; }
 #categoryProducts[data-category="freefire"] button {
   min-height: 44px;
   font-size: 14px;

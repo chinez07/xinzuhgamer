@@ -122,7 +122,7 @@
   }
 
   function categoryIcon(id) {
-    var covers = {outros:'outros-jogos-v3.png', premium:'assinaturas.jpg'};
+    var covers = {freefire:'freefire-capa.jpg',outros:'outros-jogos-capa.jpg',premium:'assinaturas-capa.jpg'};
     return '/assets/categorias/' + (Object.hasOwn(covers,id) ? covers[id] : id + '.jpg');
   }
 

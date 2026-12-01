@@ -3,14 +3,14 @@
   'use strict';
   var categories={
     roblox:{name:'Roblox',title:'Contas, Robux e itens de Roblox',description:'Encontre contas, moedas e produtos para seus jogos favoritos do Roblox.',image:'roblox.jpg'},
-    freefire:{name:'Free Fire',title:'Contas e produtos de Free Fire',description:'Explore contas, diamantes, itens e serviços para sua próxima partida.',image:'freefire.jpg'},
+    freefire:{name:'Free Fire',title:'Contas e produtos de Free Fire',description:'Explore contas, diamantes, itens e serviços para sua próxima partida.',image:'freefire-capa.jpg'},
     valorant:{name:'Valorant',title:'Contas e produtos de Valorant',description:'Escolha o tipo de produto e encontre sua próxima conquista.',image:'valorant.jpg'},
     lol:{name:'League of Legends',title:'Contas e produtos de League of Legends',description:'Explore contas, Riot Points, itens e serviços em um só lugar.',image:'lol.jpg'},
     fortnite:{name:'Fortnite',title:'Contas e produtos de Fortnite',description:'Encontre contas, V-Bucks, itens e serviços para o seu jogo.',image:'fortnite.jpg'},
     genshin:{name:'Genshin Impact',title:'Contas e produtos de Genshin Impact',description:'Explore ofertas e escolha o próximo passo da sua aventura.',image:'genshin.jpg'},
     cs2:{name:'CS2',title:'Contas, skins e produtos de CS2',description:'Filtre contas, skins, itens e serviços para encontrar o que procura.',image:'cs2.jpg'},
-    premium:{name:'Assinaturas',title:'Assinaturas e produtos digitais',description:'Compare as ofertas e confira o período e as condições em cada anúncio.',image:'assinaturas-vertical.png'},
-    outros:{name:'Outros jogos',title:'Outros jogos, novas possibilidades',description:'Busque pelo nome do jogo e descubra contas, moedas, itens e serviços.',image:'outros-jogos-v3.png'}
+    premium:{name:'Assinaturas',title:'Assinaturas e produtos digitais',description:'Compare as ofertas e confira o período e as condições em cada anúncio.',image:'assinaturas-capa.jpg'},
+    outros:{name:'Outros jogos',title:'Outros jogos, novas possibilidades',description:'Busque pelo nome do jogo e descubra contas, moedas, itens e serviços.',image:'outros-jogos-capa.jpg'}
   };
   function info(id){return categories[id]||{name:'Todos os anúncios',title:'Explore todas as ofertas',description:'Encontre contas, itens e produtos digitais para sua próxima conquista.',image:''};}
   function filterParams(search,values){
@@ -165,6 +165,7 @@
     document.title=(productLabel||selectedExperience(current)?title:entry.name)+' | ZuhStore';
     var img=$('categoryImage'),src=headerArtwork(current);
     img.classList.toggle('robux-cover',current.product==='Robux');
+    img.classList.toggle('category-cover-full',src.endsWith('-capa.jpg'));
     img.hidden=!src;$('categoryFallback').hidden=!!src;if(src&&img.getAttribute('src')!==src)img.src=src;
     $('fSearch').placeholder=current.cat?'Buscar em '+entry.name+'…':'Buscar anúncio, jogo ou vendedor…';
     renderOptions($('categoryProducts'),$('fProduct'));renderOptions($('categoryExperiences'),$('fExperience'));filterExperiences();quickLinks();chips();
