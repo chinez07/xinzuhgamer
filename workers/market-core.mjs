@@ -4,6 +4,7 @@ import {maxReadMember, maxUser, maxValidCPF} from './max-core.mjs';
 import {homeTrends,trendCategory} from './home-trends.mjs';
 import {manualIdentity} from './manual-identity.mjs';
 import {staffOperations} from './staff-operations.mjs';
+import '../js/order-report-policy.js';
 const MARKET_RELEASE = 10*86400000;
 let marketRateReady;
 function marketError(text,status=400) {const error=Error(text); error.status=status; throw error;}
@@ -440,10 +441,11 @@ export async function marketHelp(db,user,input) {
     let orderDoc=null,order=null,wallet=null;
     if(input.orderId){orderDoc=await db.get('orders/'+marketId(input.orderId));order=orderDoc.data;marketParty(order,user);
       if(order.supportOpenId)return {ok:true,id:order.supportOpenId,existing:true};
+      if(!globalThis.ZuhStoreReportPolicy.canReport(order))marketError('O prazo de 30 dias para reportar um problema deste pedido terminou.',409);
       if(order.secureVersion===1){await marketSecure(db,order);if(order.paymentVerified)wallet=await db.get('financialWallets/'+marketId(order.sellerUid));}
     }
     const id='TK'+crypto.randomUUID().replace(/-/g,''),ticket=await db.get('supportTickets/'+id),now=Date.now();
-    const changes=[{doc:ticket,patch:{userId:user.uid,userName:user.name,orderId:order?.code||'',sellerUid:order?.sellerUid||'',buyerUid:order?.buyerUid||'',reason,status:'aberto',createdAtMs:now}}];
+    const changes=[{doc:ticket,patch:{userId:user.uid,userName:user.name,orderId:orderDoc?.path.split('/').at(-1)||'',sellerUid:order?.sellerUid||'',buyerUid:order?.buyerUid||'',reason,status:'aberto',createdAtMs:now,...(order&&input.chatReviewNotice===1?{chatReviewNotice:1}:{})}}];
     if(orderDoc)changes.push({doc:orderDoc,patch:{supportOpenId:id,updatedAtMs:now}});
     if(wallet)changes.push({doc:wallet,patch:{supportHoldTickets:[...new Set([...(wallet.data?.supportHoldTickets||[]),id])]}});
     await db.commit(changes);return {ok:true,id};

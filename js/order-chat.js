@@ -29,6 +29,7 @@
   if(buyer&&canChat&&['pago','em_entrega'].includes(o.status)&&!o.supportOpenId)action('Confirmar recebimento',()=>{if(confirm('Você já recebeu e conferiu o produto? A confirmação permite liberar o saldo após o prazo de proteção.'))changeStatus('concluido');});
   $('orderNotice').textContent=o.supportOpenId?'Há uma solicitação de ajuda aberta. O saque fica bloqueado durante a análise.':'O saldo só fica disponível após a confirmação de recebimento e dez dias do pagamento.';
   $('supportState').replaceChildren();if(o.supportOpenId){const link=element('a','Acompanhar solicitação '+o.supportOpenId);link.href='suporte.html?ticket='+encodeURIComponent(o.supportOpenId);$('supportState').append(link);}
+  refreshReportAvailability();
   $('chatHeading').textContent='Chat com '+(buyer?'vendedor':'comprador');$('chatPartner').textContent=buyer?(o.sellerName||'Vendedor'):(o.buyerName||'Comprador');$('chatPartner').setAttribute('data-max-uid',buyer?o.sellerUid:o.buyerUid);$('chatPartner').setAttribute('data-max-name','');
   $('chatLocked').hidden=canChat;$('chatLocked').textContent=o.secureVersion!==1?'Este pedido antigo precisa de conferência administrativa. Use o botão de ajuda.':'O chat será liberado quando o pagamento for confirmado.';
   $('composer').hidden=!canChat;$('chatScroll').hidden=!canChat;
@@ -92,11 +93,25 @@
  $('composer').onsubmit=submit;$('messageInput').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('composer').requestSubmit();}};
  $('loadOlder').onclick=older;$('newMessages').onclick=scrollBottom;$('chatScroll').onscroll=()=>{if(bottom()){$('newMessages').hidden=true;acknowledge();}};document.addEventListener('visibilitychange',acknowledge);window.addEventListener('focus',acknowledge);
  $('imageInput').onchange=chooseImage;$('removeAttachment').onclick=removeImage;$('closeImage').onclick=()=>$('imageDialog').close();
- let reportBusy=false;
- function reportCount(){const length=$('helpReason').value.trim().length;$('helpCount').value=String(length);$('helpCounter').classList.toggle('is-valid',length>=10);$('reportSubmit').disabled=reportBusy||length<10||length>2000;}
+ const reportPolicy=globalThis.ZuhStoreReportPolicy;
+ let reportBusy=false,reportExpiryTimer;
+ function refreshReportAvailability(){
+   clearTimeout(reportExpiryTimer);
+   const now=Date.now(),end=reportPolicy.deadline(state.order),available=reportPolicy.canReport(state.order,now);
+   $('helpButton').hidden=!available;
+   if(available&&end!==null)reportExpiryTimer=setTimeout(refreshReportAvailability,Math.min(2147483647,end-now));
+   if(!available&&$('helpDialog').open&&!state.order?.supportOpenId&&!reportBusy){
+     $('helpResult').textContent='O prazo para reportar um problema neste pedido terminou.';
+   }
+   reportCount();
+ }
+ window.addEventListener('focus',refreshReportAvailability);
+ window.addEventListener('pageshow',refreshReportAvailability);
+ function reportCount(){const length=$('helpReason').value.trim().length;$('helpCount').value=String(length);$('helpCounter').classList.toggle('is-valid',length>=10);$('reportSubmit').disabled=reportBusy||!reportPolicy.canReport(state.order)||length<10||length>2000;}
  function reportTicket(id){$('helpResult').replaceChildren(document.createTextNode('Solicitação '+id+' registrada. '));const link=element('a','Acompanhar resposta');link.href='suporte.html?ticket='+encodeURIComponent(id);$('helpResult').append(link);$('reportInputWrap').hidden=true;$('reportSubmit').hidden=true;$('closeHelp').textContent='Fechar';}
  function closeReport(){if(!reportBusy)$('helpDialog').close();}
  $('helpButton').onclick=()=>{
+   if(!reportPolicy.canReport(state.order)){refreshReportAvailability();return;}
    $('helpResult').replaceChildren();$('reportInputWrap').hidden=false;$('reportSubmit').hidden=false;$('closeHelp').textContent='Cancelar';
    $('reportPaymentNotice').textContent=state.order?.paymentVerified&&state.order?.secureVersion===1?'Em pedidos com pagamento confirmado, a solicitação bloqueia novos saques do vendedor durante a análise. Valores já transferidos não são devolvidos automaticamente.':'O pagamento deste pedido ainda não foi confirmado pelo serviço atual. A solicitação será encaminhada para conferência e não executa cobrança nem estorno.';
    if(state.order?.supportOpenId)reportTicket(state.order.supportOpenId);
@@ -106,9 +121,9 @@
  $('helpDialog').addEventListener('cancel',event=>{if(reportBusy)event.preventDefault();});
  $('helpDialog').addEventListener('click',event=>{if(event.target!==$('helpDialog'))return;const box=$('helpDialog').getBoundingClientRect();if(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom)closeReport();});
  $('helpForm').onsubmit=async event=>{
-   event.preventDefault();const reason=$('helpReason').value.trim();if(reportBusy||reason.length<10||reason.length>2000){reportCount();return;}
+   event.preventDefault();const reason=$('helpReason').value.trim();if(reportBusy||reason.length<10||reason.length>2000||!reportPolicy.canReport(state.order)){refreshReportAvailability();return;}
    reportBusy=true;reportCount();$('helpReason').readOnly=true;$('closeHelp').disabled=true;$('closeHelpX').disabled=true;$('reportSubmit').textContent='Enviando…';$('helpResult').textContent='';
-   try{const result=await api('/market/help',{orderId:state.id,reason:reason});reportTicket(result.id);$('helpReason').value='';}
+   try{const result=await api('/market/help',{orderId:state.id,reason,chatReviewNotice:1});reportTicket(result.id);$('helpReason').value='';}
    catch(error){$('helpResult').textContent=publicErrorMessage(error);}
    finally{reportBusy=false;$('helpReason').readOnly=false;$('closeHelp').disabled=false;$('closeHelpX').disabled=false;$('reportSubmit').textContent='Enviar para análise';reportCount();}
  };
@@ -123,5 +138,5 @@
    presence();state.presence=setInterval(presence,30000);
   }catch(e){$('orderLoading').textContent=publicErrorMessage(e);}
  });
- window.addEventListener('pagehide',()=>{state.unsubOrder?.();state.unsubMessages?.();clearInterval(state.presence);});
+ window.addEventListener('pagehide',()=>{state.unsubOrder?.();state.unsubMessages?.();clearInterval(state.presence);clearTimeout(reportExpiryTimer);});
 })();

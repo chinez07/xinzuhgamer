@@ -3,7 +3,7 @@
   const node = (tag, text) => Object.assign(document.createElement(tag), {textContent:text});
   const status = el('staffStatus');
   const roleForm = el('staffRoleForm');
-  const roleNames = {support:'Suporte',moderation:'Moderação de anúncios',identity:'Verificação de identidade'};
+  const roleNames = {support:'Suporte',moderation:'Moderação de anúncios',identity:'Verificação de identidade',chatReview:'Moderação de chat'};
   let revision = 0;
 
   async function api(path, body, group = 'staff') {
@@ -23,8 +23,11 @@
     const container = el(list);
     const button = el(next);
     let cursor = '';
+    let requestNumber = 0;
     async function load(reset) {
       const version = revision;
+      const request = ++requestNumber;
+      const current = () => version === revision && request === requestNumber;
       button.disabled = true;
       if (reset) {
         cursor = '';
@@ -32,19 +35,25 @@
       }
       try {
         const data = await api(path + (cursor ? '?page=' + encodeURIComponent(cursor) : ''));
-        if (version !== revision) return;
+        if (!current()) return;
         cursor = data.nextPageToken;
         button.hidden = !cursor;
         data[field].forEach(item => container.append(render(item)));
         if (!container.firstChild && !cursor) container.textContent = empty;
       } catch (error) {
-        if (version === revision) status.textContent = publicErrorMessage(error);
+        if (current()) status.textContent = publicErrorMessage(error);
       } finally {
-        if (version === revision) button.disabled = false;
+        if (current()) button.disabled = false;
       }
     }
     button.onclick = () => load(false);
-    return () => load(true);
+    const reload = () => load(true);
+    reload.clear = () => {
+      requestNumber++;
+      container.replaceChildren();
+      button.hidden = true;
+    };
+    return reload;
   }
 
   const loadMembers = bindPage('roles','staffMembers','staffMoreMembers','members', member => {
@@ -238,8 +247,115 @@
   }
   el('staffRefreshIdentity').onclick = loadIdentityQueue;
 
+  const loadChatReports = bindPage('chat-reports','staffChatReports','staffMoreChatReports','reports', report => {
+    const card = node('article','');
+    const open = node('button','Abrir conversa');
+    open.className = 'action';
+    open.type = 'button';
+    open.setAttribute('aria-expanded','false');
+    const result = node('p','');
+    result.setAttribute('role','status');
+    const reviewState = node('p',report.reviewed ? 'Parecer registrado' : 'Aguardando parecer');
+    const thread = document.createElement('div');
+    thread.className = 'staff-chat-thread';
+    thread.hidden = true;
+
+    open.onclick = async () => {
+      if (!thread.hidden) {
+        thread.hidden = true;
+        thread.replaceChildren();
+        result.textContent = '';
+        open.setAttribute('aria-expanded','false');
+        open.textContent = 'Abrir conversa';
+        return;
+      }
+      open.disabled = true;
+      result.textContent = 'Carregando conversa…';
+      try {
+        const path = 'chat-thread?ticketId=' + encodeURIComponent(report.id);
+        const firstPage = await api(path);
+        if (!card.isConnected) return;
+        const messages = document.createElement('ol');
+        const older = node('button','Carregar mensagens anteriores');
+        older.type = 'button';
+        older.className = 'action';
+        let cursor;
+        function appendPage(page) {
+          for (const message of page.messages) {
+            const row = document.createElement('li');
+            row.append(node('strong',message.author));
+            if (message.createdAtMs) {
+              row.append(node('time',new Date(message.createdAtMs).toLocaleString('pt-BR')));
+            }
+            if (message.text) row.append(node('p',message.text));
+            if (/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(message.image)) {
+              const image = document.createElement('img');
+              image.src = message.image;
+              image.alt = 'Anexo da conversa';
+              image.loading = 'lazy';
+              row.append(image);
+            }
+            messages.append(row);
+          }
+          cursor = page.next;
+          older.hidden = !cursor;
+        }
+        older.onclick = async () => {
+          older.disabled = true;
+          try {
+            const page = await api(path + '&before=' + encodeURIComponent(cursor));
+            if (older.isConnected) appendPage(page);
+          } catch (error) {
+            if (older.isConnected) result.textContent = publicErrorMessage(error);
+          } finally {
+            older.disabled = false;
+          }
+        };
+        const form = document.createElement('form');
+        const label = node('label','Parecer interno');
+        const note = document.createElement('textarea');
+        note.required = true;
+        note.minLength = 5;
+        note.maxLength = 1500;
+        note.value = firstPage.note;
+        label.append(note);
+        const save = node('button','Salvar parecer');
+        save.className = 'action';
+        form.append(label,save);
+        form.onsubmit = async event => {
+          event.preventDefault();
+          save.disabled = true;
+          try {
+            await api('chat-reports',{ticketId:report.id,note:note.value});
+            if (form.isConnected) {
+              reviewState.textContent = 'Parecer registrado';
+              result.textContent = 'Parecer interno salvo.';
+            }
+          } catch (error) {
+            if (form.isConnected) result.textContent = publicErrorMessage(error);
+          } finally {
+            save.disabled = false;
+          }
+        };
+        appendPage(firstPage);
+        thread.append(node('h4',messages.childElementCount ? 'Mensagens mais recentes primeiro' : 'Nenhuma mensagem no chat'),messages,older,form);
+        thread.hidden = false;
+        result.textContent = '';
+        open.textContent = 'Fechar conversa';
+        open.setAttribute('aria-expanded','true');
+      } catch (error) {
+        if (card.isConnected) result.textContent = publicErrorMessage(error);
+      } finally {
+        open.disabled = false;
+      }
+    };
+    card.append(node('h3','Pedido ' + report.orderId),reviewState,node('p',report.reason),open,thread,result);
+    return card;
+  },'Nenhuma denúncia aberta.');
+  el('staffRefreshChatReports').onclick = loadChatReports;
+
   const areas = [...document.querySelectorAll('[data-staff-area]')];
-  const loadArea = {roles:loadMembers,support:loadTickets,moderation:loadAds,identity:loadIdentityQueue};
+  const loadArea = {roles:loadMembers,support:loadTickets,moderation:loadAds,identity:loadIdentityQueue,chatReview:loadChatReports};
   const loadedAreas = new Set();
   let activeArea;
 
@@ -249,6 +365,10 @@
       identityRevision++;
       el('staffIdentityQueue').replaceChildren();
       loadedAreas.delete('identity');
+    }
+    if (activeArea === 'chatReview' && area?.dataset.staffArea !== 'chatReview') {
+      loadChatReports.clear();
+      loadedAreas.delete('chatReview');
     }
     activeArea = area?.dataset.staffArea;
     for (const button of areas) {
@@ -273,18 +393,23 @@
     selectArea();
     loadedAreas.clear();
     roleForm.reset();
-    el('staffIdentityRole').hidden = true;
-    roleForm.elements.identity.disabled = true;
+    for (const [role, id] of [['identity','staffIdentityRole'],['chatReview','staffChatReviewRole']]) {
+      el(id).hidden = true;
+      roleForm.elements[role].disabled = true;
+    }
     ['staffMembers','staffTickets','staffAds','staffIdentityQueue'].forEach(id => el(id).replaceChildren());
     status.textContent = user ? 'Consultando acesso…' : 'Entre com sua conta da ZuhStore.';
     if (!user) return;
     try {
-      const {owner,support,moderation,identity,identityAssignable} = await api('me');
+      const {owner,support,moderation,identity,identityAssignable,chatReview,chatReviewAssignable} = await api('me');
       if (version !== revision) return;
       const canAssignIdentity = owner === true && identityAssignable === true;
       el('staffIdentityRole').hidden = !canAssignIdentity;
       roleForm.elements.identity.disabled = !canAssignIdentity;
-      const access = {roles:owner,support,moderation,identity};
+      const canAssignChatReview = owner === true && chatReviewAssignable === true;
+      el('staffChatReviewRole').hidden = !canAssignChatReview;
+      roleForm.elements.chatReview.disabled = !canAssignChatReview;
+      const access = {roles:owner,support,moderation,identity,chatReview};
       for (const area of areas) area.hidden = access[area.dataset.staffArea] !== true;
       const firstArea = areas.find(area => !area.hidden);
       status.textContent = firstArea ? '' : 'Sua conta não tem acesso à central.';

@@ -4,7 +4,8 @@ import {identityReviewerUid, identityReviewerRole, manualIdentityEnabled} from '
 
 // Autorizações da equipe da loja. As atribuições são privadas e validadas no servidor.
 const staffOwnerUid=identityReviewerUid;
-const staffRoles=['support','moderation',identityReviewerRole];
+const staffRoles=['support','moderation',identityReviewerRole,'chatReview'];
+const staffIdentifier=/^[A-Za-z0-9_-]{1,128}$/;
 
 function staffError(message,status=403) {
   throw Object.assign(new Error(message),{status});
@@ -16,12 +17,83 @@ async function staffBody(request) {
   try{return JSON.parse(raw);}catch{staffError('Dados inválidos.',400);}
 }
 
+function chatReviewAllowed(ticket,user,owner) {
+  return ticket?.status==='aberto'&&typeof ticket.orderId==='string'&&staffIdentifier.test(ticket.orderId)&&
+    (owner||(ticket.chatReviewNotice===1&&![ticket.buyerUid,ticket.sellerUid,ticket.userId].includes(user.uid)));
+}
+
+async function chatReviewCase(db,ticketId,user,owner) {
+  if(typeof ticketId!=='string'||!staffIdentifier.test(ticketId))staffError('Informe uma solicitação válida.',400);
+  const ticket=await db.get('supportTickets/'+ticketId);
+  if(!chatReviewAllowed(ticket.data,user,owner))staffError('Denúncia indisponível.',404);
+  const order=(await db.get('orders/'+ticket.data.orderId)).data;
+  if(!order||order.supportOpenId!==ticketId||order.buyerUid!==ticket.data.buyerUid||order.sellerUid!==ticket.data.sellerUid||
+     ![order.buyerUid,order.sellerUid].includes(ticket.data.userId)||(!owner&&[order.buyerUid,order.sellerUid].includes(user.uid)))staffError('Denúncia indisponível.',404);
+  return {ticket,order};
+}
+
+async function chatReviewThread(db,order,orderId,before) {
+  let rows,next;
+  const legacy=Array.isArray(order.messages)?order.messages:[];
+  if(before.startsWith('legacy:')) {
+    const offset=Number(before.slice(7));
+    if(!Number.isSafeInteger(offset)||offset<0||offset>=legacy.length)staffError('Página de conversa inválida.',400);
+    rows=legacy.slice().sort((a,b)=>Number(b.createdAtMs)-Number(a.createdAtMs)).slice(offset,offset+12);
+    next=offset+12<legacy.length?'legacy:'+(offset+12):'';
+  } else {
+    const match=before&&/^(\d{1,16}):([A-Za-z0-9_-]{1,128})$/.exec(before);
+    if(before&&(!match||!Number.isSafeInteger(Number(match[1]))))staffError('Página de conversa inválida.',400);
+    const page=await db.orderChatMessages(orderId,match?{time:Number(match[1]),id:match[2]}:null);
+    if(!page.messages.length&&legacy.length)return chatReviewThread(db,order,orderId,'legacy:0');
+    rows=page.messages;
+    next=page.next||(legacy.length?'legacy:0':'');
+  }
+  return {next,messages:rows.filter(message=>message&&[order.buyerUid,order.sellerUid].includes(message.senderUid)).map(message=>({
+    author:message.senderUid===order.buyerUid?'Comprador':'Vendedor',text:String(message.text||'').slice(0,2000),
+    image:typeof message.image==='string'&&message.image.length<=290000&&/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/i.test(message.image)?message.image:'',
+    createdAtMs:Number(message.createdAtMs)||0
+  }))};
+}
+
 export async function staffOperations(db,user,request,path,env={}) {
   const owner=user.uid===staffOwnerUid;
   const roles=owner?staffRoles:user.emailVerified?(await db.get('staffAccess/'+user.uid)).data?.roles:[];
   const can=(role)=>owner||(Array.isArray(roles)&&roles.includes(role));
   if(path==='/market/staff/me'&&request.method==='GET') {
-    return {owner,support:can('support'),moderation:can('moderation'),identity:can(identityReviewerRole)&&user.emailVerified===true&&manualIdentityEnabled(env),...(owner?{identityAssignable:true}:{})};
+    return {owner,support:can('support'),moderation:can('moderation'),identity:can(identityReviewerRole)&&user.emailVerified===true&&manualIdentityEnabled(env),chatReview:can('chatReview'),...(owner?{identityAssignable:true,chatReviewAssignable:true}:{})};
+  }
+  if(path==='/market/staff/chat-reports'&&request.method==='GET') {
+    if(!can('chatReview'))staffError('Este acesso é reservado à moderação de chat.');
+    const cursor=new URL(request.url).searchParams.get('page')||'';
+    const page=await db.list('supportTickets',40,cursor);
+    return {nextPageToken:page.nextPageToken,reports:page.documents.filter(({data})=>chatReviewAllowed(data,user,owner)).map(({path,data})=>({
+      id:path.split('/').at(-1),orderId:data.orderId,reason:String(data.reason||'').slice(0,2000),createdAtMs:Number(data.createdAtMs)||0,reviewed:!!data.chatReviewedAtMs
+    }))};
+  }
+  if(path==='/market/staff/chat-thread'&&request.method==='GET') {
+    if(!can('chatReview'))staffError('Este acesso é reservado à moderação de chat.');
+    const params=new URL(request.url).searchParams,ticketId=params.get('ticketId');
+    const {ticket,order}=await chatReviewCase(db,ticketId,user,owner);
+    const before=params.get('before')||'';
+    const page=await chatReviewThread(db,order,ticket.data.orderId,before);
+    const audit=await db.get('staffAudit/'+crypto.randomUUID());
+    await db.commit([{doc:audit,patch:{actorUid:user.uid,ticketId,action:before?'chat_history_viewed':'chat_opened',updatedAtMs:Date.now()}}]);
+    if(before)return page;
+    const {data:review}=await db.get('chatReportReviews/'+ticketId);
+    return {...page,note:review?.note||''};
+  }
+  if(path==='/market/staff/chat-reports'&&request.method==='POST') {
+    if(!can('chatReview'))staffError('Este acesso é reservado à moderação de chat.');
+    const {ticketId,note}=await staffBody(request)||{};
+    if(typeof note!=='string'||note.trim().length<5||note.trim().length>1500)staffError('Escreva um parecer de 5 a 1.500 caracteres.',400);
+    const {ticket}=await chatReviewCase(db,ticketId,user,owner);
+    const review=await db.get('chatReportReviews/'+ticketId),audit=await db.get('staffAudit/'+crypto.randomUUID()),now=Date.now();
+    try {
+      await db.commit([{doc:ticket,patch:{chatReviewedAtMs:now}},
+        {doc:review,patch:{actorUid:user.uid,note:note.trim(),updatedAtMs:now}},
+        {doc:audit,patch:{actorUid:user.uid,ticketId,action:'chat_reviewed',updatedAtMs:now}}]);
+    }catch(error){if(error.conflict)staffError('A denúncia mudou. Atualize a fila.',409);throw error;}
+    return {saved:true};
   }
   if(path==='/market/staff/support'&&request.method==='GET') {
     if(!can('support'))staffError('Este acesso é reservado à equipe de suporte.');

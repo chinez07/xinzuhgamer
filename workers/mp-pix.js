@@ -138,6 +138,24 @@
 })(typeof window !== 'undefined' ? window : globalThis);
 
 
+(function (root) {
+  const reportPeriodMs = 30 * 86400000;
+
+  function deadline(order) {
+    if (Number.isSafeInteger(order?.completedAtMs) && order.completedAtMs > 0) return order.completedAtMs + reportPeriodMs;
+    return order?.status === 'concluido' ? 0 : null;
+  }
+
+  function canReport(order, now = Date.now()) {
+    const end = deadline(order);
+    return !!order && (end === null || now < end);
+  }
+
+  root.ZuhStoreReportPolicy = {deadline,canReport};
+  if (typeof module === 'object' && module.exports) module.exports = root.ZuhStoreReportPolicy;
+})(globalThis);
+
+
 // JavaScript / max-core.mjs / Cloudflare Workers + D1 / Clube MAX Bloxzuh.
 const MAX_PRICE = 45;
 const MAX_TRIAL_PERIOD = 10 * 24 * 60 * 60 * 1000;
@@ -475,6 +493,17 @@ function firestoreService(env, fetcher = fetch) {
       }}});
       return rows.filter(row=>row.document).map(({document:doc})=>firestoreDecode({mapValue:{fields:doc.fields}}));
     },
+    async orderChatMessages(orderId,cursor) {
+      const parent='/orders/'+orderId;
+      const query={from:[{collectionId:'messages'}],
+        select:{fields:['senderUid','text','image','createdAtMs'].map(fieldPath=>({fieldPath}))},
+        orderBy:[{field:{fieldPath:'createdAtMs'},direction:'DESCENDING'},{field:{fieldPath:'__name__'},direction:'DESCENDING'}],limit:13};
+      if(cursor)query.startAt={values:[firestoreValue(cursor.time),{referenceValue:root+parent+'/messages/'+cursor.id}],before:false};
+      const rows=await call(parent+':runQuery',{method:'POST',body:{structuredQuery:query}});
+      const documents=rows.filter(row=>row.document).map(({document:doc})=>({id:doc.name.split('/').at(-1),data:firestoreDecode({mapValue:{fields:doc.fields}})}));
+      const batch=documents.slice(0,12),last=batch.at(-1);
+      return {messages:batch.map(row=>row.data),next:documents.length>12?`${last.data.createdAtMs}:${last.id}`:''};
+    },
     async reviewQueue() {
       const rows=await call(':runQuery',{method:'POST',body:{structuredQuery:{
         from:[{collectionId:'ads'}],
@@ -739,7 +768,8 @@ async function manualIdentity(db,user,env,request,path) {
 
 // Autorizações da equipe da loja. As atribuições são privadas e validadas no servidor.
 const staffOwnerUid=identityReviewerUid;
-const staffRoles=['support','moderation',identityReviewerRole];
+const staffRoles=['support','moderation',identityReviewerRole,'chatReview'];
+const staffIdentifier=/^[A-Za-z0-9_-]{1,128}$/;
 
 function staffError(message,status=403) {
   throw Object.assign(new Error(message),{status});
@@ -751,12 +781,83 @@ async function staffBody(request) {
   try{return JSON.parse(raw);}catch{staffError('Dados inválidos.',400);}
 }
 
+function chatReviewAllowed(ticket,user,owner) {
+  return ticket?.status==='aberto'&&typeof ticket.orderId==='string'&&staffIdentifier.test(ticket.orderId)&&
+    (owner||(ticket.chatReviewNotice===1&&![ticket.buyerUid,ticket.sellerUid,ticket.userId].includes(user.uid)));
+}
+
+async function chatReviewCase(db,ticketId,user,owner) {
+  if(typeof ticketId!=='string'||!staffIdentifier.test(ticketId))staffError('Informe uma solicitação válida.',400);
+  const ticket=await db.get('supportTickets/'+ticketId);
+  if(!chatReviewAllowed(ticket.data,user,owner))staffError('Denúncia indisponível.',404);
+  const order=(await db.get('orders/'+ticket.data.orderId)).data;
+  if(!order||order.supportOpenId!==ticketId||order.buyerUid!==ticket.data.buyerUid||order.sellerUid!==ticket.data.sellerUid||
+     ![order.buyerUid,order.sellerUid].includes(ticket.data.userId)||(!owner&&[order.buyerUid,order.sellerUid].includes(user.uid)))staffError('Denúncia indisponível.',404);
+  return {ticket,order};
+}
+
+async function chatReviewThread(db,order,orderId,before) {
+  let rows,next;
+  const legacy=Array.isArray(order.messages)?order.messages:[];
+  if(before.startsWith('legacy:')) {
+    const offset=Number(before.slice(7));
+    if(!Number.isSafeInteger(offset)||offset<0||offset>=legacy.length)staffError('Página de conversa inválida.',400);
+    rows=legacy.slice().sort((a,b)=>Number(b.createdAtMs)-Number(a.createdAtMs)).slice(offset,offset+12);
+    next=offset+12<legacy.length?'legacy:'+(offset+12):'';
+  } else {
+    const match=before&&/^(\d{1,16}):([A-Za-z0-9_-]{1,128})$/.exec(before);
+    if(before&&(!match||!Number.isSafeInteger(Number(match[1]))))staffError('Página de conversa inválida.',400);
+    const page=await db.orderChatMessages(orderId,match?{time:Number(match[1]),id:match[2]}:null);
+    if(!page.messages.length&&legacy.length)return chatReviewThread(db,order,orderId,'legacy:0');
+    rows=page.messages;
+    next=page.next||(legacy.length?'legacy:0':'');
+  }
+  return {next,messages:rows.filter(message=>message&&[order.buyerUid,order.sellerUid].includes(message.senderUid)).map(message=>({
+    author:message.senderUid===order.buyerUid?'Comprador':'Vendedor',text:String(message.text||'').slice(0,2000),
+    image:typeof message.image==='string'&&message.image.length<=290000&&/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/i.test(message.image)?message.image:'',
+    createdAtMs:Number(message.createdAtMs)||0
+  }))};
+}
+
 async function staffOperations(db,user,request,path,env={}) {
   const owner=user.uid===staffOwnerUid;
   const roles=owner?staffRoles:user.emailVerified?(await db.get('staffAccess/'+user.uid)).data?.roles:[];
   const can=(role)=>owner||(Array.isArray(roles)&&roles.includes(role));
   if(path==='/market/staff/me'&&request.method==='GET') {
-    return {owner,support:can('support'),moderation:can('moderation'),identity:can(identityReviewerRole)&&user.emailVerified===true&&manualIdentityEnabled(env),...(owner?{identityAssignable:true}:{})};
+    return {owner,support:can('support'),moderation:can('moderation'),identity:can(identityReviewerRole)&&user.emailVerified===true&&manualIdentityEnabled(env),chatReview:can('chatReview'),...(owner?{identityAssignable:true,chatReviewAssignable:true}:{})};
+  }
+  if(path==='/market/staff/chat-reports'&&request.method==='GET') {
+    if(!can('chatReview'))staffError('Este acesso é reservado à moderação de chat.');
+    const cursor=new URL(request.url).searchParams.get('page')||'';
+    const page=await db.list('supportTickets',40,cursor);
+    return {nextPageToken:page.nextPageToken,reports:page.documents.filter(({data})=>chatReviewAllowed(data,user,owner)).map(({path,data})=>({
+      id:path.split('/').at(-1),orderId:data.orderId,reason:String(data.reason||'').slice(0,2000),createdAtMs:Number(data.createdAtMs)||0,reviewed:!!data.chatReviewedAtMs
+    }))};
+  }
+  if(path==='/market/staff/chat-thread'&&request.method==='GET') {
+    if(!can('chatReview'))staffError('Este acesso é reservado à moderação de chat.');
+    const params=new URL(request.url).searchParams,ticketId=params.get('ticketId');
+    const {ticket,order}=await chatReviewCase(db,ticketId,user,owner);
+    const before=params.get('before')||'';
+    const page=await chatReviewThread(db,order,ticket.data.orderId,before);
+    const audit=await db.get('staffAudit/'+crypto.randomUUID());
+    await db.commit([{doc:audit,patch:{actorUid:user.uid,ticketId,action:before?'chat_history_viewed':'chat_opened',updatedAtMs:Date.now()}}]);
+    if(before)return page;
+    const {data:review}=await db.get('chatReportReviews/'+ticketId);
+    return {...page,note:review?.note||''};
+  }
+  if(path==='/market/staff/chat-reports'&&request.method==='POST') {
+    if(!can('chatReview'))staffError('Este acesso é reservado à moderação de chat.');
+    const {ticketId,note}=await staffBody(request)||{};
+    if(typeof note!=='string'||note.trim().length<5||note.trim().length>1500)staffError('Escreva um parecer de 5 a 1.500 caracteres.',400);
+    const {ticket}=await chatReviewCase(db,ticketId,user,owner);
+    const review=await db.get('chatReportReviews/'+ticketId),audit=await db.get('staffAudit/'+crypto.randomUUID()),now=Date.now();
+    try {
+      await db.commit([{doc:ticket,patch:{chatReviewedAtMs:now}},
+        {doc:review,patch:{actorUid:user.uid,note:note.trim(),updatedAtMs:now}},
+        {doc:audit,patch:{actorUid:user.uid,ticketId,action:'chat_reviewed',updatedAtMs:now}}]);
+    }catch(error){if(error.conflict)staffError('A denúncia mudou. Atualize a fila.',409);throw error;}
+    return {saved:true};
   }
   if(path==='/market/staff/support'&&request.method==='GET') {
     if(!can('support'))staffError('Este acesso é reservado à equipe de suporte.');
@@ -1259,10 +1360,11 @@ async function marketHelp(db,user,input) {
     let orderDoc=null,order=null,wallet=null;
     if(input.orderId){orderDoc=await db.get('orders/'+marketId(input.orderId));order=orderDoc.data;marketParty(order,user);
       if(order.supportOpenId)return {ok:true,id:order.supportOpenId,existing:true};
+      if(!globalThis.ZuhStoreReportPolicy.canReport(order))marketError('O prazo de 30 dias para reportar um problema deste pedido terminou.',409);
       if(order.secureVersion===1){await marketSecure(db,order);if(order.paymentVerified)wallet=await db.get('financialWallets/'+marketId(order.sellerUid));}
     }
     const id='TK'+crypto.randomUUID().replace(/-/g,''),ticket=await db.get('supportTickets/'+id),now=Date.now();
-    const changes=[{doc:ticket,patch:{userId:user.uid,userName:user.name,orderId:order?.code||'',sellerUid:order?.sellerUid||'',buyerUid:order?.buyerUid||'',reason,status:'aberto',createdAtMs:now}}];
+    const changes=[{doc:ticket,patch:{userId:user.uid,userName:user.name,orderId:orderDoc?.path.split('/').at(-1)||'',sellerUid:order?.sellerUid||'',buyerUid:order?.buyerUid||'',reason,status:'aberto',createdAtMs:now,...(order&&input.chatReviewNotice===1?{chatReviewNotice:1}:{})}}];
     if(orderDoc)changes.push({doc:orderDoc,patch:{supportOpenId:id,updatedAtMs:now}});
     if(wallet)changes.push({doc:wallet,patch:{supportHoldTickets:[...new Set([...(wallet.data?.supportHoldTickets||[]),id])]}});
     await db.commit(changes);return {ok:true,id};

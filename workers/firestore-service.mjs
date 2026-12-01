@@ -65,6 +65,17 @@ export function firestoreService(env, fetcher = fetch) {
       }}});
       return rows.filter(row=>row.document).map(({document:doc})=>firestoreDecode({mapValue:{fields:doc.fields}}));
     },
+    async orderChatMessages(orderId,cursor) {
+      const parent='/orders/'+orderId;
+      const query={from:[{collectionId:'messages'}],
+        select:{fields:['senderUid','text','image','createdAtMs'].map(fieldPath=>({fieldPath}))},
+        orderBy:[{field:{fieldPath:'createdAtMs'},direction:'DESCENDING'},{field:{fieldPath:'__name__'},direction:'DESCENDING'}],limit:13};
+      if(cursor)query.startAt={values:[firestoreValue(cursor.time),{referenceValue:root+parent+'/messages/'+cursor.id}],before:false};
+      const rows=await call(parent+':runQuery',{method:'POST',body:{structuredQuery:query}});
+      const documents=rows.filter(row=>row.document).map(({document:doc})=>({id:doc.name.split('/').at(-1),data:firestoreDecode({mapValue:{fields:doc.fields}})}));
+      const batch=documents.slice(0,12),last=batch.at(-1);
+      return {messages:batch.map(row=>row.data),next:documents.length>12?`${last.data.createdAtMs}:${last.id}`:''};
+    },
     async reviewQueue() {
       const rows=await call(':runQuery',{method:'POST',body:{structuredQuery:{
         from:[{collectionId:'ads'}],

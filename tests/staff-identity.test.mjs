@@ -30,12 +30,48 @@ function dataStore(initial={}) {
 function call(handler,db,user,prefix,route,body) {
   const path='/market/'+prefix+'/'+route;
   const request=new Request('https://example.com'+path,body===undefined?undefined:{method:'POST',body:JSON.stringify(body)});
-  return handler(db,user,request,path);
+  return handler(db,user,request,new URL(request.url).pathname);
 }
 
 const identity=(db,user,route,body,config=env)=>
   call((db,user,request,path)=>manualIdentity(db,user,config,request,path),db,user,'identity',route,body);
 const staff=(db,user,route,body)=>call((db,user,request,path)=>staffOperations(db,user,request,path,env),db,user,'staff',route,body);
+
+test('chat reviewers can only review open, notified purchase reports and leave private notes',async()=>{
+  const moderator={uid:'chat-moderator',emailVerified:true};
+  const ticket={status:'aberto',orderId:'order',buyerUid:'buyer',sellerUid:'seller',userId:'buyer',chatReviewNotice:1};
+  const image='data:image/jpeg;base64,'+photo;
+  const message={senderUid:'buyer',text:'Preciso de ajuda.',image,createdAtMs:200,privateField:'hidden'};
+  const db=dataStore({
+    'supportTickets/open':ticket,
+    'supportTickets/old':{...ticket,chatReviewNotice:undefined},
+    'supportTickets/closed':{...ticket,status:'resolvido'},
+    'supportTickets/own':{...ticket,sellerUid:moderator.uid},
+    'supportTickets/general':{status:'aberto',userId:'buyer'},
+    'orders/order':{supportOpenId:'open',buyerUid:'buyer',sellerUid:'seller',
+      messages:[{senderUid:'seller',text:'Mensagem anterior',createdAtMs:100}]}
+  });
+  db.orderChatMessages=async()=>({messages:[message],next:''});
+  const grant={uid:moderator.uid,roles:['chatReview']};
+  await assert.rejects(staff(db,moderator,'roles',grant),{status:403});
+  await assert.rejects(staff(db,moderator,'chat-thread?ticketId=open'),{status:403});
+  await staff(db,owner,'roles',grant);
+  assert.equal((await staff(db,moderator,'me')).chatReview,true);
+  assert.deepEqual((await staff(db,moderator,'chat-reports')).reports.map(row=>row.id),['open']);
+  for(const id of ['old','closed','own','general','missing']){
+    await assert.rejects(staff(db,moderator,'chat-thread?ticketId='+id),{status:404});
+  }
+  await assert.rejects(staff(db,moderator,'support'),{status:403});
+  const report=await staff(db,moderator,'chat-thread?ticketId=open');
+  assert.deepEqual(report,{next:'legacy:0',messages:[{author:'Comprador',text:message.text,image,createdAtMs:200}],note:''});
+  assert.equal((await staff(db,moderator,'chat-thread?ticketId=open&before=legacy%3A0')).messages[0].author,'Vendedor');
+  await staff(db,moderator,'chat-reports',{ticketId:'open',note:'Conversa revisada.'});
+  assert.equal(db.entries.get('chatReportReviews/open').note,'Conversa revisada.');
+  assert.equal(db.entries.get('supportTickets/open').note,undefined);
+  assert.equal(db.entries.get('supportTickets/open').status,'aberto');
+  await staff(db,owner,'roles',{...grant,roles:[]});
+  await assert.rejects(staff(db,moderator,'chat-thread?ticketId=open'),{status:403});
+});
 
 test('owner assigns and revokes isolated roles with a record of each change',async () => {
   const db=dataStore({'supportTickets/ticket':{status:'aberto',reason:'Preciso de ajuda.',payerCpf:'private'}});
@@ -75,7 +111,7 @@ test('identity reviewers can decide only notified sellers’ submissions while t
   const input={document:photo,selfie:photo,noticeVersion:2};
   await assert.rejects(staff(db,reviewer,'roles',grant),{status:403});
   await staff(db,owner,'roles',grant);
-  assert.deepEqual(await staff(db,reviewer,'me'),{owner:false,support:false,moderation:false,identity:true});
+  assert.deepEqual(await staff(db,reviewer,'me'),{owner:false,support:false,moderation:false,identity:true,chatReview:false});
   await assert.rejects(staff(db,reviewer,'support'),{status:403});
   await assert.rejects(staff(db,reviewer,'moderation'),{status:403});
   await assert.rejects(identity(db,{...reviewer,emailVerified:false},'queue'),{status:403});

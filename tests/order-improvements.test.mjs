@@ -15,6 +15,28 @@ test('Public profiles never return email, experimental preferences or unknown pr
 test('A purchase help request blocks withdrawals and only admin resolution removes its own hold',async()=>{const db=memory();const ticket=await marketHelp(db,buyer,{orderId:'BZ1',reason:'O produto ainda não foi entregue.'});const wallet=db.rows.get('financialWallets/seller');assert.equal(marketWalletState(wallet).blocked,true);assert.equal(db.rows.get('orders/BZ1').supportOpenId,ticket.id);await assert.rejects(marketChangeStatus(db,buyer,'BZ1','concluido'));await assert.rejects(marketResolveHelp(db,seller,{ticketId:ticket.id,resolution:'Tudo resolvido',releaseHold:true}));await db.commit([{doc:{path:'financialWallets/seller'},patch:{securityHold:true}}]);await marketResolveHelp(db,admin,{ticketId:ticket.id,resolution:'Conferência concluída com os participantes.',releaseHold:true});assert.equal(db.rows.get('orders/BZ1').supportOpenId,'');assert.equal(marketWalletState(db.rows.get('financialWallets/seller')).blocked,true);});
 test('Outsiders cannot request a hold on another order',async()=>{const db=memory();await assert.rejects(marketHelp(db,{uid:'intruder'},{orderId:'BZ1',reason:'Tentativa indevida de bloqueio'}));assert.equal(db.commits,0);});
 
+test('Order reports expire exactly 30 days after delivery while an open case remains accessible',async()=>{
+  const completedAtMs=Date.now()-30*86400000;
+  const completed={...order,status:'concluido',completedAtMs};
+  const policy=globalThis.ZuhStoreReportPolicy;
+  assert.equal(policy.canReport(completed,completedAtMs+30*86400000-1),true);
+  assert.equal(policy.canReport(completed,completedAtMs+30*86400000),false);
+  assert.equal(policy.canReport({...completed,completedAtMs:undefined}),false);
+  const db=memory({'orders/BZ1':completed});
+  const reason='Preciso de ajuda com o pedido.';
+  await assert.rejects(marketHelp(db,buyer,{orderId:'BZ1',reason}),{status:409});
+  assert.equal(db.commits,0);
+  assert.equal((await marketHelp(db,buyer,{reason})).ok,true);
+  db.rows.set('orders/BZ1',{...completed,supportOpenId:'TK1'});
+  assert.deepEqual(await marketHelp(db,buyer,{orderId:'BZ1',reason}),{ok:true,id:'TK1',existing:true});
+});
+
+test('New order reports record the chat review notice from the report form',async()=>{
+  const db=memory();
+  const ticket=await marketHelp(db,buyer,{orderId:'BZ1',reason:'Preciso de ajuda com o pedido.',chatReviewNotice:1});
+  assert.equal(db.rows.get('supportTickets/'+ticket.id).chatReviewNotice,1);
+});
+
 // Public profile delivery must not require a login or expose the private document.
 test('Anonymous profile route returns only the public projection',async()=>{
  const {marketHandle}=await import('../workers/market-core.mjs');const db=memory({'profiles/seller':{displayName:'Loja',email:'private@example.test',experimentalBg:'private',photo:'photo'}});
