@@ -17,7 +17,7 @@
   }
   var shortcutGames={
     roblox:{name:'Roblox',path:'roblox',icon:'/assets/icons/atalho-roblox.png'},
-    freefire:{name:'Free Fire',path:'free-fire',icon:'/assets/categorias/freefire-capa.jpg'},
+    freefire:{name:'Free Fire',path:'free-fire',icon:'/assets/icons/atalho-free-fire.png'},
     valorant:{name:'Valorant',path:'valorant',icon:'/assets/icons/atalho-valorant.png'},
     fortnite:{name:'Fortnite',path:'fortnite',icon:'/assets/icons/atalho-fortnite.png'},
     lol:{name:'League of Legends',path:'league-of-legends',icon:'/assets/icons/atalho-league-of-legends.png'},
