@@ -71,7 +71,7 @@ service cloud.firestore {
       allow write: if false;
     }
     match /orders/{id} {
-      allow read: if admin() || (signed() && request.auth.uid in [resource.data.buyerUid,resource.data.sellerUid]);
+      allow read: if admin() || own(resource.data.buyerUid) || own(resource.data.sellerUid);
       allow write: if false;
     }
     match /orders/{id}/messages/{messageId} {

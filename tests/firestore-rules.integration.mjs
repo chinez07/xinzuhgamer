@@ -1,10 +1,11 @@
 // JavaScript / firestore-rules.integration.mjs / Node.js + Firestore Emulator / nenhuma conexão com produção.
 import {test,before,after,beforeEach} from 'node:test';
 import fs from 'node:fs';
+import {deepEqual} from 'node:assert/strict';
 import {createRequire} from 'node:module';
 const require=createRequire(new URL('../.local-preview/rules-tools/package.json',import.meta.url));
 const {initializeTestEnvironment,assertSucceeds,assertFails}=require('@firebase/rules-unit-testing');
-const {doc,setDoc,getDoc,updateDoc,collection,query,where,getDocs,writeBatch}=require('firebase/firestore');
+const {doc,setDoc,getDoc,updateDoc,collection,query,where,limit,getDocs,writeBatch}=require('firebase/firestore');
 let env;
 const admin='cQaqR7WBJVZGodL23p6Csi7vrEn2';
 const ad={sellerUid:'seller',sellerName:'Vendedor',title:'Conta Roblox Blox Fruits',desc:'Conta com os itens descritos e entrega pelo chat.',category:'Jogos',subcategory:'Roblox',section:'Blox Fruits',gameName:'',experienceName:'',productType:'Conta',cover:'https://i.ibb.co/test/cover.jpg',gallery:[],imageFrame:{},stock:1,price:10,sales:0,sold:0,status:'ativo',moderationReviewId:'IRAPPROVED'};
@@ -82,6 +83,24 @@ test('Public queries are limited to active ads and preserve seller storefront qu
   const publicDb=env.unauthenticatedContext().firestore();
   await assertSucceeds(getDocs(query(collection(publicDb,'ads'),where('sellerUid','==','seller'),where('status','==','ativo'))));
   await assertFails(getDocs(collection(publicDb,'ads')));
+});
+test('Dashboard and purchase queries return only the signed-in account’s orders and ads',async()=>{
+  await env.withSecurityRulesDisabled(async context=>{
+    const database=context.firestore();
+    await setDoc(doc(database,'orders/SALE'),{sellerUid:'seller',buyerUid:'buyer',status:'pago'});
+    await setDoc(doc(database,'orders/UNRELATED'),{sellerUid:'other',buyerUid:'other-buyer',status:'pago'});
+    await setDoc(doc(database,'ads/PENDING'),{...ad,status:'pendente'});
+  });
+  const listedIds=async(uid,path,field,value)=>(
+    await getDocs(query(collection(db(uid),path),where(field,'==',value),limit(80)))
+  ).docs.map(document=>document.id).sort();
+  deepEqual(await listedIds('seller','ads','sellerUid','seller'),['EXISTING','PENDING']);
+  deepEqual(await listedIds('seller','orders','sellerUid','seller'),['SALE']);
+  deepEqual(await listedIds('buyer','orders','buyerUid','buyer'),['SALE']);
+  deepEqual(await listedIds('new-account','orders','sellerUid','new-account'),[]);
+  await assertFails(listedIds('seller','orders','sellerUid','other'));
+  await assertFails(listedIds('buyer','orders','buyerUid','other-buyer'));
+  await assertFails(getDocs(collection(db('seller'),'orders')));
 });
 test('Legacy ads can be paused without forging an approval but cannot change media',async()=>{
   const legacy={...ad};delete legacy.moderationReviewId;
