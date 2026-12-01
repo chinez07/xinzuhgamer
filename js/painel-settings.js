@@ -1,7 +1,9 @@
 // JavaScript / painel-settings.js / navegadores atuais / configurações da própria conta no painel.
 (function () {
   'use strict';
-  var revision = 0, loaded = false, loading = false, identityNoticeVersion = 1;
+  var revision = 0, loaded = false, loading = false, identityNoticeVersion = 0;
+  var identityRequest = 0, identitySending = false, stopIdentityWatch;
+  const identityInputs = ['sellerIdentityDocument','sellerIdentityDocumentBack','sellerIdentitySelfie','sellerIdentityNotice'];
   function el(id) {return document.getElementById(id);}
   function me() {return firebase.auth().currentUser;}
   function same(uid, version) {var user = me(); return user && user.uid === uid && version === revision;}
@@ -17,14 +19,37 @@
   }
   function renderIdentity(result,user) {
     var status=result.status;
-    var copy={approved:['Confirmada','A verificação da sua identidade foi concluída.'],in_review:['Em análise','As fotos foram enviadas para revisão. Você pode consultar o resultado aqui.'],rejected:['Não aprovada',result.reason||'Envie novas fotos do documento e da selfie.'],expired:['Expirada','O prazo de análise encerrou. Envie novas fotos.'],not_started:['Pendente','Envie seu documento com foto e uma selfie para análise.']};
+    var copy={approved:['Aprovada','Sua identidade foi aprovada. O envio de documentos está encerrado.'],in_review:['Em análise','Recebemos suas fotos. O resultado da revisão aparecerá aqui.'],rejected:['Não aprovada',result.reason||'Envie novas fotos da frente e do verso da identidade e uma selfie.'],expired:['Expirada','O prazo de análise encerrou. Envie novas fotos.'],not_started:['Pendente','Envie a frente e o verso da sua identidade e uma selfie.']};
     var view=result.available||status==='approved'||status==='in_review'?copy[status]:null;
     if(!view)view=['Indisponível','A verificação por documento e selfie ainda não está disponível.'];
     verificationTag('sellerIdentityStatus',view[0],status==='approved');
     el('sellerIdentityNote').textContent=view[1];
     var button=el('sellerIdentityStart');
-    button.hidden=!result.available||result.mode!=='manual'||!user.emailVerified||!['not_started','rejected','expired'].includes(status);
+    button.hidden=!result.available||result.mode!=='manual'||identityNoticeVersion!==3||!user.emailVerified||!['not_started','rejected','expired'].includes(status);
     if(button.hidden)clearIdentityForm();
+    if(status==='in_review')watchIdentity(user);
+    else {
+      stopIdentityWatch?.();
+      stopIdentityWatch=undefined;
+    }
+  }
+  function watchIdentity(user) {
+    if(stopIdentityWatch)return;
+    const version=revision, reference=firebase.firestore().collection('identityVerifications').doc(user.uid);
+    if(typeof reference.onSnapshot!=='function')return;
+    stopIdentityWatch=reference.onSnapshot({includeMetadataChanges:true},snapshot=>{
+      if(!same(user.uid,version)||snapshot.metadata.fromCache||snapshot.data()?.status==='in_review')return;
+      loadIdentity(user);
+    },()=>{stopIdentityWatch=undefined;});
+  }
+  function setIdentitySending(sending) {
+    identitySending=sending;
+    const button=el('sellerIdentitySubmit');
+    button.disabled=sending;
+    button.textContent=sending?'Enviando…':'Enviar para revisão';
+    el('sellerIdentityStart').disabled=sending;
+    el('sellerIdentityForm').setAttribute('aria-busy',String(sending));
+    identityInputs.forEach(id=>{el(id).disabled=sending;});
   }
   function clearIdentityForm() {
     var form=el('sellerIdentityForm');
@@ -45,13 +70,15 @@
         var context=canvas.getContext('2d',{alpha:false});
         context.drawImage(image,0,0,canvas.width,canvas.height);
         var data=canvas.toDataURL('image/jpeg',0.8).split(',')[1];
-        if(data&&data.length<=Math.floor(280*1024/3)*4)return data;
+        if(data&&data.length<=Math.floor(240*1024/3)*4)return data;
       }
     } finally {image.close();canvas.width=canvas.height=1;}
     throw Error('A câmera gerou uma imagem grande demais. Tire outra foto com boa iluminação.');
   }
   async function loadIdentity(user) {
-    var version=revision, uid=user.uid;
+    if(identitySending)return;
+    var version=revision, uid=user.uid, request=++identityRequest;
+    const current=()=>same(uid,version)&&request===identityRequest&&!identitySending;
     verificationTag('sellerIdentityStatus','Consultando…',false);
     el('sellerIdentityStart').hidden=true;
     el('sellerIdentityNote').textContent='';
@@ -61,26 +88,26 @@
     publishNote.textContent=user.emailVerified?'':'Confirme seu e-mail para continuar.';
     if(user.emailVerified&&typeof fsAdEligibility==='function'){
       fsAdEligibility(user).then(result=>{
-        if(!same(uid,version))return;
+        if(!current())return;
         continueLink.hidden=!result.allowed;
         publishNote.textContent=result.allowed?'Sua conta pode criar anúncios.':result.reason==='review'
           ?'Aguarde a aprovação dos seus documentos para criar anúncios.'
           :'A aprovação do documento e da selfie é necessária para criar anúncios.';
       }).catch(()=>{
-        if(same(uid,version))publishNote.textContent='Não foi possível conferir a liberação para anunciar. Atualize a verificação e tente novamente.';
+        if(current())publishNote.textContent='Não foi possível conferir a liberação para anunciar. Atualize a verificação e tente novamente.';
       });
     }
     try {
       var result=typeof bloxzuhMarketApi==='function'?await bloxzuhMarketApi('/market/identity/status').catch(()=>({available:false})):null;
-      if(!same(uid,version))return;
+      if(!current())return;
       if(result?.mode==='manual'){
-        identityNoticeVersion=result.noticeVersion===2?2:1;
+        identityNoticeVersion=result.noticeVersion||0;
         renderIdentity(result,user);return;
       }
       var doc=await firebase.firestore().collection('identityVerifications').doc(uid).get({source:'server'});
-      if(same(uid,version))renderIdentity({status:doc.exists?doc.data().status:''},user);
+      if(current())renderIdentity({status:doc.exists?doc.data().status:''},user);
     } catch(error) {
-      if(!same(uid,version))return;
+      if(!current())return;
       verificationTag('sellerIdentityStatus','Falha na consulta',false);
       el('sellerIdentityNote').textContent='Use Atualizar verificação para consultar de novo.';
     }
@@ -92,17 +119,28 @@
   });
   el('sellerIdentityForm').addEventListener('submit',async function(event){
     event.preventDefault();
-    var user=me(), version=revision, button=event.submitter, noticeVersion=identityNoticeVersion;
-    if(!user?.emailVerified||!el('sellerIdentityNotice').checked||button.disabled)return;
-    button.disabled=true;
+    var user=me(), version=revision, noticeVersion=identityNoticeVersion;
+    if(!user?.emailVerified||noticeVersion!==3||!el('sellerIdentityNotice').checked||identitySending||this.hidden)return;
+    identityRequest++;
+    message('sellerIdentityFeedback','');
+    setIdentitySending(true);
+    verificationTag('sellerIdentityStatus','Enviando…',false);
+    el('sellerIdentityNote').textContent='Aguarde enquanto preparamos e enviamos as fotos.';
     try{
-      var photos=await Promise.all(['sellerIdentityDocument','sellerIdentitySelfie'].map(id=>identityPhoto(el(id).files[0])));
+      var photos=await Promise.all(identityInputs.slice(0,3).map(id=>identityPhoto(el(id).files[0])));
       if(!same(user.uid,version))return;
-      var result=await bloxzuhMarketApi('/market/identity/submit',{document:photos[0],selfie:photos[1],noticeVersion:noticeVersion});
+      var result=await bloxzuhMarketApi('/market/identity/submit',{document:photos[0],documentBack:photos[1],selfie:photos[2],noticeVersion:noticeVersion});
       if(!same(user.uid,version))return;
       renderIdentity(result,user);
-    }catch(error){if(same(user.uid,version))el('sellerIdentityNote').textContent=publicErrorMessage(error, 'Não foi possível enviar. Tente novamente.');}
-    finally{button.disabled=false;}
+      el('sellerVerificationContinue').hidden=true;
+      el('sellerPublishRequirements').textContent='Aguarde a conclusão da análise para conferir se sua conta pode anunciar.';
+    }catch(error){
+      if(!same(user.uid,version))return;
+      message('sellerIdentityFeedback',publicErrorMessage(error,'Não foi possível enviar. Tente novamente.'),true);
+      setIdentitySending(false);
+      await loadIdentity(user);
+    }
+    finally{if(same(user.uid,version))setIdentitySending(false);}
   });
   function render(user) {
     var ids = providers(user), labels = ids.map(function (id) {return id === 'google.com' ? 'Google' : (id === 'password' ? 'E-mail e senha' : id);});
@@ -191,11 +229,13 @@
     finally {el('sellerNewPassword').value = ''; el('sellerConfirmPassword').value = ''; if (same(uid,version)) el('sellerPasswordSave').disabled = false;}
   });
   firebase.auth().onAuthStateChanged(function (user) {
-    revision++; loaded = false; loading = false; identityNoticeVersion = 1;
+    revision++; loaded = false; loading = false; identityNoticeVersion = 0;
+    stopIdentityWatch?.(); stopIdentityWatch=undefined;
+    setIdentitySending(false);
     clearIdentityForm();
     el('sellerIdentityStart').hidden=true; el('sellerIdentityStart').disabled=false;
     ['sellerDataName','sellerDataEmail','sellerDataBio','sellerAccountUid','sellerNewPassword','sellerConfirmPassword'].forEach(function (id) {el(id).value = '';});
-    ['sellerDataMessage','sellerUidMessage','sellerVerificationMessage','sellerPasswordMessage'].forEach(function (id) {message(id,'');});
+    ['sellerDataMessage','sellerUidMessage','sellerVerificationMessage','sellerPasswordMessage','sellerIdentityFeedback'].forEach(function (id) {message(id,'');});
     el('sellerCopyUid').disabled = true;
     el('sellerDataSave').disabled = true; el('sellerSendVerification').disabled = false; el('sellerRefreshVerification').disabled = false; el('sellerPasswordSave').disabled = false;
     el('sellerPasswordCard').hidden = true; el('sellerGoogleSecurity').hidden = true; el('sellerSendVerification').hidden = true;

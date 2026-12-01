@@ -8,6 +8,7 @@ const seller={uid:'seller',emailVerified:true};
 const support={uid:'supporter',emailVerified:true};
 const env={MANUAL_IDENTITY_ENABLED:'true',MANUAL_IDENTITY_KEY:Buffer.alloc(32,4).toString('base64')};
 const photo=Buffer.from([255,216,255,224,1,255,217]).toString('base64');
+const currentPhotos={document:photo,documentBack:photo,selfie:photo,noticeVersion:3};
 
 function dataStore(initial={}) {
   const entries=new Map(Object.entries({'identityOps/cleanup':{lastSuccessAtMs:Date.now()},...initial}));
@@ -134,7 +135,7 @@ test('identity reviewers can decide only notified sellers’ submissions while t
   const olderSeller={uid:'olderSeller',emailVerified:true};
   const db=dataStore();
   const grant={uid:reviewer.uid,roles:['identity']};
-  const input={document:photo,selfie:photo,noticeVersion:2};
+  const input=currentPhotos;
   await assert.rejects(staff(db,reviewer,'roles',grant),{status:403});
   await staff(db,owner,'roles',grant);
   assert.deepEqual(await staff(db,reviewer,'me'),{owner:false,support:false,moderation:false,identity:true,chatReview:false});
@@ -144,7 +145,10 @@ test('identity reviewers can decide only notified sellers’ submissions while t
 
   await identity(db,seller,'submit',input);
   await identity(db,reviewer,'submit',input);
-  await identity(db,olderSeller,'submit',{...input,noticeVersion:1});
+  await identity(db,olderSeller,'submit',input);
+  const older=db.entries.get('identityManual/'+olderSeller.uid);
+  delete older.documentBack;
+  older.noticeVersion=1;
   const requestFor=uid=>({uid,requestId:db.entries.get('identityManual/'+uid).requestId});
   assert.deepEqual((await identity(db,reviewer,'queue')).reviews.map(row=>row.uid),[seller.uid]);
   await assert.rejects(identity(db,reviewer,'photos',requestFor(reviewer.uid)),{status:400});
@@ -152,7 +156,7 @@ test('identity reviewers can decide only notified sellers’ submissions while t
   assert.deepEqual(await identity(db,owner,'photos',requestFor(olderSeller.uid)),{document:photo,selfie:photo});
 
   const submission=requestFor(seller.uid);
-  assert.deepEqual(await identity(db,reviewer,'photos',submission),{document:photo,selfie:photo});
+  assert.deepEqual(await identity(db,reviewer,'photos',submission),currentPhotos);
   await staff(db,owner,'roles',{uid:reviewer.uid,roles:[]});
   await assert.rejects(identity(db,reviewer,'decision',{...submission,decision:'approved'}),{status:403});
   await assert.rejects(identity(db,reviewer,'photos',submission),{status:403});
@@ -164,43 +168,49 @@ test('identity reviewers can decide only notified sellers’ submissions while t
 
 test('manual review is disabled by default, encrypts uploads and deletes photos after a decision',async () => {
   const db=dataStore();
-  const input={document:photo,selfie:photo,noticeVersion:1};
+  const input=currentPhotos;
   await assert.rejects(identity(db,seller,'submit',input,{}),{status:503});
   await assert.rejects(identity(db,{...seller,emailVerified:false},'submit',input),{status:403});
   await assert.rejects(identity(db,seller,'submit',{...input,document:'not an image'}),{status:400});
+  await assert.rejects(identity(db,seller,'submit',{document:photo,selfie:photo,noticeVersion:3}),/frente e o verso/);
+  await assert.rejects(identity(db,seller,'submit',{document:photo,selfie:photo,noticeVersion:2}),{status:400});
   await identity(db,seller,'submit',input);
   await assert.rejects(identity(db,seller,'submit',input),{status:409});
   const stored=db.entries.get('identityManual/seller');
   const item={uid:seller.uid,requestId:stored.requestId};
   assert.notEqual(stored.document,photo);
+  assert.notEqual(stored.documentBack,photo);
   assert.notEqual(stored.selfie,stored.document);
   assert.deepEqual((await identity(db,owner,'queue')).reviews.map(row=>row.uid),[seller.uid]);
   await assert.rejects(identity(db,seller,'photos',item),{status:403});
   await assert.rejects(identity(db,support,'decision',{...item,decision:'approved'}),{status:403});
   await assert.rejects(identity(db,owner,'decision',{...item,decision:'approved'}),{status:409});
-  assert.deepEqual(await identity(db,owner,'photos',item),{document:photo,selfie:photo});
+  assert.deepEqual(await identity(db,owner,'photos',item),currentPhotos);
   await identity(db,owner,'decision',{...item,decision:'approved'});
   assert.equal((await identity(db,seller,'status')).status,'approved');
+  await assert.rejects(identity(db,seller,'submit',input),{status:409});
   assert.equal(db.entries.get('identityManual/seller').document,'');
   assert.equal(db.entries.get('identityManual/seller').selfie,'');
+  assert.equal(db.entries.get('identityManual/seller').documentBack,'');
   await assert.rejects(identity(db,owner,'photos',item),{status:409});
   assert.deepEqual([...db.entries].filter(([path])=>path.startsWith('identityAudit/')).map(([,row])=>row.action),['viewed','approved']);
 });
 
 test('expired photos cannot be viewed and are cleared without approving the seller',async () => {
   const db=dataStore();
-  await identity(db,seller,'submit',{document:photo,selfie:photo,noticeVersion:1});
+  await identity(db,seller,'submit',currentPhotos);
   const stored=db.entries.get('identityManual/seller');
   stored.expiresAtMs=Date.now()-1;
   await assert.rejects(identity(db,owner,'photos',{uid:seller.uid,requestId:stored.requestId}),{status:409});
   await purgeManualIdentity(db);
   assert.equal((await identity(db,seller,'status')).status,'expired');
   assert.equal(db.entries.get('identityManual/seller').selfie,'');
+  assert.equal(db.entries.get('identityManual/seller').documentBack,'');
 });
 
 test('uploads pause when cleanup stops and resume after a successful sweep',async () => {
   const db=dataStore({'identityOps/cleanup':{lastSuccessAtMs:Date.now()-91*60000}});
-  const input={document:photo,selfie:photo,noticeVersion:1};
+  const input=currentPhotos;
   assert.equal((await identity(db,seller,'status')).available,false);
   await assert.rejects(identity(db,seller,'submit',input),{status:503});
   await purgeManualIdentity(db);

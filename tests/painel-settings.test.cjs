@@ -2,13 +2,22 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 async function settings(options={}){
  const nodes=new Map(),authListeners=[],writes=[],passwords=[],sent=[],tokens=[];
- const user={uid:'alice',email:'alice@example.test',displayName:'Alice',emailVerified:false,phoneNumber:options.phone,providerData:[{providerId:options.google?'google.com':'password'}],metadata:{creationTime:'2026-10-01T00:00:00Z'},async sendEmailVerification(){sent.push(true)},async reload(){this.emailVerified=true},async getIdToken(force){tokens.push(force)},async updatePassword(value){if(options.recentLogin)throw {code:'auth/requires-recent-login'};passwords.push(value)}};
+ const user={uid:'alice',email:'alice@example.test',displayName:'Alice',emailVerified:!!options.verified,phoneNumber:options.phone,providerData:[{providerId:options.google?'google.com':'password'}],metadata:{creationTime:'2026-10-01T00:00:00Z'},async sendEmailVerification(){sent.push(true)},async reload(){this.emailVerified=true},async getIdToken(force){tokens.push(force)},async updatePassword(value){if(options.recentLogin)throw {code:'auth/requires-recent-login'};passwords.push(value)}};
  function element(id){if(!nodes.has(id))nodes.set(id,{value:'',textContent:'',hidden:false,disabled:false,handlers:{},classList:{toggle(){}},setAttribute(){},reset(){},focus(){},select(){this.selected=true},addEventListener(event,fn){this.handlers[event]=fn}});return nodes.get(id)}
  const local=[],copied=[];
  const box={window:{},location:{hash:'#verificacoes'},document:{getElementById:element},firebase:{auth:()=>({currentUser:user,onAuthStateChanged:fn=>{authListeners.push(fn);fn(user)}}),firestore:()=>({collection:()=>({doc:()=>({get:async()=>({exists:!!options.identity,data:()=>({status:options.identity})})})})})},fsGetProfile:async()=>{if(options.readError)throw Error('offline');return {bio:'Bio salva',photo:'preserved'}},fsSaveProfile:async data=>writes.push(data),updateDisplayName:async name=>{user.displayName=name},localStorage:{setItem:(key,value)=>local.push([key,value])},Date,console};
  box.navigator={clipboard:{async writeText(text){if(options.clipboardBlocked)throw Error('blocked');copied.push(text)}}};
+ if(options.identityApi){
+  box.bloxzuhMarketApi=options.identityApi;
+  box.createImageBitmap=async file=>({width:900,height:600,close(){}});
+  box.document.createElement=()=>({getContext:()=>({drawImage(){}}),toDataURL:()=> 'data:image/jpeg;base64,AAA='});
+ }
+ let identityListener;
+ if(options.identityApi)box.firebase.firestore=()=>({collection:()=>({doc:()=>({
+  onSnapshot(metadata,listener){identityListener=listener;return ()=>{identityListener=undefined;};}
+ })})});
  vm.runInNewContext(fs.readFileSync('js/painel-settings.js','utf8'),box);await new Promise(resolve=>setImmediate(resolve));
- return {user,nodes,writes,passwords,sent,tokens,local,copied,element,async trigger(id,event='click'){await element(id).handlers[event]({preventDefault(){}})}};
+ return {user,nodes,writes,passwords,sent,tokens,local,copied,element,identityUpdate(status){identityListener?.({metadata:{fromCache:false},data:()=>({status})});},async trigger(id,event='click'){await element(id).handlers[event].call(element(id),{preventDefault(){}})}};
 }
 test('The user can copy their own account ID even if profile loading failed',async()=>{
  const settingsPage=await settings({readError:true});
@@ -34,7 +43,37 @@ test('Verification is based on Auth state and email is sent only after the butto
 });
 test('Cellphone and identity statuses reflect only the records returned by Firebase',async()=>{
  const pending=await settings();assert.equal(pending.element('sellerPhoneStatus').textContent,'Indisponível');assert.equal(pending.element('sellerIdentityStatus').textContent,'Indisponível');
- const approved=await settings({phone:'+5511999999999',identity:'approved'});assert.equal(approved.element('sellerPhoneStatus').textContent,'Confirmado');assert.equal(approved.element('sellerIdentityStatus').textContent,'Confirmada');
+ const approved=await settings({phone:'+5511999999999',identity:'approved'});assert.equal(approved.element('sellerPhoneStatus').textContent,'Confirmado');assert.equal(approved.element('sellerIdentityStatus').textContent,'Aprovada');
+ assert.equal(approved.element('sellerIdentityStart').hidden,true);
+ assert.equal(approved.element('sellerIdentityForm').hidden,true);
+});
+test('Submitting the three identity photos shows progress and closes the form for review',async()=>{
+ let finishUpload,body,status='not_started';
+ const upload=new Promise(resolve=>{finishUpload=resolve;});
+ const f=await settings({verified:true,identityApi:async(route,input)=>{
+  if(route.endsWith('/status'))return {available:true,mode:'manual',noticeVersion:3,status};
+  body=input;
+  return upload;
+ }});
+ await f.trigger('sellerIdentityStart');
+ for(const id of ['sellerIdentityDocument','sellerIdentityDocumentBack','sellerIdentitySelfie'])f.element(id).files=[{size:100}];
+ f.element('sellerIdentityNotice').checked=true;
+ const sending=f.trigger('sellerIdentityForm','submit');
+ assert.equal(f.element('sellerIdentitySubmit').textContent,'Enviando…');
+ assert.equal(f.element('sellerIdentityDocumentBack').disabled,true);
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.deepEqual(JSON.parse(JSON.stringify(body)),{document:'AAA=',documentBack:'AAA=',selfie:'AAA=',noticeVersion:3});
+ finishUpload({available:true,mode:'manual',status:'in_review'});
+ await sending;
+ assert.equal(f.element('sellerIdentityStatus').textContent,'Em análise');
+ assert.equal(f.element('sellerIdentityForm').hidden,true);
+ assert.equal(f.element('sellerIdentityStart').hidden,true);
+ status='approved';
+ f.identityUpdate('approved');
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(f.element('sellerIdentityStatus').textContent,'Aprovada');
+ assert.equal(f.element('sellerIdentityForm').hidden,true);
+ assert.equal(f.element('sellerIdentityStart').hidden,true);
 });
 test('Google-only accounts never receive an email/password change form',async()=>{
  const f=await settings({google:true});assert.equal(f.element('sellerPasswordCard').hidden,true);assert.equal(f.element('sellerGoogleSecurity').hidden,false);await f.trigger('sellerPasswordForm','submit');assert.equal(f.passwords.length,0);

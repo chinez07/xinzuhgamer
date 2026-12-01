@@ -56,6 +56,8 @@
 .staff .review-images { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 12px; }
 .staff .review-images img { width: 100%; height: 150px; object-fit: contain; background: #191d23; }
 .staff .identity-photos img { height: auto; max-height: 650px; }
+.staff .identity-photos figure { margin: 0; }
+.staff .identity-photos figcaption { padding-block: 6px; color: var(--muted); }
 
 .staff-chat-thread {
   margin-block: 16px;

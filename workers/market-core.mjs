@@ -2,7 +2,7 @@
 import {firestoreService} from './firestore-service.mjs';
 import {maxReadMember, maxUser, maxValidCPF} from './max-core.mjs';
 import {homeTrends,trendCategory} from './home-trends.mjs';
-import {manualIdentity} from './manual-identity.mjs';
+import {manualIdentity,manualIdentityRequestLimit} from './manual-identity.mjs';
 import {chatSystemEvent,closeChatMediation,publicStaffRoles,staffOperations} from './staff-operations.mjs';
 import '../js/order-report-policy.js';
 const MARKET_RELEASE = 10*86400000;
@@ -349,7 +349,7 @@ export async function marketHandle(request,env,dependencies={}) {
     if(origin&&!allowed.includes(origin)) marketError('Origem não permitida.',403);
     if(request.method==='OPTIONS') return new Response(null,{status:204,headers:{...headers,'Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type, Authorization'}});
   if(path==='/market/health') return reply({service:'bloxzuh-market',configured:!!env.FIREBASE_SERVICE_ACCOUNT});
-    if(Number(request.headers.get('Content-Length')||0)>(path==='/market/identity/submit'?770000:path==='/market/message'?320000:16000)) marketError('Requisição muito grande.',413);
+    if(Number(request.headers.get('Content-Length')||0)>(path==='/market/identity/submit'?manualIdentityRequestLimit:path==='/market/message'?320000:16000)) marketError('Requisição muito grande.',413);
     if(path==='/webhook'&&request.method==='POST') {
       // A notificação é apenas um aviso. Estado, valor e destinatário sempre vêm da API autenticada do MP.
       const text=await request.text(); if(text.length>16000) marketError('Requisição muito grande.',413);

@@ -260,7 +260,10 @@
           try {
             const photos = await api('photos',{uid,requestId},'identity');
             if (version !== identityRevision || !card.isConnected) return;
-            const images = [['document','Documento com foto'],['selfie','Selfie']].map(([field,alt]) => {
+            const fields = photos.noticeVersion === 3
+              ? [['document','Frente da identidade'],['documentBack','Verso da identidade'],['selfie','Selfie']]
+              : [['document','Documento com foto'],['selfie','Selfie']];
+            const images = fields.map(([field,alt]) => {
               const image = document.createElement('img');
               image.alt = alt;
               image.src = 'data:image/jpeg;base64,' + photos[field];
@@ -269,11 +272,16 @@
             const loaded = await Promise.allSettled(images.map(image => image.decode()));
             if (version !== identityRevision || !card.isConnected) return;
             const ready = loaded.every(result => result.status === 'fulfilled');
-            files.append(...images.filter((image,index) => loaded[index].status === 'fulfilled'));
+            images.forEach((image,index) => {
+              if (loaded[index].status !== 'fulfilled') return;
+              const figure = document.createElement('figure');
+              figure.append(image,node('figcaption',image.alt));
+              files.append(figure);
+            });
             decisionForm.querySelector('[value=approved]').disabled = !ready;
             toggle.textContent = 'Ocultar fotos';
             decisionForm.hidden = false;
-            notice.textContent = ready ? 'Confira se o documento está legível e se o rosto corresponde à selfie.' :
+            notice.textContent = ready ? 'Confira a legibilidade do documento e se o rosto corresponde à selfie.' :
               'Uma das fotos não abriu. Reprove o envio e peça uma nova imagem.';
           } catch (error) {
             notice.textContent = publicErrorMessage(error);

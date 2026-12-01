@@ -1575,12 +1575,15 @@ img { max-width: 100%; display: block; }
           <p id="sellerIdentityNote" class="seller-settings-note" role="status"></p>
           <button class="btn btn-outline" type="button" id="sellerIdentityStart" aria-expanded="false" aria-controls="sellerIdentityForm" hidden>Verificar com documento e selfie</button>
           <form id="sellerIdentityForm" class="seller-settings-form" hidden>
-            <p class="seller-settings-note">Envie uma foto legível do lado do documento que mostra seu rosto e uma selfie recente, sem filtro. O proprietário ou uma pessoa autorizada para verificação de identidade revisará as fotos. As fotos serão apagadas após a decisão ou após o prazo de análise de sete dias. A loja mantém o resultado e o registro de acesso. <a href="/privacidade">Política de privacidade</a></p>
-            <label>Documento com foto<input type="file" id="sellerIdentityDocument" accept="image/jpeg,image/png,image/webp" required></label>
-            <label>Selfie<input type="file" id="sellerIdentitySelfie" accept="image/jpeg,image/png,image/webp" required></label>
+            <p class="seller-settings-note">Envie três fotos. Use seu RG ou sua Carteira de Identidade Nacional (CIN). Fotografe a frente e o verso do mesmo documento, com os quatro cantos e os dados visíveis, sem cortes ou reflexos. Tire também uma selfie recente, de frente, com o rosto bem iluminado e sem filtro. Use JPG, PNG ou WebP, com até 15 MB por foto.</p>
+            <label>Identidade (RG ou CIN) — frente<input type="file" id="sellerIdentityDocument" accept="image/jpeg,image/png,image/webp" required></label>
+            <label>Identidade (RG ou CIN) — verso<input type="file" id="sellerIdentityDocumentBack" accept="image/jpeg,image/png,image/webp" required></label>
+            <label>Selfie com o rosto visível<input type="file" id="sellerIdentitySelfie" accept="image/jpeg,image/png,image/webp" required></label>
+            <p class="seller-settings-note">O proprietário ou uma pessoa autorizada para verificação de identidade poderá revisar as fotos. A loja apaga as fotos após a decisão ou após o prazo de análise de sete dias e mantém o resultado e o registro de acesso. <a href="/privacidade">Política de privacidade</a></p>
             <p><label for="sellerIdentityNotice">Li o aviso sobre o uso das fotos.</label> <input type="checkbox" id="sellerIdentityNotice" required></p>
-            <button class="btn btn-outline" type="submit">Enviar para revisão</button>
+            <button class="btn btn-outline" id="sellerIdentitySubmit" type="submit">Enviar para revisão</button>
           </form>
+          <p id="sellerIdentityFeedback" class="seller-settings-message" role="status"></p>
         </div>
         <p id="sellerPublishRequirements" class="seller-settings-note" role="status"></p>
         <p><a href="/anunciar" id="sellerVerificationContinue" hidden>Criar anúncio <span aria-hidden="true">→</span></a></p>
@@ -1604,7 +1607,7 @@ img { max-width: 100%; display: block; }
   <script src="/js/staff-access-link.js?v=3"></script>
   <script src="js/photos.js?v=graphite-2"></script>
   <script src="js/notificacoes.js"></script>
-  <script src="js/painel-settings.js?v=identity-review-2"></script>
+  <script src="js/painel-settings.js?v=identity-review-3"></script>
   <script>
   (function () {
     function msg(text, type) {
