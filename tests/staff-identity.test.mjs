@@ -3,6 +3,7 @@ import {test} from 'node:test';
 import {identityReviewerUid,manualIdentity,purgeManualIdentity} from '../workers/manual-identity.mjs';
 import {staffOperations} from '../workers/staff-operations.mjs';
 import {accountData} from '../workers/account-data.mjs';
+import {accountCodePattern,getOrCreateAccountCode} from '../workers/account-code.mjs';
 
 const owner={uid:identityReviewerUid,emailVerified:true};
 const seller={uid:'seller',emailVerified:true};
@@ -45,6 +46,33 @@ function call(handler,db,user,prefix,route,body) {
 const identity=(db,user,route,body,config=env)=>
   call((db,user,request,path)=>manualIdentity(db,user,config,request,path),db,user,'identity',route,body);
 const staff=(db,user,route,body)=>call((db,user,request,path)=>staffOperations(db,user,request,path,env),db,user,'staff',route,body);
+
+test('Account codes remain unique under concurrent creation and work for owner-only role assignments',async()=>{
+  const db=dataStore();
+  const write=db.commit;
+  db.commit=async changes=>{
+    if(changes.some(({doc})=>doc.path.startsWith('accountCode')&&db.entries.has(doc.path))){
+      throw Object.assign(Error('conflict'),{conflict:true});
+    }
+    await write(changes);
+  };
+  const [first,second,another]=await Promise.all([
+    getOrCreateAccountCode(db,seller.uid),getOrCreateAccountCode(db,seller.uid),getOrCreateAccountCode(db,support.uid)
+  ]);
+  assert.match(first.code,accountCodePattern);
+  assert.deepEqual(first,second);
+  assert.notEqual(first.code,another.code);
+  assert.equal([...db.entries.keys()].filter(key=>key.startsWith('accountCodeClaims/')).length,2);
+  const grant={uid:first.code.toLowerCase(),roles:['support']};
+  await assert.rejects(staff(db,seller,'roles',grant),{status:403});
+  await assert.rejects(staff(db,owner,'roles',{...grant,uid:'ZS-ABC'}),{status:400});
+  await assert.rejects(staff(db,owner,'roles',{...grant,uid:'ZS-00000000'}),{status:404});
+  await staff(db,owner,'roles',grant);
+  assert.equal((await staff(db,seller,'me')).support,true);
+  assert.deepEqual((await staff(db,owner,'roles')).members,[{uid:seller.uid,roles:['support'],accountCode:first.code}]);
+  const ownerCode=(await getOrCreateAccountCode(db,owner.uid)).code;
+  await assert.rejects(staff(db,owner,'roles',{...grant,uid:ownerCode}),{status:400});
+});
 
 test('chat reviewers can only review open, notified purchase reports and leave private notes',async()=>{
   const moderator={uid:'chat-moderator',emailVerified:true};

@@ -2,6 +2,7 @@
 (function () {
   'use strict';
   var revision = 0, loaded = false, loading = false, identityNoticeVersion = 0;
+  var accountCodeLoading = false;
   var identityRequest = 0, identitySending = false, stopIdentityWatch;
   const identityInputs = ['sellerIdentityDocument','sellerIdentityDocumentBack','sellerIdentitySelfie','sellerIdentityNotice'];
   function el(id) {return document.getElementById(id);}
@@ -155,8 +156,6 @@
     el('sellerProviders').textContent = labels.join(' · ') || 'Não informado';
     el('sellerSecurityMethods').textContent = labels.join(' · ') || 'Não informado';
     var created = Date.parse(user.metadata && user.metadata.creationTime || '');
-    el('sellerAccountUid').value = user.uid;
-    el('sellerCopyUid').disabled = false;
     el('sellerJoined').textContent = Number.isFinite(created) ? new Date(created).toLocaleDateString('pt-BR', {timeZone:'America/Sao_Paulo'}) : 'Não informado';
     el('sellerVerificationEmail').textContent = user.email || 'Nenhum e-mail cadastrado.';
     el('sellerEmailStatus').textContent = user.emailVerified ? 'Confirmado' : 'Pendente';
@@ -181,17 +180,43 @@
     } catch (error) {if (same(uid,version)) message('sellerDataMessage','Não foi possível carregar seus dados. Abra esta seção novamente para tentar outra vez.',true);}
     finally {if (version === revision) {loading = false; el('sellerDataSave').disabled = !loaded;}}
   }
-  el('sellerCopyUid').addEventListener('click', async function () {
-    var user = me(); if (!user) return;
+  async function loadAccountCode(user) {
+    var field = el('sellerAccountCode'), button = el('sellerCopyCode');
+    if (field.value || accountCodeLoading) return;
     var version = revision;
+    accountCodeLoading = true;
+    button.disabled = true;
+    message('sellerUidMessage','Carregando código…');
     try {
-      await navigator.clipboard.writeText(user.uid);
-      if (same(user.uid,version)) message('sellerUidMessage','UID copiado.');
+      var result = await bloxzuhMarketApi('/market/account-code',{});
+      if (!/^ZS-[0-9A-HJKMNP-TV-Z]{8}$/.test(result.code)) throw Error('Código indisponível.');
+      if (!same(user.uid,version)) return;
+      field.value = result.code;
+      button.textContent = 'Copiar código';
+      message('sellerUidMessage','');
     } catch {
       if (!same(user.uid,version)) return;
-      var field = el('sellerAccountUid');
+      button.textContent = 'Tentar novamente';
+      message('sellerUidMessage','Não foi possível carregar o código da conta.',true);
+    } finally {
+      if (same(user.uid,version)) {
+        accountCodeLoading = false;
+        button.disabled = false;
+      }
+    }
+  }
+  el('sellerCopyCode').addEventListener('click', async function () {
+    var user = me(), field = el('sellerAccountCode');
+    if (!user) return;
+    if (!field.value) {await loadAccountCode(user); return;}
+    var version = revision;
+    try {
+      await navigator.clipboard.writeText(field.value);
+      if (same(user.uid,version)) message('sellerUidMessage','Código copiado.');
+    } catch {
+      if (!same(user.uid,version)) return;
       field.focus(); field.select();
-      message('sellerUidMessage','UID selecionado. Use a opção de copiar do seu dispositivo.');
+      message('sellerUidMessage','Código selecionado. Use a opção de copiar do seu dispositivo.');
     }
   });
   el('sellerDataForm').addEventListener('submit', async function (event) {
@@ -236,19 +261,33 @@
     finally {el('sellerNewPassword').value = ''; el('sellerConfirmPassword').value = ''; if (same(uid,version)) el('sellerPasswordSave').disabled = false;}
   });
   firebase.auth().onAuthStateChanged(function (user) {
-    revision++; loaded = false; loading = false; identityNoticeVersion = 0;
+    revision++; loaded = false; loading = false; accountCodeLoading = false; identityNoticeVersion = 0;
     stopIdentityWatch?.(); stopIdentityWatch=undefined;
     setIdentitySending(false);
     clearIdentityForm();
     el('sellerIdentityStart').hidden=true; el('sellerIdentityStart').disabled=false;
     el('sellerIdentityDataLink').hidden=true;
-    ['sellerDataName','sellerDataEmail','sellerDataBio','sellerAccountUid','sellerNewPassword','sellerConfirmPassword'].forEach(function (id) {el(id).value = '';});
+    ['sellerDataName','sellerDataEmail','sellerDataBio','sellerAccountCode','sellerNewPassword','sellerConfirmPassword'].forEach(function (id) {el(id).value = '';});
     ['sellerDataMessage','sellerUidMessage','sellerVerificationMessage','sellerPasswordMessage','sellerIdentityFeedback'].forEach(function (id) {message(id,'');});
-    el('sellerCopyUid').disabled = true;
+    el('sellerCopyCode').disabled = true;
+    el('sellerCopyCode').textContent = 'Copiar código';
     el('sellerDataSave').disabled = true; el('sellerSendVerification').disabled = false; el('sellerRefreshVerification').disabled = false; el('sellerPasswordSave').disabled = false;
     el('sellerPasswordCard').hidden = true; el('sellerGoogleSecurity').hidden = true; el('sellerSendVerification').hidden = true;
     el('sellerVerificationContinue').hidden = true;
-    if (user) {render(user); loadData(); if(location.hash==='#verificacoes')loadIdentity(user);}
+    if (user) {
+      render(user); loadData();
+      if (location.hash === '#dados') loadAccountCode(user);
+      if (location.hash === '#verificacoes') loadIdentity(user);
+    }
   });
-  window.BloxzuhSellerSettings = {open:function (id) {if (['dados','verificacoes','seguranca'].indexOf(id) >= 0) {var user = me(); if (user) {render(user); if(id==='verificacoes')loadIdentity(user);} if (id === 'dados') {loadData();window.ZuhStoreAccountData?.open();}}}};
+  window.BloxzuhSellerSettings = {open:function (id) {
+    if (!['dados','verificacoes','seguranca'].includes(id)) return;
+    var user = me();
+    if (user) {
+      render(user);
+      if (id === 'verificacoes') loadIdentity(user);
+      if (id === 'dados') loadAccountCode(user);
+    }
+    if (id === 'dados') {loadData();window.ZuhStoreAccountData?.open();}
+  }};
 })();

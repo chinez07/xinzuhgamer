@@ -4,6 +4,7 @@ import {maxReadMember, maxUser, maxValidCPF} from './max-core.mjs';
 import {homeTrends,trendCategory} from './home-trends.mjs';
 import {manualIdentity,manualIdentityRequestLimit} from './manual-identity.mjs';
 import {accountData,accountLookupCep} from './account-data.mjs';
+import {getOrCreateAccountCode} from './account-code.mjs';
 import {chatSystemEvent,closeChatMediation,publicStaffRoles,staffOperations} from './staff-operations.mjs';
 import '../js/order-report-policy.js';
 const MARKET_RELEASE = 10*86400000;
@@ -382,6 +383,7 @@ export async function marketHandle(request,env,dependencies={}) {
     if(path==='/market/identity/submit'&&request.method==='POST'&&user.emailVerified)await rate(env,'identity:submit',40,86400000);
     if(path.startsWith('/market/identity/'))return reply(await manualIdentity(db,user,env,request,path));
     if(path.startsWith('/market/staff/'))return reply(await staffOperations(db,user,request,path,env));
+    if(path==='/market/account-code'&&request.method==='POST')return reply(await getOrCreateAccountCode(db,user.uid));
     if(path==='/market/account-data'&&request.method==='GET')return reply(await accountData(db,env,user,'read'));
     const readMember=dependencies.readMember||maxReadMember;
     if(path==='/market/wallet'&&request.method==='GET') return reply(await marketWallet(db,user,env,await readMember(env.MAX_DB,user.uid)));
@@ -435,6 +437,7 @@ export async function marketHandle(request,env,dependencies={}) {
   } catch(error) {
     const unavailable=path.startsWith('/market/identity/')?'Verificação de identidade temporariamente indisponível.':
       path==='/market/account-data/cep'?'A consulta de CEP está indisponível. Preencha o endereço manualmente.':
+      path==='/market/account-code'?'Código da conta temporariamente indisponível.':
       path.startsWith('/market/account-data')?'Dados da conta temporariamente indisponíveis.':
       path.startsWith('/market/staff/')?'Central da equipe temporariamente indisponível.':'O serviço financeiro está temporariamente indisponível.';
     return reply({error:error.status&&error.status<500?error.message:unavailable},error.status||503);

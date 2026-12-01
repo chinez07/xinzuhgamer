@@ -1592,8 +1592,8 @@ img { max-width: 100%; display: block; }
         </div>
         <div class="seller-settings-card"><h2>Sua conta</h2><dl class="seller-settings-facts"><div><dt>Membro desde</dt><dd id="sellerJoined">—</dd></div><div><dt>Formas de acesso</dt><dd id="sellerProviders">Carregando…</dd></div></dl><p class="seller-settings-note">Para trocar sua foto ou acessar as demais opções da conta, abra <a href="conta.html">Minha conta</a>.</p></div>
         <div class="seller-settings-card">
-          <div class="seller-settings-form"><label>Seu UID<input id="sellerAccountUid" type="text" readonly></label></div>
-          <div class="seller-settings-actions"><button class="btn btn-outline" id="sellerCopyUid" type="button" disabled>Copiar UID</button></div>
+          <div class="seller-settings-form"><label>Seu código de conta<input id="sellerAccountCode" type="text" readonly spellcheck="false"></label></div>
+          <div class="seller-settings-actions"><button class="btn btn-outline" id="sellerCopyCode" type="button" disabled>Copiar código</button></div>
           <p id="sellerUidMessage" class="seller-settings-message" role="status"></p>
         </div>
       </section>
@@ -1641,7 +1641,7 @@ img { max-width: 100%; display: block; }
   <script src="js/photos.js?v=graphite-2"></script>
   <script src="js/notificacoes.js"></script>
   <script src="/js/account-data.js?v=review-1"></script>
-  <script src="js/painel-settings.js?v=account-review-1"></script>
+  <script src="js/painel-settings.js?v=account-code-1"></script>
   <script>
   (function () {
     function msg(text, type) {

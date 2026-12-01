@@ -1,6 +1,7 @@
 import '../js/ad-catalog.js';
 import '../js/content-policy.js';
 import {identityReviewerUid, identityReviewerRole, manualIdentityEnabled} from './manual-identity.mjs';
+import {accountCodePattern} from './account-code.mjs';
 
 // Autorizações da equipe da loja. As atribuições são privadas e validadas no servidor.
 const staffOwnerUid=identityReviewerUid;
@@ -192,18 +193,26 @@ export async function staffOperations(db,user,request,path,env={}) {
   if(path==='/market/staff/roles'&&request.method==='GET') {
     const cursor=new URL(request.url).searchParams.get('page')||'';
     const page=await db.list('staffAccess',40,cursor);
-    return {nextPageToken:page.nextPageToken,members:page.documents.map(({path,data})=>({uid:path.split('/').at(-1),roles:data.roles||[]}))};
+    return {nextPageToken:page.nextPageToken,members:page.documents.map(({path,data})=>({
+      uid:path.split('/').at(-1),roles:data.roles||[],...(data.accountCode?{accountCode:data.accountCode}:{})
+    }))};
   }
   if(path==='/market/staff/roles'&&request.method==='POST') {
     const body=await staffBody(request);
-    const uid=body?.uid,roles=body?.roles;
-    if(typeof uid!=='string'||!/^[\w-]{1,128}$/.test(uid)||uid===staffOwnerUid||!Array.isArray(roles)||
+    const identifier=body?.uid,roles=body?.roles;
+    if(typeof identifier!=='string'||!staffIdentifier.test(identifier)||!Array.isArray(roles)||
        roles.length>staffRoles.length||!roles.every(role=>staffRoles.includes(role))||new Set(roles).size!==roles.length)staffError('Conta ou cargos inválidos.',400);
+    const accountCode=identifier.toUpperCase();
+    const byCode=accountCode.startsWith('ZS-');
+    if(byCode&&!accountCodePattern.test(accountCode))staffError('Confira o código copiado no painel.',400);
+    const uid=byCode?(await db.get('accountCodeClaims/'+accountCode)).data?.uid:identifier;
+    if(!uid)staffError('Código da conta não encontrado. Confira o código copiado no painel.',404);
+    if(!staffIdentifier.test(uid)||uid===staffOwnerUid)staffError('Conta ou cargos inválidos.',400);
     const previous=await db.get('staffAccess/'+uid);
     const log=await db.get('staffAudit/'+crypto.randomUUID());
     const updatedAtMs=Date.now();
     await db.commit([
-      {doc:previous,patch:{roles,updatedAtMs}},
+      {doc:previous,patch:{roles,updatedAtMs,...(byCode?{accountCode}:{})}},
       {doc:log,patch:{actorUid:user.uid,targetUid:uid,previousRoles:previous.data?.roles||[],roles,updatedAtMs}}
     ]);
     return {saved:true};

@@ -60,15 +60,16 @@
   }
 
   const loadMembers = bindPage('roles','staffMembers','staffMoreMembers','members', member => {
+    const identifier = member.accountCode || member.uid;
     const card = node('article','');
     const edit = node('button','Editar acessos');
     edit.className = 'action';
     edit.onclick = () => {
-      el('staffUid').value = member.uid;
+      el('staffUid').value = identifier;
       for (const role of Object.keys(roleNames)) roleForm.elements[role].checked = member.roles.includes(role);
       el('staffUid').focus();
     };
-    card.append(node('p',member.uid + ' · ' + (member.roles.map(role => roleNames[role]).join(', ') || 'Revogado')),edit);
+    card.append(node('p',identifier + ' · ' + (member.roles.map(role => roleNames[role]).join(', ') || 'Revogado')),edit);
     return card;
   },'Nenhum acesso atribuído.');
 

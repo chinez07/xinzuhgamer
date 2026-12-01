@@ -7,8 +7,11 @@ async function settings(options={}){
  const local=[],copied=[];
  const box={window:{},location:{hash:'#verificacoes'},document:{getElementById:element},firebase:{auth:()=>({currentUser:user,onAuthStateChanged:fn=>{authListeners.push(fn);fn(user)}}),firestore:()=>({collection:()=>({doc:()=>({get:async()=>({exists:!!options.identity,data:()=>({status:options.identity})})})})})},fsGetProfile:async()=>{if(options.readError)throw Error('offline');return {bio:'Bio salva',photo:'preserved'}},fsSaveProfile:async data=>writes.push(data),updateDisplayName:async name=>{user.displayName=name},localStorage:{setItem:(key,value)=>local.push([key,value])},Date,console};
  box.navigator={clipboard:{async writeText(text){if(options.clipboardBlocked)throw Error('blocked');copied.push(text)}}};
+ box.bloxzuhMarketApi=async(route,input)=>{
+  if(route==='/market/account-code')return options.codeApi ? options.codeApi() : {code:'ZS-8F2KM7QX'};
+  return options.identityApi?.(route,input);
+ };
  if(options.identityApi){
-  box.bloxzuhMarketApi=options.identityApi;
   box.createImageBitmap=async file=>({width:900,height:600,close(){}});
   box.document.createElement=()=>({getContext:()=>({drawImage(){}}),toDataURL:()=> 'data:image/jpeg;base64,AAA='});
  }
@@ -17,16 +20,27 @@ async function settings(options={}){
   onSnapshot(metadata,listener){identityListener=listener;return ()=>{identityListener=undefined;};}
  })})});
  vm.runInNewContext(fs.readFileSync('js/painel-settings.js','utf8'),box);await new Promise(resolve=>setImmediate(resolve));
- return {user,nodes,writes,passwords,sent,tokens,local,copied,element,identityUpdate(status){identityListener?.({metadata:{fromCache:false},data:()=>({status})});},async trigger(id,event='click'){await element(id).handlers[event].call(element(id),{preventDefault(){}})}};
+ return {user,nodes,writes,passwords,sent,tokens,local,copied,element,async openData(){box.window.BloxzuhSellerSettings.open('dados');await new Promise(resolve=>setImmediate(resolve));},identityUpdate(status){identityListener?.({metadata:{fromCache:false},data:()=>({status})});},async trigger(id,event='click'){await element(id).handlers[event].call(element(id),{preventDefault(){}})}};
 }
 test('The user can copy their own account ID even if profile loading failed',async()=>{
  const settingsPage=await settings({readError:true});
- assert.equal(settingsPage.element('sellerAccountUid').value,'alice');
- await settingsPage.trigger('sellerCopyUid');
- assert.deepEqual(settingsPage.copied,['alice']);
+ await settingsPage.openData();
+ assert.equal(settingsPage.element('sellerAccountCode').value,'ZS-8F2KM7QX');
+ await settingsPage.trigger('sellerCopyCode');
+ assert.deepEqual(settingsPage.copied,['ZS-8F2KM7QX']);
  const blocked=await settings({clipboardBlocked:true});
- await blocked.trigger('sellerCopyUid');
- assert.equal(blocked.element('sellerAccountUid').selected,true);
+ await blocked.openData();
+ await blocked.trigger('sellerCopyCode');
+ assert.equal(blocked.element('sellerAccountCode').selected,true);
+});
+test('A temporary code error can be retried without displaying the internal UID',async()=>{
+ let calls=0;
+ const page=await settings({codeApi:async()=>{if(++calls===1)throw Error('offline');return {code:'ZS-8F2KM7QX'};}});
+ await page.openData();
+ assert.equal(page.element('sellerAccountCode').value,'');
+ assert.equal(page.element('sellerCopyCode').textContent,'Tentar novamente');
+ await page.trigger('sellerCopyCode');
+ assert.equal(page.element('sellerAccountCode').value,'ZS-8F2KM7QX');
 });
 test('Data updates save only name and biography, preserving existing photo and email',async()=>{
  const f=await settings();assert.equal(f.element('sellerDataSave').disabled,false);assert.equal(f.element('sellerDataBio').value,'Bio salva');

@@ -923,6 +923,31 @@ async function accountLookupCep(input,fetcher) {
 }
 
 
+const accountCodeAlphabet = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+const accountCodePattern = /^ZS-[0-9A-HJKMNP-TV-Z]{8}$/;
+
+async function getOrCreateAccountCode(db, uid) {
+  const path = 'accountCodes/' + uid;
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const account = await db.get(path);
+    if (account.data?.code) return {code:account.data.code};
+
+    const bytes = crypto.getRandomValues(new Uint8Array(8));
+    const code = 'ZS-' + Array.from(bytes, byte => accountCodeAlphabet[byte & 31]).join('');
+    const claim = await db.get('accountCodeClaims/' + code);
+    if (claim.data) continue;
+
+    try {
+      await db.commit([{doc:account,patch:{code}},{doc:claim,patch:{uid}}]);
+      return {code};
+    } catch (error) {
+      if (!error.conflict) throw error;
+    }
+  }
+  throw Object.assign(Error('Não foi possível gerar o código da conta agora.'), {status:503});
+}
+
+
 
 // Autorizações da equipe da loja. As atribuições são privadas e validadas no servidor.
 const staffOwnerUid=identityReviewerUid;
@@ -1114,18 +1139,26 @@ async function staffOperations(db,user,request,path,env={}) {
   if(path==='/market/staff/roles'&&request.method==='GET') {
     const cursor=new URL(request.url).searchParams.get('page')||'';
     const page=await db.list('staffAccess',40,cursor);
-    return {nextPageToken:page.nextPageToken,members:page.documents.map(({path,data})=>({uid:path.split('/').at(-1),roles:data.roles||[]}))};
+    return {nextPageToken:page.nextPageToken,members:page.documents.map(({path,data})=>({
+      uid:path.split('/').at(-1),roles:data.roles||[],...(data.accountCode?{accountCode:data.accountCode}:{})
+    }))};
   }
   if(path==='/market/staff/roles'&&request.method==='POST') {
     const body=await staffBody(request);
-    const uid=body?.uid,roles=body?.roles;
-    if(typeof uid!=='string'||!/^[\w-]{1,128}$/.test(uid)||uid===staffOwnerUid||!Array.isArray(roles)||
+    const identifier=body?.uid,roles=body?.roles;
+    if(typeof identifier!=='string'||!staffIdentifier.test(identifier)||!Array.isArray(roles)||
        roles.length>staffRoles.length||!roles.every(role=>staffRoles.includes(role))||new Set(roles).size!==roles.length)staffError('Conta ou cargos inválidos.',400);
+    const accountCode=identifier.toUpperCase();
+    const byCode=accountCode.startsWith('ZS-');
+    if(byCode&&!accountCodePattern.test(accountCode))staffError('Confira o código copiado no painel.',400);
+    const uid=byCode?(await db.get('accountCodeClaims/'+accountCode)).data?.uid:identifier;
+    if(!uid)staffError('Código da conta não encontrado. Confira o código copiado no painel.',404);
+    if(!staffIdentifier.test(uid)||uid===staffOwnerUid)staffError('Conta ou cargos inválidos.',400);
     const previous=await db.get('staffAccess/'+uid);
     const log=await db.get('staffAudit/'+crypto.randomUUID());
     const updatedAtMs=Date.now();
     await db.commit([
-      {doc:previous,patch:{roles,updatedAtMs}},
+      {doc:previous,patch:{roles,updatedAtMs,...(byCode?{accountCode}:{})}},
       {doc:log,patch:{actorUid:user.uid,targetUid:uid,previousRoles:previous.data?.roles||[],roles,updatedAtMs}}
     ]);
     return {saved:true};
@@ -1511,6 +1544,7 @@ async function marketHandle(request,env,dependencies={}) {
     if(path==='/market/identity/submit'&&request.method==='POST'&&user.emailVerified)await rate(env,'identity:submit',40,86400000);
     if(path.startsWith('/market/identity/'))return reply(await manualIdentity(db,user,env,request,path));
     if(path.startsWith('/market/staff/'))return reply(await staffOperations(db,user,request,path,env));
+    if(path==='/market/account-code'&&request.method==='POST')return reply(await getOrCreateAccountCode(db,user.uid));
     if(path==='/market/account-data'&&request.method==='GET')return reply(await accountData(db,env,user,'read'));
     const readMember=dependencies.readMember||maxReadMember;
     if(path==='/market/wallet'&&request.method==='GET') return reply(await marketWallet(db,user,env,await readMember(env.MAX_DB,user.uid)));
@@ -1564,6 +1598,7 @@ async function marketHandle(request,env,dependencies={}) {
   } catch(error) {
     const unavailable=path.startsWith('/market/identity/')?'Verificação de identidade temporariamente indisponível.':
       path==='/market/account-data/cep'?'A consulta de CEP está indisponível. Preencha o endereço manualmente.':
+      path==='/market/account-code'?'Código da conta temporariamente indisponível.':
       path.startsWith('/market/account-data')?'Dados da conta temporariamente indisponíveis.':
       path.startsWith('/market/staff/')?'Central da equipe temporariamente indisponível.':'O serviço financeiro está temporariamente indisponível.';
     return reply({error:error.status&&error.status<500?error.message:unavailable},error.status||503);
