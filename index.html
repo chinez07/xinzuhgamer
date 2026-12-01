@@ -481,9 +481,9 @@ img { max-width: 100%; display: block; }
 .category-card:hover .category-img img {
   transform: scale(1.08);
 }
-.home-page .category-img.category-cover-full { background: #10151d; }
-.home-page .category-img.category-cover-full img { object-fit: contain; transform: none; }
-.category-img.category-cover-full::after { display: none; }
+.home-page .category-img.category-cover-art img { transform: none; }
+.home-page .category-img.category-cover-bottom img { object-position: center bottom; }
+.category-img.category-cover-art::after { display: none; }
 .category-img::after {
   content: '';
   position: absolute;
@@ -1191,7 +1191,7 @@ body.exp-bg h1, body.exp-bg h2, body.exp-bg h3 {
           <h3>Fortnite</h3>
         </a>
         <a href="anuncios.html?cat=freefire" class="category-card">
-          <div class="category-img category-cover-full">
+          <div class="category-img category-cover-art category-cover-bottom">
             <img src="/assets/categorias/freefire-capa.jpg" alt="" loading="lazy" decoding="async">
           </div>
           <h3>Free Fire</h3>
@@ -1221,7 +1221,7 @@ body.exp-bg h1, body.exp-bg h2, body.exp-bg h3 {
           <h3>CS2</h3>
         </a>
         <a href="anuncios.html?cat=premium" class="category-card">
-          <div class="category-img category-cover-full">
+          <div class="category-img category-cover-art">
             <img src="/assets/categorias/assinaturas-capa.jpg" alt="" loading="lazy" decoding="async">
           </div>
           <h3>Assinaturas</h3>
