@@ -48,7 +48,7 @@ const identity=(db,user,route,body,config=env)=>
 const staff=(db,user,route,body)=>call((db,user,request,path)=>staffOperations(db,user,request,path,env),db,user,'staff',route,body);
 
 test('Account codes remain unique under concurrent creation and work for owner-only role assignments',async()=>{
-  const db=dataStore({'profiles/seller':{displayName:'Loja Azul',email:'privado@example.test'},
+  const db=dataStore({'profiles/seller':{displayName:'Loja Azul',photo:'https://i.ibb.co/avatar.png',email:'privado@example.test'},
     'identityVerifications/seller':{status:'in_review',reason:'parecer privado'}});
   const write=db.commit;
   db.commit=async changes=>{
@@ -67,7 +67,8 @@ test('Account codes remain unique under concurrent creation and work for owner-o
   const grant={uid:first.code.toLowerCase(),roles:['support']};
   await assert.rejects(staff(db,seller,'roles/lookup',{uid:grant.uid}),{status:403});
   assert.deepEqual(await staff(db,owner,'roles/lookup',{uid:grant.uid}),
-    {name:'Loja Azul',identityStatus:'in_review',ownerAccount:false,roles:[]});
+    {profileUid:seller.uid,accountCode:first.code,photo:'https://i.ibb.co/avatar.png',
+      name:'Loja Azul',identityStatus:'in_review',ownerAccount:false,roles:[]});
   await assert.rejects(staff(db,owner,'roles/lookup',{uid:'unknown'}),{status:404});
   await assert.rejects(staff(db,seller,'roles',grant),{status:403});
   await assert.rejects(staff(db,owner,'roles',{...grant,uid:'ZS-ABC'}),{status:400});

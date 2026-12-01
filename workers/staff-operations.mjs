@@ -212,7 +212,9 @@ export async function staffOperations(db,user,request,path,env={}) {
     }
     const name=[profile?.displayName,profile?.name].find(value=>typeof value==='string'&&value.trim());
     const identityStatus=['approved','in_review','rejected','expired'].includes(identity?.status)?identity.status:'not_started';
-    return {name:name?.trim().slice(0,100)||'',identityStatus,ownerAccount:uid===staffOwnerUid,
+    const photo=[profile?.photo,profile?.photoURL,profile?.avatar].find(value=>typeof value==='string'&&value.trim());
+    return {profileUid:uid,accountCode:accountCode||access?.accountCode||'',photo:photo?.slice(0,2048)||'',
+      name:name?.trim().slice(0,100)||'',identityStatus,ownerAccount:uid===staffOwnerUid,
       roles:staffRoles.filter(role=>Array.isArray(access?.roles)&&access.roles.includes(role))};
   }
   if(path==='/market/staff/roles'&&request.method==='GET') {

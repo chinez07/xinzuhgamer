@@ -7,7 +7,7 @@
   <title>Central da equipe | ZuhStore</title>
   <link rel="stylesheet" href="/css/community.css?v=graphite-2">
   <link rel="stylesheet" href="/css/info-pages.css">
-  <link rel="stylesheet" href="/css/equipe.css?v=account-lookup-1">
+  <link rel="stylesheet" href="/css/equipe.css?v=account-card-1">
 </head>
 <body>
   <header class="community-header"><div class="shell header-inner"><a href="/">ZuhStore</a><a href="/painel">Painel do Vendedor</a></div></header>
@@ -34,9 +34,18 @@
             <button id="staffFindAccount" class="action" type="button">Buscar conta</button>
           </div>
           <p id="staffUidHelp">Peça à pessoa para abrir <a href="/painel#dados">Painel do Vendedor → Meus dados</a> e usar <strong>Copiar código</strong>.</p>
-          <div id="staffAccountResult" role="status">
-            <p id="staffAccountName" hidden></p>
-            <p id="staffAccountStatus"></p>
+          <p id="staffAccountStatus" role="status"></p>
+          <div id="staffAccountResult" class="staff-account-card" aria-label="Conta encontrada" hidden>
+            <div class="staff-account-avatar" aria-hidden="true">
+              <span id="staffAccountInitials"></span><img id="staffAccountPhoto" alt="" referrerpolicy="no-referrer" hidden>
+            </div>
+            <div class="staff-account-details">
+              <strong id="staffAccountName"></strong>
+              <span id="staffAccountCode"></span>
+              <span id="staffAccountBadge" class="staff-account-badge"></span>
+              <p id="staffAccountRestriction" hidden></p>
+            </div>
+            <a id="staffAccountProfile" class="action" target="_blank" rel="noopener noreferrer" hidden>Ver perfil</a>
           </div>
           <fieldset id="staffRolesFields" disabled>
             <legend>Cargos</legend>
@@ -102,6 +111,6 @@
   <script src="/js/ad-catalog.js?v=moderation-queue-3"></script>
   <script src="/js/image-review-admin.js?v=owner-1"></script>
   <script src="/js/owner-panel.js?v=1"></script>
-  <script src="/js/equipe.js?v=account-lookup-2"></script>
+  <script src="/js/equipe.js?v=account-card-1"></script>
 </body>
 </html>

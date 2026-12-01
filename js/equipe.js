@@ -12,6 +12,10 @@
   const saveRoles = el('staffSaveRoles');
   let roleTarget, roleLookupTimer, roleLookupRevision = 0;
   let roleSaving = false;
+  const accountCard = el('staffAccountResult');
+  const accountPhoto = el('staffAccountPhoto');
+  const accountProfile = el('staffAccountProfile');
+  accountPhoto.onerror = () => {accountPhoto.hidden = true;};
 
   async function api(path, body, group = 'staff') {
     const user = firebase.auth().currentUser;
@@ -89,11 +93,48 @@
     clearTimeout(roleLookupTimer);
     roleTarget = undefined;
     roleLookupRevision++;
-    el('staffAccountName').hidden = true;
-    el('staffAccountName').textContent = '';
+    accountCard.hidden = true;
+    accountPhoto.hidden = true;
+    accountPhoto.removeAttribute('src');
+    accountProfile.hidden = true;
+    accountProfile.removeAttribute('href');
     el('staffAccountStatus').textContent = '';
     for (const role of Object.keys(roleNames)) roleForm.elements[role].checked = false;
     updateRoleControls();
+  }
+
+  function showRoleAccount(account, identifier) {
+    const name = account.name || 'Sem nome de usuário';
+    const labels = {approved:'Identidade aprovada',in_review:'Identidade em análise',
+      rejected:'Identidade não aprovada',expired:'Verificação expirada',not_started:'Identidade não verificada'};
+    const approved = account.identityStatus === 'approved';
+    el('staffAccountName').textContent = name;
+    el('staffAccountCode').textContent = account.accountCode || identifier;
+    el('staffAccountBadge').textContent = labels[account.identityStatus];
+    el('staffAccountBadge').dataset.approved = String(approved);
+    const restriction = el('staffAccountRestriction');
+    restriction.textContent = account.ownerAccount ? 'Os cargos do proprietário são fixos.' :
+      approved ? '' : 'A conta precisa de aprovação para receber cargos.';
+    restriction.hidden = !restriction.textContent;
+    el('staffAccountInitials').textContent = account.name ?
+      account.name.split(/\s+/).slice(0,2).map(word => Array.from(word)[0]).join('').toLocaleUpperCase('pt-BR') : '?';
+    if (account.photo) {
+      try {
+        const photo = new URL(account.photo,location.origin);
+        const trusted = photo.origin === location.origin || photo.origin === 'https://i.ibb.co' ||
+          (photo.protocol === 'https:' && /^lh[0-9]+\.googleusercontent\.com$/.test(photo.host));
+        if (trusted && !photo.username && !photo.password) {
+          accountPhoto.src = photo.href;
+          accountPhoto.hidden = false;
+        }
+      } catch {}
+    }
+    if (account.profileUid) {
+      accountProfile.href = '/perfil?' + new URLSearchParams({uid:account.profileUid});
+      accountProfile.hidden = false;
+    }
+    accountCard.hidden = false;
+    el('staffAccountStatus').textContent = 'Conta encontrada.';
   }
 
   async function findRoleAccount() {
@@ -107,13 +148,7 @@
       const account = await api('roles/lookup',{uid});
       if (!current()) return;
       roleTarget = {...account,uid};
-      el('staffAccountName').textContent = account.name || 'Sem nome de usuário';
-      el('staffAccountName').hidden = false;
-      const labels = {approved:'Identidade aprovada',in_review:'Identidade em análise',
-        rejected:'Identidade não aprovada',expired:'Verificação expirada',not_started:'Identidade não verificada'};
-      const restriction = account.ownerAccount ? 'Os cargos do proprietário são fixos' :
-        account.identityStatus === 'approved' ? '' : 'A conta precisa de aprovação para receber cargos';
-      el('staffAccountStatus').textContent = [labels[account.identityStatus],restriction].filter(Boolean).join('. ') + '.';
+      showRoleAccount(account,uid);
       for (const role of Object.keys(roleNames)) roleForm.elements[role].checked = account.roles.includes(role);
       updateRoleControls();
     } catch (error) {
