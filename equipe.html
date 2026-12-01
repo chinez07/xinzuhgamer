@@ -7,15 +7,22 @@
   <title>Central da equipe | ZuhStore</title>
   <link rel="stylesheet" href="/css/community.css?v=graphite-2">
   <link rel="stylesheet" href="/css/info-pages.css">
-  <link rel="stylesheet" href="/css/equipe.css">
+  <link rel="stylesheet" href="/css/equipe.css?v=areas-1">
 </head>
 <body>
-  <header class="community-header"><div class="shell header-inner"><a href="/">ZuhStore</a><strong>Central da equipe</strong></div></header>
+  <header class="community-header"><div class="shell header-inner"><a href="/">ZuhStore</a><a href="/painel">Painel do Vendedor</a></div></header>
   <main class="shell info-main staff">
     <h1>Central da equipe</h1>
     <p id="staffStatus" role="status">Consultando acesso…</p>
     <a id="staffLogin" class="action" href="/login?redirect=%2Fequipe" hidden>Entrar</a>
     <div id="staffTools" hidden>
+      <nav id="staffNavigation" class="staff-navigation" aria-label="Áreas da equipe">
+        <button type="button" data-staff-area="roles" aria-controls="staffRoles" hidden>Acessos da equipe</button>
+        <button type="button" data-staff-area="support" aria-controls="staffSupport" hidden>Suporte</button>
+        <button type="button" data-staff-area="moderation" aria-controls="staffModeration" hidden>Moderação de anúncios</button>
+        <button type="button" data-staff-area="identity" aria-controls="staffIdentity" hidden>Verificação de identidade</button>
+      </nav>
+      <div class="staff-area-content">
       <section id="staffRoles" class="info-card" hidden>
         <h2>Acessos da equipe</h2>
         <form id="staffRoleForm">
@@ -24,12 +31,14 @@
           <p id="staffUidHelp">Peça à pessoa para abrir <a href="/painel#dados">Painel do Vendedor → Meus dados</a> e usar <strong>Copiar UID</strong>.</p>
           <fieldset>
             <legend>Cargos</legend>
-            <label><input name="support" type="checkbox"> Suporte</label>
-            <label><input name="moderation" type="checkbox"> Moderação de anúncios</label>
+            <label class="staff-role-option"><input name="support" type="checkbox"><span><strong>Suporte</strong><small>Consulta solicitações de atendimento.</small></span></label>
+            <label class="staff-role-option"><input name="moderation" type="checkbox"><span><strong>Moderação de anúncios</strong><small>Aprova ou reprova anúncios na fila de revisão.</small></span></label>
+            <label class="staff-role-option" id="staffIdentityRole" hidden><input name="identity" type="checkbox" disabled><span><strong>Verificação de identidade</strong><small>Abre documentos e selfies de vendedores e registra a decisão.</small></span></label>
           </fieldset>
           <button class="action" type="submit">Salvar acessos</button>
-          <p>Para revogar todos os acessos, deixe os dois cargos desmarcados.</p>
+          <p>Para revogar todos os acessos, deixe todos os cargos desmarcados.</p>
         </form>
+        <h3>Contas da equipe</h3>
         <div id="staffMembers"></div>
         <button id="staffMoreMembers" class="action" type="button" hidden>Carregar mais contas</button>
         <a href="/admin">Painel do proprietário</a>
@@ -46,15 +55,17 @@
       </section>
       <section id="staffIdentity" class="info-card" hidden>
         <h2>Verificação de identidade</h2>
+        <p>Revise as fotos pela Central. A abertura das imagens e a decisão ficam registradas.</p>
         <button id="staffRefreshIdentity" class="action" type="button">Atualizar fila</button>
         <div id="staffIdentityQueue"></div>
       </section>
+      </div>
     </div>
   </main>
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
   <script src="/js/firebase-auth.js?v=mensagens-1"></script>
-  <script src="/js/equipe.js?v=mensagens-1"></script>
+  <script src="/js/equipe.js?v=areas-1"></script>
 </body>
 </html>

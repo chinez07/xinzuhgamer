@@ -3,7 +3,7 @@
   const node = (tag, text) => Object.assign(document.createElement(tag), {textContent:text});
   const status = el('staffStatus');
   const roleForm = el('staffRoleForm');
-  const roleNames = {support:'Suporte',moderation:'Moderação'};
+  const roleNames = {support:'Suporte',moderation:'Moderação de anúncios',identity:'Verificação de identidade'};
   let revision = 0;
 
   async function api(path, body, group = 'staff') {
@@ -75,7 +75,7 @@
     const button = event.submitter;
     button.disabled = true;
     try {
-      await api('roles',{uid:el('staffUid').value.trim(),roles:Object.keys(roleNames).filter(role => roleForm.elements[role].checked)});
+      await api('roles',{uid:el('staffUid').value.trim(),roles:Object.keys(roleNames).filter(role => roleForm.elements[role].checked && !roleForm.elements[role].disabled)});
       if (version !== revision) return;
       roleForm.reset();
       status.textContent = 'Acessos atualizados.';
@@ -237,28 +237,59 @@
     }
   }
   el('staffRefreshIdentity').onclick = loadIdentityQueue;
+
+  const areas = [...document.querySelectorAll('[data-staff-area]')];
+  const loadArea = {roles:loadMembers,support:loadTickets,moderation:loadAds,identity:loadIdentityQueue};
+  const loadedAreas = new Set();
+  let activeArea;
+
+  function selectArea(area) {
+    if (area?.hidden) return;
+    if (activeArea === 'identity' && area?.dataset.staffArea !== 'identity') {
+      identityRevision++;
+      el('staffIdentityQueue').replaceChildren();
+      loadedAreas.delete('identity');
+    }
+    activeArea = area?.dataset.staffArea;
+    for (const button of areas) {
+      const selected = button === area;
+      el(button.getAttribute('aria-controls')).hidden = !selected;
+      if (selected) button.setAttribute('aria-current','true');
+      else button.removeAttribute('aria-current');
+    }
+    if (activeArea && !loadedAreas.has(activeArea)) {
+      loadedAreas.add(activeArea);
+      loadArea[activeArea]();
+    }
+  }
+
+  areas.forEach(area => {area.onclick = () => selectArea(area);});
   firebase.auth().onAuthStateChanged(async user => {
     const version = ++revision;
     identityRevision++;
     el('staffTools').hidden = true;
     el('staffLogin').hidden = !!user;
+    areas.forEach(area => {area.hidden = true;});
+    selectArea();
+    loadedAreas.clear();
     roleForm.reset();
+    el('staffIdentityRole').hidden = true;
+    roleForm.elements.identity.disabled = true;
     ['staffMembers','staffTickets','staffAds','staffIdentityQueue'].forEach(id => el(id).replaceChildren());
     status.textContent = user ? 'Consultando acesso…' : 'Entre com sua conta da ZuhStore.';
     if (!user) return;
     try {
-      const {owner,support,moderation,identity} = await api('me');
+      const {owner,support,moderation,identity,identityAssignable} = await api('me');
       if (version !== revision) return;
-      status.textContent = owner || support || moderation ? '' : 'Sua conta não tem acesso à central.';
-      el('staffTools').hidden = !(owner || support || moderation);
-      el('staffRoles').hidden = !owner;
-      el('staffSupport').hidden = !support;
-      el('staffModeration').hidden = !moderation;
-      el('staffIdentity').hidden = !identity;
-      if (owner) loadMembers();
-      if (support) loadTickets();
-      if (moderation) loadAds();
-      if (identity) loadIdentityQueue();
+      const canAssignIdentity = owner === true && identityAssignable === true;
+      el('staffIdentityRole').hidden = !canAssignIdentity;
+      roleForm.elements.identity.disabled = !canAssignIdentity;
+      const access = {roles:owner,support,moderation,identity};
+      for (const area of areas) area.hidden = access[area.dataset.staffArea] !== true;
+      const firstArea = areas.find(area => !area.hidden);
+      status.textContent = firstArea ? '' : 'Sua conta não tem acesso à central.';
+      el('staffTools').hidden = !firstArea;
+      selectArea(firstArea);
     } catch (error) {
       if (version === revision) status.textContent = publicErrorMessage(error);
     }
