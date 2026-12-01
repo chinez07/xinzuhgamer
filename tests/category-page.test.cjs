@@ -61,6 +61,7 @@ test('a imagem do cabeçalho acompanha a experiência ou o produto selecionado',
   assert.equal(page.headerArtwork({...defaults,cat:'cs2',product:'Skin'}),'/assets/category-icons/cs2-skins.png');
   assert.equal(page.headerArtwork({...defaults,cat:'premium',product:'Gift card'}),'/assets/product-art/gift-card.webp');
   assert.equal(page.headerArtwork({...defaults,cat:'premium',product:'Assinatura'}),'/assets/product-art/assinaturas.webp');
+  assert.equal(page.headerArtwork({...defaults,cat:'premium',product:'Netflix'}),'/assets/category-icons/premium-netflix.png?v=artes-1');
   assert.equal(page.headerArtwork({...defaults,cat:'outros',product:'Moedas'}),'/assets/product-art/moedas-outros-jogos.webp');
   assert.equal(page.headerArtwork({...defaults,cat:'',product:'desconhecido'}),'');
 });
@@ -82,7 +83,7 @@ test('cada subcategoria tem um arquivo de imagem próprio',()=>{
     const selections=Object.keys(catalog.productGroup(id).labels).map(product=>({product,experience:''}));
     selections.push(...sections.map(experience=>({product:'',experience})));
     for(const selection of selections){
-      const src=page.headerArtwork({...selection,cat:id});
+      const src=page.headerArtwork({...selection,cat:id}).split('?')[0];
       assert.match(src,/\.(png|webp)$/);
       assert.ok(fs.existsSync('.'+src),src);
       assert.ok(!images.has(src),src);

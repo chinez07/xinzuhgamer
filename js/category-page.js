@@ -50,7 +50,9 @@
   };
   function categoryIcon(value, category) {
     var icons=Object.hasOwn(categoryIcons,category)?categoryIcons[category]:null;
-    return icons&&Object.hasOwn(icons,value)?'/assets/category-icons/'+category+'-'+icons[value]+'.png':'';
+    if(!icons||!Object.hasOwn(icons,value))return '';
+    var version=category==='premium'&&value!=='Outras assinaturas'&&value!=='Outros'?'?v=artes-1':'';
+    return '/assets/category-icons/'+category+'-'+icons[value]+'.png'+version;
   }
   function selectedExperience(current) {
     return current.cat==='roblox'&&current.product!=='Robux'?current.experience:'';
