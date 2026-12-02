@@ -17,7 +17,7 @@ window.IMGBB_API_KEY = ''; // não usar chave no cliente
   try {
     if (document.querySelector('script[src*="brand.js"]')) return;
     var s = document.createElement('script');
-    s.src = 'js/brand.js';
+    s.src = '/js/brand.js?v=z-coroado-1';
     s.async = true;
     (document.head || document.documentElement).appendChild(s);
   } catch (e) {}

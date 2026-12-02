@@ -67,7 +67,7 @@
   try {
     if (!document.querySelector('script[src*="brand.js"]')) {
       var sb = document.createElement('script');
-      sb.src = 'js/brand.js';
+      sb.src = '/js/brand.js?v=z-coroado-1';
       (document.head || document.documentElement).appendChild(sb);
     }
   } catch (eb) {}

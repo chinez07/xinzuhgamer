@@ -1,10 +1,10 @@
 /**
- * Logo + favicon Bloxzuh (B com coroa) — v3 com imagens locais desde o HTML
+ * Aplica o emblema e os ícones da ZuhStore aos componentes de marca.
  */
 (function () {
-  var LOGO = 'assets/bloxzuh-logo.png';
-  var LOGO_HD = 'assets/bloxzuh-logo-hd.png';
-  var FAVICON = 'assets/bloxzuh-favicon.png';
+  var LOGO = '/assets/zuhstore-logo.png';
+  var TOUCH_ICON = '/assets/zuhstore-touch-icon.png';
+  var FAVICON = '/assets/zuhstore-favicon.png';
 
   (function injectBrandCss() {
     if (document.getElementById('bz-brand-css')) return;
@@ -24,7 +24,7 @@
       [
         { rel: 'icon', type: 'image/png', href: FAVICON, sizes: '32x32' },
         { rel: 'shortcut icon', href: FAVICON },
-        { rel: 'apple-touch-icon', href: LOGO_HD }
+        { rel: 'apple-touch-icon', href: TOUCH_ICON, sizes: '180x180' }
       ].forEach(function (cfg) {
         var el = document.querySelector('link[rel="' + cfg.rel + '"]');
         if (!el) {

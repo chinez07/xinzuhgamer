@@ -151,10 +151,6 @@ body[data-wide-page] :focus-visible {
   outline-color: var(--zuh-focus);
 }
 
-img:is([src$="/bloxzuh-logo.png"], [src$="/bloxzuh-logo-hd.png"]) {
-  filter: hue-rotate(-44deg);
-}
-
 .home-page .hero-tag span { color: var(--zuh-focus); }
 .home-page .home-roblox { background: linear-gradient(115deg, #30313b, var(--zuh-base)); border-color: var(--zuh-border); }
 .home-page .home-roblox-art::after { background: linear-gradient(90deg, transparent, #25252dcc); }
