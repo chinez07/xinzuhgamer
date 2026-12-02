@@ -4,16 +4,32 @@
   var robloxGameArtwork = {
     '99 Nights in the Forest':'99-nights-in-the-forest',
     'Anime Vanguards':'anime-vanguards',
+    'Arsenal':'arsenal',
+    'BedWars':'bedwars',
+    'Bee Swarm Simulator':'bee-swarm-simulator',
     'Blue Lock: Rivals':'blue-lock-rivals',
+    'Build A Boat For Treasure':'build-a-boat-for-treasure',
+    'Catalog Avatar Creator':'catalog-avatar-creator',
+    "Dandy's World":'dandys-world',
+    'Dead Rails':'dead-rails',
+    'DOORS':'doors',
+    'Dress to Impress':'dress-to-impress',
+    'Evade':'evade',
     'Fisch':'fisch',
     'Fish It!':'fish-it',
     'Forsaken':'forsaken',
+    'Grand Piece Online':'grand-piece-online',
+    'Greenville':'greenville',
     'Jailbreak':'jailbreak',
+    'Jujutsu Shenanigans':'jujutsu-shenanigans',
+    'King Legacy':'king-legacy',
     'RIVALS':'rivals',
     'Steal a Brainrot':'steal-a-brainrot',
+    'The Strongest Battlegrounds':'the-strongest-battlegrounds',
     'Tower Defense Simulator':'tower-defense-simulator',
     'Volleyball Legends':'volleyball-legends',
-    'Vox Seas':'vox-seas'
+    'Vox Seas':'vox-seas',
+    'Welcome to Bloxburg':'welcome-to-bloxburg'
   };
   var robloxSections = ['Adopt Me','Blade Ball','Blox Fruits','Brookhaven','Grow a Garden','Murder Mystery 2','Pet Simulator',...Object.keys(robloxGameArtwork)];
   var games = {
