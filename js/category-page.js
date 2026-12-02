@@ -53,6 +53,12 @@
     'Blox Fruits':'blox-fruits', 'Grow a Garden':'grow-a-garden', Brookhaven:'brookhaven',
     'Adopt Me':'adopt-me', 'Pet Simulator':'pet-simulator-99', 'Blade Ball':'blade-ball'
   };
+  // Os filtros gerais continuam abrangendo todas as categorias e reutilizam suas artes.
+  var generalProductCategories = {
+    Conta:'roblox', Robux:'roblox', Item:'roblox', 'Serviço':'roblox', Outros:'outros',
+    Diamantes:'freefire', 'Valorant Points':'valorant', 'Riot Points':'lol', 'V-Bucks':'fortnite',
+    Skin:'cs2', 'Cristais Gênesis':'genshin', Moedas:'outros', Assinatura:'premium', 'Gift card':'premium'
+  };
   function categoryIcon(value, category) {
     if(category==='roblox'){
       var gameArtwork=root.BloxzuhAdCatalog?.robloxGameArtwork||{};
@@ -99,6 +105,7 @@
     return illustration?'/assets/product-art/'+illustration+'.svg?v=2':'';
   }
   function selectionArtwork(value, category) {
+    if(!category&&Object.hasOwn(generalProductCategories,value))category=generalProductCategories[value];
     return categoryIcon(value,category)||artworkSource(value,category);
   }
   function headerArtwork(current) {

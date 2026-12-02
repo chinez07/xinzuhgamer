@@ -78,6 +78,17 @@ test('o título usa a subcategoria selecionada e acompanha experiências do Robl
   assert.equal(page.headerTitle({...defaults,cat:'freefire',product:'Diamantes',experience:'Brookhaven'},'Diamantes Free Fire'),'Diamantes Free Fire');
   assert.equal(page.headerArtwork({...defaults,cat:'cs2',product:'Caixas'}),'/assets/category-icons/cs2-caixas.png');
 });
+test('a listagem geral reutiliza as artes dos filtros por categoria',()=>{
+  const products=new Set(Object.values(catalog.games).flatMap(game=>game.products));
+  for(const product of products){
+    const artwork=page.headerArtwork({...defaults,cat:'',product});
+    assert.match(artwork,/\.(png|webp|jpg)(?:\?|$)/);
+    assert.ok(fs.existsSync('.'+artwork.split('?')[0]),artwork);
+  }
+  for(const [product,cat] of [['Robux','roblox'],['Diamantes','freefire'],['Valorant Points','valorant'],['Riot Points','lol'],['V-Bucks','fortnite'],['Skin','cs2']]){
+    assert.equal(page.headerArtwork({...defaults,cat:'',product}),page.headerArtwork({...defaults,cat,product}));
+  }
+});
 test('cada subcategoria tem um arquivo de imagem próprio',()=>{
   const images=new Set();
   for(const {id,sections} of Object.values(catalog.games)){
