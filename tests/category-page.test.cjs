@@ -79,11 +79,18 @@ test('o título usa a subcategoria selecionada e acompanha experiências do Robl
   assert.equal(page.headerArtwork({...defaults,cat:'cs2',product:'Caixas'}),'/assets/category-icons/cs2-caixas.png');
 });
 test('a listagem geral reutiliza as artes dos filtros por categoria',()=>{
-  const products=new Set(Object.values(catalog.games).flatMap(game=>game.products));
-  for(const product of products){
-    const artwork=page.headerArtwork({...defaults,cat:'',product});
+  const options=page.listingProducts('');
+  const products=options.map(option=>option.value);
+  const publicProducts=new Set(Object.values(catalog.games).flatMap(game=>Object.keys(catalog.productGroup(game.id).labels)));
+  assert.equal(products.length,publicProducts.size);
+  assert.deepEqual(new Set(products),publicProducts);
+  assert.ok(!products.includes('Assinatura'));
+  assert.ok(!products.includes('Cristais Gênesis'));
+  for(const option of options){
+    const artwork=page.headerArtwork({...defaults,cat:'',product:option.value});
     assert.match(artwork,/\.(png|webp|jpg)(?:\?|$)/);
     assert.ok(fs.existsSync('.'+artwork.split('?')[0]),artwork);
+    assert.equal(artwork,page.headerArtwork({...defaults,cat:option.category,product:option.value}));
   }
   for(const [product,cat] of [['Robux','roblox'],['Diamantes','freefire'],['Valorant Points','valorant'],['Riot Points','lol'],['V-Bucks','fortnite'],['Skin','cs2']]){
     assert.equal(page.headerArtwork({...defaults,cat:'',product}),page.headerArtwork({...defaults,cat,product}));

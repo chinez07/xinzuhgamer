@@ -109,3 +109,19 @@ test('Pending and rejected listings are never rendered in category results', () 
   vm.runInContext('applyFilters()',sandbox);
   assert.equal(elements.adsList.innerHTML,'[ok]');
 });
+
+test('General filters match public subcategories and preserve older ads in the unfiltered list',()=>{
+  const {sandbox,elements}=context([
+    ad('netflix','prata',{productType:'Assinatura',raw:{section:'Netflix'}}),
+    ad('legacy-genshin','prata',{category:'genshin',productType:'Cristais Gênesis'}),
+    ad('legacy-premium','prata',{productType:'Outros'})
+  ]);
+  for(const [filter,result] of [['Netflix','[netflix]'],['Serviço','[legacy-genshin]']]){
+    elements.fProduct.value=filter;
+    vm.runInContext('applyFilters()',sandbox);
+    assert.equal(elements.adsList.innerHTML,result);
+  }
+  elements.fProduct.value='';
+  vm.runInContext('applyFilters()',sandbox);
+  assert.match(elements.adsList.innerHTML,/\[legacy-premium\]/);
+});

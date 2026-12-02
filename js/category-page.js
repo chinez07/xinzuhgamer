@@ -53,12 +53,28 @@
     'Blox Fruits':'blox-fruits', 'Grow a Garden':'grow-a-garden', Brookhaven:'brookhaven',
     'Adopt Me':'adopt-me', 'Pet Simulator':'pet-simulator-99', 'Blade Ball':'blade-ball'
   };
-  // Os filtros gerais continuam abrangendo todas as categorias e reutilizam suas artes.
-  var generalProductCategories = {
-    Conta:'roblox', Robux:'roblox', Item:'roblox', 'Serviço':'roblox', Outros:'outros',
-    Diamantes:'freefire', 'Valorant Points':'valorant', 'Riot Points':'lol', 'V-Bucks':'fortnite',
-    Skin:'cs2', 'Cristais Gênesis':'genshin', Moedas:'outros', Assinatura:'premium', 'Gift card':'premium'
-  };
+  var generalProducts;
+  function listingProducts(category) {
+    var catalog=root.BloxzuhAdCatalog;
+    function options(id){
+      return Object.entries(catalog.productGroup(id)?.labels||{}).map(function(pair){
+        return {value:pair[0],label:pair[1],category:id};
+      });
+    }
+    if(category)return options(category);
+    if(!generalProducts){
+      var sharedLabels={Conta:'Contas','Serviço':'Serviços'};
+      var byValue=new Map();
+      Object.values(catalog.games).forEach(function(game){
+        options(game.id).forEach(function(option){
+          if(!byValue.has(option.value))byValue.set(option.value,option);
+          else if(Object.hasOwn(sharedLabels,option.value))byValue.get(option.value).label=sharedLabels[option.value];
+        });
+      });
+      generalProducts=byValue;
+    }
+    return Array.from(generalProducts.values());
+  }
   function categoryIcon(value, category) {
     if(category==='roblox'){
       var gameArtwork=root.BloxzuhAdCatalog?.robloxGameArtwork||{};
@@ -105,14 +121,15 @@
     return illustration?'/assets/product-art/'+illustration+'.svg?v=2':'';
   }
   function selectionArtwork(value, category) {
-    if(!category&&Object.hasOwn(generalProductCategories,value))category=generalProductCategories[value];
+    if(!category&&value){listingProducts('');category=generalProducts.get(value)?.category||'';}
     return categoryIcon(value,category)||artworkSource(value,category);
   }
   function headerArtwork(current) {
     var image=info(current.cat).image;
     return selectionArtwork(selectedExperience(current),current.cat)||selectionArtwork(current.product,current.cat)||(image?'/assets/categorias/'+image:'');
   }
-  var api={info:info,filterParams:filterParams,headerTitle:headerTitle,headerArtwork:headerArtwork,categoryIcon:categoryIcon};
+  var api={info:info,filterParams:filterParams,headerTitle:headerTitle,headerArtwork:headerArtwork,categoryIcon:categoryIcon,
+    listingProducts:listingProducts};
   if(typeof module==='object'&&module.exports)module.exports=api;
   if(!root.document)return;
   var document=root.document,$=function(id){return document.getElementById(id);},apply=function(){},initialized=false;

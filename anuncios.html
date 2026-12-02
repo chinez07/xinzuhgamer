@@ -118,7 +118,7 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
   <script src="js/favs.js"></script>
   <script src="/js/background-settings.js?v=2"></script>
   <script src="/js/experimental.js?v=logo-sem-flash-1"></script>
-  <script src="/js/category-page.js?v=artes-listagem-1"></script>
+  <script src="/js/category-page.js?v=catalogo-publico-1"></script>
   <script>
   (function () {
     document.documentElement.setAttribute('data-mode', 'dark');
@@ -161,11 +161,11 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
     }
 
     function categoryFilters() {
-      var cat=document.getElementById('fCat').value,game=Object.keys(BloxzuhAdCatalog.games).find(function(g){return BloxzuhAdCatalog.get(g).id===cat;});
+      var cat=document.getElementById('fCat').value;
       var product=document.getElementById('fProduct'),experience=document.getElementById('fExperience');
-      var productLabels=BloxzuhAdCatalog.productGroup(cat)?.labels;
       function fill(select,values,labels){select.replaceChildren();[''].concat(values).forEach(function(value){var option=document.createElement('option');option.value=value;option.textContent=(labels&&labels[value])||value||'Todos';select.append(option);});}
-      fill(product,productLabels?Object.keys(productLabels):game?BloxzuhAdCatalog.get(game).products:[...new Set(Object.values(BloxzuhAdCatalog.games).flatMap(function(g){return g.products;}))],productLabels);
+      var products=BloxzuhCategoryUI.listingProducts(cat);
+      fill(product,products.map(function(option){return option.value;}),Object.fromEntries(products.map(function(option){return [option.value,option.label];})));
       var sections=BloxzuhAdCatalog.get('Roblox').sections;
       fill(experience,sections,Object.fromEntries(sections.map(function(value){return [value,BloxzuhAdCatalog.robloxExperienceLabel(value)];})));document.getElementById('fExperienceLabel').hidden=cat!=='roblox';
     }
@@ -184,7 +184,7 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
       var list = adsData.filter(function (ad) {
         var status=(ad.raw&&ad.raw.status)||ad.status||'ativo';if(status!=='ativo'&&status!=='active')return false;
         if (cat && String(ad.category || '').toLowerCase() !== cat) return false;
-        if(product&&BloxzuhAdCatalog.productFilter(cat,ad.productType,(ad.raw||{}).section)!==product)return false;
+        if(product&&BloxzuhAdCatalog.productFilter(ad.category,ad.productType,ad.raw?.section)!==product)return false;
         if(cat==='roblox'&&!BloxzuhAdCatalog.matchesRobloxExperience(ad.raw||{},experience))return false;
         var p = Number(ad.price) || 0;
         if (p < min || p > max) return false;
