@@ -1,0 +1,121 @@
+.zuh-search-field {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1px solid var(--zuh-search-border, #425d73);
+  border-radius: var(--zuh-search-radius, 12px);
+  background: #24252c;
+  color: #d5d8e1;
+  box-shadow: inset 0 0 0 4px #18191d;
+}
+
+.zuh-search-field:hover,
+.zuh-search-field:focus-within,
+.zuh-header-search[aria-expanded="true"] {
+  border-color: var(--zuh-focus, #54bfff);
+}
+
+.zuh-search-field > :is(input[type="search"], input[type="text"], input:not([type])) {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  padding: 10px 0;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  outline: 0;
+  font: inherit;
+  font-size: 15px;
+  color: #f3f4f6;
+  color-scheme: dark;
+}
+
+.zuh-search-field > input::placeholder {
+  color: #c5c8d1;
+  opacity: 1;
+}
+
+.zuh-search-icon {
+  position: relative;
+  display: block;
+  flex: 0 0 18px;
+  height: 18px;
+  color: #a7adbb;
+}
+
+.zuh-search-icon::before,
+.zuh-search-icon::after {
+  position: absolute;
+  content: "";
+}
+
+.zuh-search-icon::before {
+  top: 1px;
+  left: 1px;
+  width: 9px;
+  height: 9px;
+  box-sizing: content-box;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+}
+
+.zuh-search-icon::after {
+  top: 11px;
+  left: 12px;
+  width: 7px;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+  transform: rotate(45deg);
+  transform-origin: left center;
+}
+
+button.zuh-header-search {
+  --zuh-search-radius: 10px;
+  flex: 0 1 255px;
+  min-width: 40px;
+  min-height: 42px;
+  padding-inline: 11px;
+  font: 14px/1.2 system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.zuh-header-search-label {
+  flex: 1;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.zuh-header-search kbd {
+  padding: 3px 6px;
+  border: 1px solid #41444d;
+  border-radius: 5px;
+  background: #18191d;
+  color: inherit;
+  font: 12px/1.2 system-ui, sans-serif;
+}
+
+@media (max-width: 760px) {
+  button.zuh-header-search {
+    flex: 0 0 40px;
+    justify-content: center;
+    min-height: 40px;
+    padding-inline: 0;
+  }
+
+  .zuh-header-search-label,
+  .zuh-header-search kbd {
+    display: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .zuh-search-field > :is(input[type="search"], input[type="text"], input:not([type])) {
+    font-size: 16px;
+  }
+}

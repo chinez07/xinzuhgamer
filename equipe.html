@@ -7,9 +7,11 @@
   <title>Central da equipe | ZuhStore</title>
   <link rel="stylesheet" href="/css/community.css?v=graphite-2">
   <link rel="stylesheet" href="/css/info-pages.css">
-  <link rel="stylesheet" href="/css/equipe.css?v=account-card-1">
+  <link rel="stylesheet" href="/css/equipe.css?v=busca-global-1">
 <link rel="stylesheet" href="/css/storefront-spacing.css?v=feedback-1">
   <link rel="icon" href="/assets/zuhstore-favicon.png" type="image/png">
+  <link rel="stylesheet" href="/css/search-fields.css?v=1">
+  <script defer src="/js/search-overlay.js?v=busca-global-1"></script>
 </head>
 <body>
   <header class="community-header"><div class="shell header-inner"><a class="community-logo" href="/"><img src="/assets/zuhstore-logo.png" alt="" width="40" height="40">ZuhStore</a><a href="/painel">Painel do Vendedor</a></div></header>
@@ -32,7 +34,7 @@
         <form id="staffRoleForm">
           <label for="staffUid">Código da conta ou UID</label>
           <div class="staff-account-search">
-            <input id="staffUid" required maxlength="128" pattern="[A-Za-z0-9_\-]{1,128}" autocomplete="off" spellcheck="false" aria-describedby="staffUidHelp">
+            <div class="zuh-search-field"><span class="zuh-search-icon" aria-hidden="true"></span><input id="staffUid" required maxlength="128" pattern="[A-Za-z0-9_\-]{1,128}" autocomplete="off" spellcheck="false" aria-describedby="staffUidHelp"></div>
             <button id="staffFindAccount" class="action" type="button">Buscar conta</button>
           </div>
           <p id="staffUidHelp">Peça à pessoa para abrir <a href="/painel#dados">Painel do Vendedor → Meus dados</a> e usar <strong>Copiar código</strong>.</p>
@@ -72,7 +74,7 @@
         </nav>
         <div class="owner-toolbar">
           <label for="ownerSearch" id="ownerSearchLabel">Pesquisar pedidos</label>
-          <input id="ownerSearch" type="search" autocomplete="off">
+          <div class="zuh-search-field"><span class="zuh-search-icon" aria-hidden="true"></span><input id="ownerSearch" type="search" autocomplete="off"></div>
           <button id="ownerRefresh" class="action" type="button">Atualizar lista</button>
         </div>
         <p id="ownerListStatus" role="status"></p>
@@ -108,7 +110,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
-  <script src="/js/firebase-auth.js?v=z-coroado-1"></script>
+  <script src="/js/firebase-config.js?v=1"></script><script src="/js/firebase-auth.js?v=busca-global-1"></script>
   <script src="/js/content-policy.js?v=moderation-queue-3"></script>
   <script src="/js/ad-catalog.js?v=moderation-queue-3"></script>
   <script src="/js/image-review-admin.js?v=owner-1"></script>

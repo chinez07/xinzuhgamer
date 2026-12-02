@@ -37,7 +37,7 @@
 .staff-role-option input { margin-top: 5px; }
 .staff-role-option small { display: block; color: var(--muted); }
 .staff-account-search { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.staff-account-search input { flex: 1 1 220px; min-width: 0; }
+.staff-account-search .zuh-search-field { flex: 1 1 220px; min-width: 0; }
 .staff-account-card:not([hidden]) {
   display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
   padding: 14px; border: 1px solid var(--line); border-radius: 12px;

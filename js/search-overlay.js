@@ -1,5 +1,5 @@
 /**
- * Overlay de busca Bloxzuh (estilo GGMAX)
+ * Busca pública da ZuhStore
  * Anúncios · Usuários · Categorias — mínimo 3 letras
  */
 (function () {
@@ -18,7 +18,9 @@
   var adsCache = null;
   var profilesCache = null;
   var debounceT = null, searchVersion = 0, previousFocus = null, restoringFocus = false, searchAnchor = null;
-  var searchStylesReady;
+  var searchStylesReady, searchDataReady;
+  var searchLabel = 'Buscar anúncios, usuários e categorias';
+  var searchTriggerSelector = '#homeSearch, #btnOpenSearch, [data-open-search]';
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -31,7 +33,7 @@
       searchStylesReady = new Promise(function (resolve) {
         var style = document.createElement('link');
         style.rel = 'stylesheet';
-        style.href = '/css/search-overlay.css?v=graphite-2';
+        style.href = '/css/search-overlay.css?v=busca-global-1';
         style.onload = function () { resolve(true); };
         style.onerror = function () {
           style.remove();
@@ -48,11 +50,11 @@
     if (document.getElementById('bzSearchOverlay')) return;
     var el = document.createElement('dialog');
     el.id = 'bzSearchOverlay';
-    el.setAttribute('aria-label','Buscar anúncios, usuários e categorias');
+    el.setAttribute('aria-label',searchLabel);
     el.innerHTML =
       '<div class="bz-search-panel">' +
-        '<div class="bz-search-bar">' +
-          '<i class="fas fa-search"></i>' +
+        '<div class="bz-search-bar zuh-search-field">' +
+          '<span class="zuh-search-icon" aria-hidden="true"></span>' +
           '<input type="search" id="bzSearchInput" aria-label="Buscar anúncios, usuários e categorias" placeholder="Anúncio, usuário ou categoria" autocomplete="off" enterkeyhint="search">' +
           '<button type="button" class="bz-search-close" id="bzSearchClose" aria-label="Fechar busca">Esc</button>' +
         '</div>' +
@@ -67,7 +69,7 @@
     document.body.appendChild(el);
 
     el.addEventListener('cancel',function(event){event.preventDefault();closeSearch();});
-    document.addEventListener('pointerdown',function(event){if(el.open&&!el.contains(event.target)&&!event.target.closest('#homeSearch,#btnOpenSearch,[data-open-search]'))closeSearch(false);},true);
+    document.addEventListener('pointerdown',function(event){if(el.open&&!el.contains(event.target)&&!event.target.closest(searchTriggerSelector))closeSearch(false);},true);
     document.addEventListener('keydown',function(event){if(el.open&&event.key==='Escape'){event.preventDefault();closeSearch();}});
     window.addEventListener('resize',positionSearch);
     window.addEventListener('scroll',positionSearch,{passive:true});
@@ -84,25 +86,31 @@
   function positionSearch(force) {
     var overlay=document.getElementById('bzSearchOverlay');if(!overlay||(!overlay.open&&force!==true))return;
     var box=searchAnchor&&searchAnchor.getBoundingClientRect(),width,left,top;
-    var anchored=!!box&&box.top>=60&&box.bottom<window.innerHeight-100;
+    var anchored=!!box&&searchAnchor.classList.contains('search-box')&&box.top>=60&&box.bottom<window.innerHeight-100;
+    var headerAnchored=!!box&&searchAnchor.classList.contains('zuh-header-search')&&box.bottom>0&&box.top>=0;
     overlay.classList.toggle('bz-search-anchored',anchored);
     if(searchAnchor)searchAnchor.classList.toggle('home-search-replaced',anchored);
     if(anchored){
       width=box.width;left=box.left;top=box.top;
       overlay.style.setProperty('--bz-search-bar-height',box.height+'px');
+    }else if(headerAnchored){
+      width=Math.min(540,window.innerWidth-20);
+      left=Math.max(10,Math.min(box.left,window.innerWidth-width-10));
+      top=box.bottom+8;
     }else{width=Math.min(720,window.innerWidth-20);left=(window.innerWidth-width)/2;top=80;}
     overlay.style.position='fixed';overlay.style.width=width+'px';overlay.style.left=left+'px';overlay.style.top=top+'px';
     overlay.style.setProperty('--bz-search-space',Math.max(180,window.innerHeight-top-12)+'px');
   }
 
-  async function openSearch(prefill) {
+  async function openSearch(prefill, anchor) {
     if(restoringFocus)return;
     if (!await loadSearchStyles()) return;
     ensureOverlay();
     var ov = document.getElementById('bzSearchOverlay');
     if(ov.open)return;
-    previousFocus=document.activeElement;
-    var home=document.getElementById('homeSearch');searchAnchor=home&&home.closest('.search-box');
+    previousFocus=anchor?.matches('[data-open-search]') ? anchor : document.activeElement;
+    searchAnchor=anchor || null;
+    if(searchAnchor?.matches('[data-open-search]'))searchAnchor.setAttribute('aria-expanded','true');
     positionSearch(true);ov.show();
     var inp = document.getElementById('bzSearchInput');
     if (typeof prefill==='string') inp.value = prefill;
@@ -117,6 +125,7 @@
     restoringFocus=true;
     if (ov && ov.open) ov.close();
     if(searchAnchor)searchAnchor.classList.remove('home-search-replaced');
+    if(searchAnchor?.matches('[data-open-search]'))searchAnchor.setAttribute('aria-expanded','false');
     if(restoreFocus!==false && previousFocus && previousFocus.isConnected)previousFocus.focus({preventScroll:true});
     restoringFocus=false;
   }
@@ -151,19 +160,55 @@
     }
     try {
       if (typeof fsGetPublicAds === 'function') {
-        adsCache = await fsGetPublicAds(80);
-        return adsCache;
+        adsCache = await fsGetPublicAds(80, {throwOnError:true});
+      } else {
+        var db = await ensurePublicSearchData();
+        var snapshot = await db.collection('ads').where('status', '==', 'ativo').limit(80).get();
+        adsCache = snapshot.docs.map(function (doc) {
+          var data = doc.data();
+          return {
+            id: doc.id, title: data.title, price: data.price, cover: data.cover,
+            seller: data.sellerName, sellerUid: data.sellerUid, sellerPhoto: data.sellerPhoto,
+            categoryLabel: data.gameName || data.subcategory || data.category,
+            visibility: data.visibility
+          };
+        });
       }
+      return adsCache;
     } catch (e) {}
-    adsCache = [];
-    return adsCache;
+    return [];
   }
 
-  async function loadProfiles() {
+  function loadScript(src) {
+    return new Promise(function (resolve, reject) {
+      var script = document.createElement('script');
+      script.src = src;
+      script.onload = resolve;
+      script.onerror = function () { script.remove(); reject(new Error('Não foi possível carregar a busca.')); };
+      document.head.append(script);
+    });
+  }
+
+  function ensurePublicSearchData() {
+    if (!searchDataReady) {
+      searchDataReady = (async function () {
+        var sdk = 'https://www.gstatic.com/firebasejs/10.7.1/';
+        if (!window.firebase) await loadScript(sdk + 'firebase-app-compat.js');
+        if (!window.firebase.firestore) await loadScript(sdk + 'firebase-firestore-compat.js');
+        if (!window.firebase.apps.length) {
+          if (!window.ZuhFirebaseConfig) await loadScript('/js/firebase-config.js?v=1');
+          window.firebase.initializeApp(window.ZuhFirebaseConfig);
+        }
+        return window.firebase.firestore();
+      })().catch(function (error) { searchDataReady = null; throw error; });
+    }
+    return searchDataReady;
+  }
+
+  async function loadProfiles(ads) {
     if (profilesCache) return profilesCache;
     var map = {};
     try {
-      var ads = await loadAds();
       ads.forEach(function (a) {
         var uid = a.sellerUid || (a.raw && a.raw.sellerUid) || '';
         if (!uid) return;
@@ -177,14 +222,12 @@
       });
     } catch (e) {}
     try {
-      if (firebase.firestore) {
-        var response=await fetch('https://bloxzuh-pix.hskkaj48.workers.dev/market/public-profiles');
-        if(!response.ok)throw Error('Busca de perfis indisponível.');
-        (await response.json()).profiles.forEach(function(p){var name=p.displayName||p.name||'';if(name)map[p.uid]={uid:p.uid,name:name,photo:p.photo||p.photoURL||''};});
-      }
+      var response=await fetch('https://bloxzuh-pix.hskkaj48.workers.dev/market/public-profiles');
+      if(!response.ok)throw Error('Busca de perfis indisponível.');
+      (await response.json()).profiles.forEach(function(p){var name=p.displayName||p.name||'';if(name)map[p.uid]={uid:p.uid,name:name,photo:p.photo||p.photoURL||''};});
+      profilesCache = Object.values(map);
     } catch (e) {}
-    profilesCache = Object.keys(map).map(function (k) { return map[k]; });
-    return profilesCache;
+    return profilesCache || Object.values(map);
   }
 
   function visOf(ad) {
@@ -197,7 +240,7 @@
     var body = document.getElementById('bzSearchBody');
     try {
       var ads = await loadAds();
-      var users = await loadProfiles();
+      var users = await loadProfiles(ads);
       if(version!==searchVersion||!document.getElementById('bzSearchOverlay').open)return;
 
       var catHits = CATS.filter(function (c) {
@@ -278,16 +321,43 @@
     }
   }
 
+  function addHeaderSearch() {
+    var logo = document.querySelector('.header-content > a.logo, .top > a.logo, .community-header .header-inner > .community-logo, .order-top > .order-logo');
+    if (!logo) return null;
+    var button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'zuh-header-search zuh-search-field';
+    button.setAttribute('data-open-search', '');
+    button.setAttribute('aria-label', searchLabel);
+    button.setAttribute('aria-haspopup', 'dialog');
+    button.setAttribute('aria-expanded', 'false');
+    button.setAttribute('aria-keyshortcuts', '/');
+    button.innerHTML = '<span class="zuh-search-icon" aria-hidden="true"></span><span class="zuh-header-search-label">Buscar na ZuhStore</span><kbd aria-hidden="true">/</kbd>';
+    logo.after(button);
+    return button;
+  }
+
   function wireTriggers() {
-    // botão da lupa no header
+    var home = document.getElementById('homeSearch');
+    var homeAnchor = home?.closest('.search-box');
+    var header = home ? null : addHeaderSearch();
     document.querySelectorAll('.header-icon-btn[title="Buscar"], #btnOpenSearch, [data-open-search]').forEach(function (btn) {
       btn.addEventListener('click', function (e) {
         e.preventDefault();
-        openSearch();
+        if (document.getElementById('bzSearchOverlay')?.open) closeSearch();
+        else openSearch('', btn);
       });
     });
-    // campo da home
-    var home = document.getElementById('homeSearch');
+    if (home || header) {
+      document.addEventListener('keydown', function (event) {
+        if (event.key !== '/' || event.defaultPrevented || event.repeat || event.isComposing ||
+            event.altKey || event.ctrlKey || event.metaKey ||
+            event.target.closest?.('input, textarea, select, [contenteditable], [role="textbox"]') ||
+            document.querySelector('dialog[open]')) return;
+        event.preventDefault();
+        openSearch(home?.value || '', homeAnchor || header);
+      });
+    }
     if (home) {
       loadSearchStyles();
       var suggestions = ['Buscar Roblox', 'Buscar Free Fire', 'Buscar Valorant', 'Buscar contas e itens'];
@@ -300,20 +370,12 @@
         suggestionIndex = (suggestionIndex + 1) % suggestions.length;
         home.animate?.([{opacity: .4, transform: 'translateY(3px)'}, {opacity: 1, transform: 'translateY(0)'}], {duration: 230, easing: 'ease-out'});
       }, 3200);
-      document.addEventListener('keydown', function (event) {
-        if (event.key !== '/' || event.defaultPrevented || event.repeat || event.isComposing ||
-            event.altKey || event.ctrlKey || event.metaKey ||
-            event.target.closest?.('input, textarea, select, [contenteditable], [role="textbox"]') ||
-            document.querySelector('dialog[open]')) return;
-        event.preventDefault();
-        openSearch(home.value || '');
-      });
       home.addEventListener('focus', function () {
         if(restoringFocus)return;
-        openSearch(home.value || '');
+        openSearch(home.value || '', homeAnchor);
       });
       home.addEventListener('click', function () {
-        openSearch(home.value || '');
+        openSearch(home.value || '', homeAnchor);
       });
     }
   }

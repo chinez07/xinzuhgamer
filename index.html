@@ -1045,13 +1045,15 @@ body.exp-bg h1, body.exp-bg h2, body.exp-bg h3 {
   <link rel="icon" type="image/png" href="/assets/zuhstore-favicon.png">
   <link rel="stylesheet" href="css/brand.css">
   <link rel="stylesheet" href="css/home.css?v=graphite-1">
-  <link rel="stylesheet" href="/css/home-refresh.css?v=faixa-jogos-1">
-  <link rel="preload" href="/css/search-overlay.css?v=graphite-2" as="style">
+  <link rel="stylesheet" href="/css/home-refresh.css?v=busca-global-1">
+  <link rel="preload" href="/css/search-overlay.css?v=busca-global-1" as="style">
   <link rel="stylesheet" href="/css/cart.css?v=graphite-2">
   <link rel="stylesheet" href="/css/notification-panel.css?v=3">
 <link rel="stylesheet" href="/css/review-reputation.css?v=graphite-2">
 <script src="/js/review-reputation.js?v=2"></script>
 <link rel="stylesheet" href="/css/storefront-spacing.css?v=feedback-1">
+  <link rel="stylesheet" href="/css/search-fields.css?v=1">
+  <script defer src="/js/search-overlay.js?v=busca-global-1"></script>
 </head>
 <body class="home-page" data-wide-page="index">
   <!-- Header -->
@@ -1066,8 +1068,8 @@ body.exp-bg h1, body.exp-bg h2, body.exp-bg h3 {
         <details class="home-category-menu" id="homeCategoryMenu">
           <summary><i class="fas fa-th-large" aria-hidden="true"></i><span>Categorias</span><span class="home-category-chevron" aria-hidden="true">⌄</span></summary>
           <div class="home-category-panel">
-            <label class="home-category-filter">
-              <i class="fas fa-search" aria-hidden="true"></i>
+            <label class="home-category-filter zuh-search-field">
+              <span class="zuh-search-icon" aria-hidden="true"></span>
               <input type="search" placeholder="Buscar categorias" aria-label="Buscar categorias" autocomplete="off" id="homeCategoryFilter">
             </label>
             <div class="home-category-grid" id="homeCategoryGrid">
@@ -1324,11 +1326,10 @@ body.exp-bg h1, body.exp-bg h2, body.exp-bg h3 {
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
-  <script src="js/firebase-auth.js?v=z-coroado-1"></script>
+  <script src="/js/firebase-config.js?v=1"></script><script src="/js/firebase-auth.js?v=busca-global-1"></script>
   <script src="js/max-client.js?v=crown-shine-1"></script>
 <script src="js/content-policy.js?v=moderation-queue-3"></script><script src="js/ad-catalog.js?v=moderation-queue-3"></script><script src="js/ad-moderation.js?v=moderation-queue-3"></script><script src="js/firestore-db.js?v=privacy-chat-1"></script>
   <script src="/js/staff-access-link.js?v=3"></script>
-  <script src="/js/search-overlay.js?v=capas-1"></script>
   <script src="js/photos.js?v=graphite-2"></script>
   <script src="js/favs.js"></script>
   <script src="/js/background-settings.js?v=2"></script>

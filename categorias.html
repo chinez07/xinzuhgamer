@@ -58,12 +58,7 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
     }
     .hero h1 { font-size: 1.75rem; margin-bottom: 8px; }
     .hero p { color: var(--muted); font-size: 0.95rem; max-width: 420px; margin: 0 auto; line-height: 1.45; }
-    .search-wrap { max-width: 420px; margin: 20px auto 28px; position: relative; }
-    .search-wrap i { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--muted); }
-    .search-wrap input {
-      width: 100%; padding: 12px 14px 12px 40px; border-radius: 12px;
-      border: 1px solid var(--border); background: var(--card); color: var(--text); font-size: 0.95rem;
-    }
+    .search-wrap { max-width: 420px; margin: 20px auto 28px; }
     .grid {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
@@ -118,6 +113,8 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
   <link rel="icon" type="image/png" href="/assets/zuhstore-favicon.png">
   <link rel="stylesheet" href="css/brand.css">
 <link rel="stylesheet" href="/css/storefront-spacing.css?v=feedback-1">
+  <link rel="stylesheet" href="/css/search-fields.css?v=1">
+  <script defer src="/js/search-overlay.js?v=busca-global-1"></script>
 </head>
 <body data-wide-page="categorias">
   <div class="top">
@@ -138,9 +135,9 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
       <h1>Categorias</h1>
       <p>Explore diversas categorias e encontre tudo o que precisa para comprar ou vender de forma rápida e segura.</p>
     </div>
-    <div class="search-wrap">
-      <i class="fas fa-filter"></i>
-      <input type="search" id="catFilter" placeholder="Digite aqui para filtrar" autocomplete="off">
+    <div class="search-wrap zuh-search-field">
+      <span class="zuh-search-icon" aria-hidden="true"></span>
+      <input type="search" id="catFilter" aria-label="Buscar categorias" placeholder="Buscar categorias" autocomplete="off">
     </div>
     <div class="grid" id="catGrid"></div>
   </div>

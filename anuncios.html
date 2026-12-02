@@ -53,7 +53,9 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
   <link rel="preload" as="image" href="/assets/zuhstore-logo.png" fetchpriority="high">
   <link rel="icon" type="image/png" href="/assets/zuhstore-favicon.png">
   <link rel="stylesheet" href="css/brand.css">
-<style>[hidden]{display:none!important}.filters{flex-wrap:wrap}</style><link rel="stylesheet" href="/css/category-page.css?v=atalhos-deslizaveis-1"><link rel="stylesheet" href="/css/storefront-spacing.css?v=feedback-1">
+<style>[hidden]{display:none!important}.filters{flex-wrap:wrap}</style><link rel="stylesheet" href="/css/category-page.css?v=busca-global-1"><link rel="stylesheet" href="/css/storefront-spacing.css?v=feedback-1">
+  <link rel="stylesheet" href="/css/search-fields.css?v=1">
+  <script defer src="/js/search-overlay.js?v=busca-global-1"></script>
 </head>
 <body class="category-page" data-wide-page="anuncios">
   <header class="header">
@@ -83,12 +85,12 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
           <option value="premium">Assinaturas</option><option value="outros">Outros jogos</option>
         </select>
         <section class="sidebar-group"><h3>O que você procura?</h3><select id="fProduct" aria-label="Produto" hidden><option value="">Todos</option></select><div id="categoryProducts" class="category-options"></div></section>
-        <section class="sidebar-group" id="fExperienceLabel" hidden><h3>Jogos no Roblox</h3><input type="search" id="experienceSearch" aria-label="Filtrar jogos do Roblox" placeholder="Encontrar jogo…"><select id="fExperience" aria-label="Jogo no Roblox" hidden><option value="">Todos</option></select><div id="categoryExperiences" class="category-options experience-options"></div><p id="experienceEmpty" class="filter-hint" hidden>Nenhum jogo com esse nome. Veja “Outros jogos”.</p></section>
+        <section class="sidebar-group" id="fExperienceLabel" hidden><h3>Jogos no Roblox</h3><div class="zuh-search-field"><span class="zuh-search-icon" aria-hidden="true"></span><input type="search" id="experienceSearch" aria-label="Filtrar jogos do Roblox" placeholder="Encontrar jogo…"></div><select id="fExperience" aria-label="Jogo no Roblox" hidden><option value="">Todos</option></select><div id="categoryExperiences" class="category-options experience-options"></div><p id="experienceEmpty" class="filter-hint" hidden>Nenhum jogo com esse nome. Veja “Outros jogos”.</p></section>
         <details class="sidebar-advanced"><summary>Faixa de preço</summary><div class="price-fields"><label for="fMin">Mínimo (R$)<input id="fMin" type="number" min="0" step="0.01" placeholder="0,00"></label><label for="fMax">Máximo (R$)<input id="fMax" type="number" min="0" step="0.01" placeholder="Sem limite"></label></div></details>
         <a class="category-help" href="/ajuda">Precisa de ajuda para comprar? ↗</a>
       </aside></div>
       <section class="listing-results" aria-labelledby="listingHeading">
-        <div class="listing-tools"><label class="listing-search"><span aria-hidden="true">⌕</span><input id="fSearch" type="search" maxlength="120" aria-label="Buscar nesta categoria" placeholder="Buscar nesta categoria…"></label><button id="openListingFilters" type="button" class="listing-filter-button" aria-haspopup="dialog" aria-controls="listingFilterDialog">Filtros</button><label class="listing-sort" for="fSort"><span>Ordenar por</span><select id="fSort">
+        <div class="listing-tools"><label class="listing-search zuh-search-field"><span class="zuh-search-icon" aria-hidden="true"></span><input id="fSearch" type="search" maxlength="120" aria-label="Buscar nesta categoria" placeholder="Buscar nesta categoria…"></label><button id="openListingFilters" type="button" class="listing-filter-button" aria-haspopup="dialog" aria-controls="listingFilterDialog">Filtros</button><label class="listing-sort" for="fSort"><span>Ordenar por</span><select id="fSort">
           <option value="rel">Relevância</option>
           <option value="price_asc">Menor preço</option>
           <option value="price_desc">Maior preço</option>
@@ -111,7 +113,7 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
-  <script src="js/firebase-auth.js?v=z-coroado-1"></script>
+  <script src="/js/firebase-config.js?v=1"></script><script src="/js/firebase-auth.js?v=busca-global-1"></script>
   <script src="js/max-client.js?v=crown-shine-1"></script>
   <script src="js/content-policy.js?v=moderation-queue-3"></script><script src="js/ad-catalog.js?v=jogos-roblox-2"></script><script src="js/ad-moderation.js?v=moderation-queue-3"></script><script src="js/firestore-db.js?v=listagem-reconexao-1"></script>
   <script src="js/photos.js?v=graphite-2"></script>
