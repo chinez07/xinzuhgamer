@@ -4,7 +4,7 @@
 
 R$ 45 por 30 dias, renovação manual. Inclui nome da loja e coroa de assinante, capa, vitrine em `loja.html?uid=...`, horários de atendimento e mensagem de ausência. Não altera as taxas de visibilidade dos anúncios, a liberação de saldo ou os níveis. Foto e biografia básicas continuam gratuitas.
 
-O GIF fornecido está preservado em `assets/clube-max.gif`. A identidade MAX usa roxo/preto/branco. A coroa mostra “Assinante Clube Max” por hover, foco ou clique. Ela é exibida somente após consultar uma assinatura ativa no servidor.
+A página Plano MAX usa o emblema `assets/clube-max-emblema-neon.png` com um reflexo animado em CSS. A coroa mostra “Assinante Clube Max” por hover, foco ou clique. Ela é exibida somente após consultar uma assinatura ativa no servidor.
 
 ## Backend
 

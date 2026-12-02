@@ -9,7 +9,34 @@
 
 .benefit i.fa-crown,.max-membership-crown{color:#fbbf24}.benefit i.fa-crown{background:#fbbf2422}
 
+.max-art {
+  position: relative;
+  max-width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  box-shadow: none;
+}
+.max-art img {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 0 18px #258dff40);
+}
+
 @media (prefers-reduced-motion: no-preference) {
+  @supports ((mask-image: url("../assets/clube-max-emblema-neon.png")) or (-webkit-mask-image: url("../assets/clube-max-emblema-neon.png"))) {
+    .max-art::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: linear-gradient(115deg, transparent 41%, #ffda8055 47%, #fffcefdf 50%, #9fe8ff66 53%, transparent 59%) 100% 50% / 280% 100% no-repeat;
+      -webkit-mask: url("../assets/clube-max-emblema-neon.png") center / contain no-repeat;
+      mask: url("../assets/clube-max-emblema-neon.png") center / contain no-repeat;
+      mix-blend-mode: screen;
+      animation: max-crown-shine 4s linear infinite;
+    }
+  }
   @supports (background-clip: text) {
     .fa-crown::before {
       background-image: linear-gradient(115deg, currentColor 41%, #fff1b0 48%, #fff 50%, #fff1b0 52%, currentColor 59%);
