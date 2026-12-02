@@ -5,7 +5,7 @@ import {homeTrends,trendCategory} from './home-trends.mjs';
 import {manualIdentity,manualIdentityRequestLimit} from './manual-identity.mjs';
 import {accountData,accountLookupCep} from './account-data.mjs';
 import {getOrCreateAccountCode} from './account-code.mjs';
-import {chatSystemEvent,closeChatMediation,publicStaffRoles,staffOperations} from './staff-operations.mjs';
+import {chatSystemEvent,closeChatMediation,mediationNotifications,publicStaffRoles,staffOperations} from './staff-operations.mjs';
 import '../js/order-report-policy.js';
 const MARKET_RELEASE = 10*86400000;
 function marketAccountNotice(ad) {
@@ -482,8 +482,10 @@ export async function marketHelp(db,user,input) {
     const changes=[{doc:ticket,patch:{userId:user.uid,userName:user.name,orderId:orderDoc?.path.split('/').at(-1)||'',sellerUid:order?.sellerUid||'',buyerUid:order?.buyerUid||'',reason,status:'aberto',createdAtMs:now,...(order&&input.chatReviewNotice===1?{chatReviewNotice:1}:{})}}];
     if(orderDoc){
       const actor=user.uid===order.buyerUid?'pelo comprador':'pelo vendedor';
+      const eventId='SOpen'+id;
       changes.push({doc:orderDoc,patch:{supportOpenId:id,supportMediationStatus:'aberto',supportOpenedBy:user.uid,updatedAtMs:now}},
-        await chatSystemEvent(db,orderDoc,'SOpen'+id,'Um pedido de mediação foi aberto '+actor+'. Acompanhe este chat e envie por aqui as informações que ajudam a esclarecer o caso.\n\nMotivo da solicitação\n'+reason,now,'mediation'));
+        await chatSystemEvent(db,orderDoc,eventId,'Um pedido de mediação foi aberto '+actor+'. Acompanhe este chat e envie por aqui as informações que ajudam a esclarecer o caso.\n\nMotivo da solicitação\n'+reason,now,'mediation'),
+        ...mediationNotifications(orderDoc,eventId,'Mediação aberta',now));
     }
     if(wallet)changes.push({doc:wallet,patch:{supportHoldTickets:[...new Set([...(wallet.data?.supportHoldTickets||[]),id])]}});
     await db.commit(changes);return {ok:true,id};
@@ -510,7 +512,11 @@ export async function marketResolveHelp(db,user,input) {
       if(order.data?.supportOpenId===input.ticketId){
         const now=Date.now();
         changes.push({doc:order,patch:{supportOpenId:'',supportMediationStatus:'resolvido',updatedAtMs:now}});
-        if(ticket.data.status==='aberto')changes.push(await chatSystemEvent(db,order,'SClose'+input.ticketId,'A ZuhStore concluiu a análise do pedido de mediação.',now));
+        if(ticket.data.status==='aberto'){
+          const eventId='SClose'+input.ticketId;
+          changes.push(await chatSystemEvent(db,order,eventId,'A ZuhStore concluiu a análise do pedido de mediação.',now),
+            ...mediationNotifications(order,eventId,'Mediação concluída',now));
+        }
       }
       if(order.data?.sellerUid){const wallet=await db.get('financialWallets/'+marketId(order.data.sellerUid));if(wallet.data)changes.push({doc:wallet,patch:{supportHoldTickets:(wallet.data.supportHoldTickets||[]).filter(id=>id!==input.ticketId)}});}
     }

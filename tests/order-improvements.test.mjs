@@ -37,6 +37,22 @@ test('New order reports record the chat review notice from the report form',asyn
   assert.equal(db.rows.get('supportTickets/'+ticket.id).chatReviewNotice,1);
 });
 
+test('Mediation sends private notifications to both parties once per transition',async()=>{
+  const db=memory(),reason='Motivo privado que só deve aparecer no chat do pedido.';
+  const opened=await marketHelp(db,buyer,{orderId:'BZ1',reason});
+  await marketHelp(db,buyer,{orderId:'BZ1',reason});
+  const resolve={ticketId:opened.id,resolution:'Conferência concluída com os participantes.',releaseHold:true};
+  await marketResolveHelp(db,admin,resolve);
+  await marketResolveHelp(db,admin,resolve);
+  const notices=[...db.rows].filter(([path])=>path.startsWith('notifications/')).map(([,entry])=>entry);
+  assert.deepEqual(notices.map(({userId,title})=>[userId,title]),[
+    ['buyer','Mediação aberta'],['seller','Mediação aberta'],
+    ['buyer','Mediação concluída'],['seller','Mediação concluída']
+  ]);
+  assert.ok(notices.every(entry=>entry.type==='mediacao'&&entry.link==='/pedido?id=BZ1'&&!entry.read));
+  assert.ok(!JSON.stringify(notices).includes(reason));
+});
+
 test('The opener can cancel mediation and the chat records the correct participant',async()=>{
   for(const [opener,other,label] of [[buyer,seller,'comprador'],[seller,buyer,'vendedor']]){
     const db=memory();

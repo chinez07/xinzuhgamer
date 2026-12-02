@@ -258,19 +258,24 @@ function setupNotifBell() {
   var filters = Array.from(panel.querySelectorAll('[data-notif-filter]'));
   var status = document.getElementById('notifPreviewStatus');
   var list = document.getElementById('notifPreviewList');
-  var groups = { anuncio: ['anuncio', 'pergunta', 'resposta'], venda: ['venda', 'compra'] };
-  var selected = 'todos';
+  var groups = { anuncio: ['anuncio', 'pergunta', 'resposta'], mediacao: ['mediacao'], venda: ['venda', 'compra'] };
+  var categories = Object.keys(groups);
+  var selected = new Set(categories);
   var account;
   var items = [];
   var state = 'loading';
   var request = 0;
 
   function render() {
+    var allSelected = selected.size === categories.length;
     var entries = state === 'ready' ? items.filter(function (item) {
-      return selected === 'todos' || groups[selected].includes(item.type);
+      return allSelected || categories.some(function (key) {
+        return selected.has(key) && groups[key].includes(item.type);
+      });
     }).slice(0, 12) : [];
     filters.forEach(function (button) {
-      button.setAttribute('aria-pressed', String(button.dataset.notifFilter === selected));
+      var key = button.dataset.notifFilter;
+      button.setAttribute('aria-pressed', String(key === 'todos' ? allSelected : selected.has(key)));
     });
     list.replaceChildren();
     list.hidden = entries.length === 0;
@@ -280,7 +285,7 @@ function setupNotifBell() {
         loading: 'Carregando notificações…',
         guest: 'Entre na sua conta para ver suas notificações.',
         error: 'Não foi possível carregar as notificações. Feche e abra o painel para tentar novamente.',
-        ready: selected === 'todos' ? 'Nenhuma notificação por aqui.' : 'Nenhuma notificação neste filtro.'
+        ready: selected.size === 0 ? 'Selecione um tipo de notificação.' : allSelected ? 'Nenhuma notificação por aqui.' : 'Nenhuma notificação nos filtros selecionados.'
       };
       status.textContent = messages[state];
       if (state === 'guest') {
@@ -360,7 +365,10 @@ function setupNotifBell() {
   closeButton.addEventListener('click', function () { close(true); });
   filters.forEach(function (button) {
     button.addEventListener('click', function () {
-      selected = button.dataset.notifFilter;
+      var key = button.dataset.notifFilter;
+      if (key === 'todos') selected = new Set(selected.size === categories.length ? [] : categories);
+      else if (selected.has(key)) selected.delete(key);
+      else selected.add(key);
       render();
     });
   });

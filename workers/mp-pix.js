@@ -1049,13 +1049,26 @@ async function chatSystemEvent(db,orderDoc,id,text,now,tone='system') {
   return {doc,patch:{kind:'system',tone,text,createdAtMs:now}};
 }
 
+function mediationNotifications(orderDoc,eventId,title,now) {
+  const {buyerUid,sellerUid}=orderDoc.data;
+  const recipients=[...new Set([buyerUid,sellerUid].filter(Boolean))];
+  const orderId=orderDoc.path.split('/').at(-1);
+  return recipients.map((userId,index)=>({
+    doc:{path:`notifications/M${eventId}-${index}`,version:null},
+    patch:{userId,type:'mediacao',title,body:'Acompanhe o caso na conversa do pedido.',
+      link:'/pedido?id='+encodeURIComponent(orderId),read:false,createdAtMs:now}
+  }));
+}
+
 async function closeChatMediation(db,ticket,orderDoc,action,actor) {
   const now=Date.now(),status=action==='finish'?'encerrado':'cancelado';
   const text=action==='finish'?'A moderação encerrou a mediação.':
     'O pedido de mediação foi cancelado '+actor+'.';
-  const message=await chatSystemEvent(db,orderDoc,'SClose'+ticket.path.split('/').at(-1),text,now);
+  const eventId='SClose'+ticket.path.split('/').at(-1);
+  const message=await chatSystemEvent(db,orderDoc,eventId,text,now);
+  const notices=mediationNotifications(orderDoc,eventId,action==='finish'?'Mediação encerrada':'Mediação cancelada',now);
   await db.commit([{doc:ticket,patch:{status,mediationClosedAtMs:now}},
-    {doc:orderDoc,patch:{supportMediationStatus:status,updatedAtMs:now}},message]);
+    {doc:orderDoc,patch:{supportMediationStatus:status,updatedAtMs:now}},message,...notices]);
   return {ok:true};
 }
 
@@ -1718,8 +1731,10 @@ async function marketHelp(db,user,input) {
     const changes=[{doc:ticket,patch:{userId:user.uid,userName:user.name,orderId:orderDoc?.path.split('/').at(-1)||'',sellerUid:order?.sellerUid||'',buyerUid:order?.buyerUid||'',reason,status:'aberto',createdAtMs:now,...(order&&input.chatReviewNotice===1?{chatReviewNotice:1}:{})}}];
     if(orderDoc){
       const actor=user.uid===order.buyerUid?'pelo comprador':'pelo vendedor';
+      const eventId='SOpen'+id;
       changes.push({doc:orderDoc,patch:{supportOpenId:id,supportMediationStatus:'aberto',supportOpenedBy:user.uid,updatedAtMs:now}},
-        await chatSystemEvent(db,orderDoc,'SOpen'+id,'Um pedido de mediação foi aberto '+actor+'. Acompanhe este chat e envie por aqui as informações que ajudam a esclarecer o caso.\n\nMotivo da solicitação\n'+reason,now,'mediation'));
+        await chatSystemEvent(db,orderDoc,eventId,'Um pedido de mediação foi aberto '+actor+'. Acompanhe este chat e envie por aqui as informações que ajudam a esclarecer o caso.\n\nMotivo da solicitação\n'+reason,now,'mediation'),
+        ...mediationNotifications(orderDoc,eventId,'Mediação aberta',now));
     }
     if(wallet)changes.push({doc:wallet,patch:{supportHoldTickets:[...new Set([...(wallet.data?.supportHoldTickets||[]),id])]}});
     await db.commit(changes);return {ok:true,id};
@@ -1746,7 +1761,11 @@ async function marketResolveHelp(db,user,input) {
       if(order.data?.supportOpenId===input.ticketId){
         const now=Date.now();
         changes.push({doc:order,patch:{supportOpenId:'',supportMediationStatus:'resolvido',updatedAtMs:now}});
-        if(ticket.data.status==='aberto')changes.push(await chatSystemEvent(db,order,'SClose'+input.ticketId,'A ZuhStore concluiu a análise do pedido de mediação.',now));
+        if(ticket.data.status==='aberto'){
+          const eventId='SClose'+input.ticketId;
+          changes.push(await chatSystemEvent(db,order,eventId,'A ZuhStore concluiu a análise do pedido de mediação.',now),
+            ...mediationNotifications(order,eventId,'Mediação concluída',now));
+        }
       }
       if(order.data?.sellerUid){const wallet=await db.get('financialWallets/'+marketId(order.data.sellerUid));if(wallet.data)changes.push({doc:wallet,patch:{supportHoldTickets:(wallet.data.supportHoldTickets||[]).filter(id=>id!==input.ticketId)}});}
     }

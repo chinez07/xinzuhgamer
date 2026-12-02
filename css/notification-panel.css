@@ -38,9 +38,29 @@
 }
 
 .notif-close { width: 36px; height: 36px; }
-.notif-filters button { padding: 7px 11px; font-size: 13px; font-weight: 650; }
+.notif-filters button { position: relative; width: 42px; height: 40px; font-size: 16px; }
 .notif-close:hover, .notif-filters button:hover { background: #ffffff12; }
 .notif-filters button[aria-pressed="true"] { border-color: #e7a94e55; background: #e7a94e1c; color: #ffd08e; }
+.notif-filters button span {
+  position: absolute;
+  z-index: 1;
+  top: calc(100% + 5px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: #17171c;
+  color: #f3f4f6;
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+  pointer-events: none;
+  visibility: hidden;
+}
+@media (hover: hover) {
+  .notif-filters button:hover span { visibility: visible; }
+}
+.notif-filters button:focus-visible span { visibility: visible; }
 
 .notif-preview { min-height: 0; max-height: 295px; overflow: auto; overscroll-behavior: contain; }
 .notif-preview-status { margin: 0; padding: 32px 18px; text-align: center; color: #c7cad7; font-size: 14px; }

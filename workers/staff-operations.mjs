@@ -55,13 +55,26 @@ export async function chatSystemEvent(db,orderDoc,id,text,now,tone='system') {
   return {doc,patch:{kind:'system',tone,text,createdAtMs:now}};
 }
 
+export function mediationNotifications(orderDoc,eventId,title,now) {
+  const {buyerUid,sellerUid}=orderDoc.data;
+  const recipients=[...new Set([buyerUid,sellerUid].filter(Boolean))];
+  const orderId=orderDoc.path.split('/').at(-1);
+  return recipients.map((userId,index)=>({
+    doc:{path:`notifications/M${eventId}-${index}`,version:null},
+    patch:{userId,type:'mediacao',title,body:'Acompanhe o caso na conversa do pedido.',
+      link:'/pedido?id='+encodeURIComponent(orderId),read:false,createdAtMs:now}
+  }));
+}
+
 export async function closeChatMediation(db,ticket,orderDoc,action,actor) {
   const now=Date.now(),status=action==='finish'?'encerrado':'cancelado';
   const text=action==='finish'?'A moderação encerrou a mediação.':
     'O pedido de mediação foi cancelado '+actor+'.';
-  const message=await chatSystemEvent(db,orderDoc,'SClose'+ticket.path.split('/').at(-1),text,now);
+  const eventId='SClose'+ticket.path.split('/').at(-1);
+  const message=await chatSystemEvent(db,orderDoc,eventId,text,now);
+  const notices=mediationNotifications(orderDoc,eventId,action==='finish'?'Mediação encerrada':'Mediação cancelada',now);
   await db.commit([{doc:ticket,patch:{status,mediationClosedAtMs:now}},
-    {doc:orderDoc,patch:{supportMediationStatus:status,updatedAtMs:now}},message]);
+    {doc:orderDoc,patch:{supportMediationStatus:status,updatedAtMs:now}},message,...notices]);
   return {ok:true};
 }
 
