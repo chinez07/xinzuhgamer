@@ -99,7 +99,7 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
   <script src="js/firebase-auth.js?v=z-coroado-1"></script>
   <script src="js/max-client.js?v=crown-shine-1"></script>
-  <script src="js/notificacoes.js"></script>
+  <script src="/js/notificacoes.js?v=painel-3"></script>
   <script>
   (function () {
     var filter = 'todos';
@@ -143,11 +143,16 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
       render();
     });
     document.getElementById('btnReadAll').onclick = async function () {
-      await fsMarkAllNotifsRead();
-      cache.forEach(function (n) { n.read = true; });
-        if (typeof updateNotifBadge === 'function') updateNotifBadge();
-        else if (typeof setBadgeCount === 'function') setBadgeCount(0);
-      render();
+      this.disabled = true;
+      try {
+        await fsMarkAllNotifsRead();
+        cache = await fsGetMyNotifications(50);
+        render();
+      } catch (error) {
+        document.getElementById('countLabel').textContent = 'Não foi possível marcar todas como lidas. Tente novamente.';
+      } finally {
+        this.disabled = false;
+      }
     };
     firebase.auth().onAuthStateChanged(async function (user) {
       if (!user) { location.href = 'login.html'; return; }

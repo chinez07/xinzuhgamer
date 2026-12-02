@@ -80,8 +80,8 @@ async function fsGetMyNotifications(limit, reportFailure) {
   if (!u) return getLocalNotifs(null);
   var list = [];
   try {
-    var snap = await firebase.firestore().collection('notifications')
-      .where('userId', '==', u.uid).limit(limit || 50).get();
+    var query = firebase.firestore().collection('notifications').where('userId', '==', u.uid);
+    var snap = await (limit === null ? query : query.limit(limit || 50)).get();
     snap.forEach(function (doc) {
       var d = doc.data();
       list.push({
@@ -100,11 +100,14 @@ async function fsGetMyNotifications(limit, reportFailure) {
   return list;
 }
 
-async function fsMarkNotifRead(id) {
+async function fsMarkNotifRead(id, reportFailure) {
   var u = null;
   try { u = firebase.auth().currentUser; } catch (e) {}
   if (!u || !id) return;
-  try { await firebase.firestore().collection('notifications').doc(id).update({ read: true }); } catch (e) {}
+  var local = getLocalNotifs(u.uid).some(function (n) { return n.id === id; });
+  try { await firebase.firestore().collection('notifications').doc(id).update({ read: true }); } catch (e) {
+    if (reportFailure && !local) throw e;
+  }
   setLocalNotifs(u.uid, getLocalNotifs(u.uid).map(function (n) {
     if (n.id === id) n.read = true; return n;
   }));
@@ -112,10 +115,20 @@ async function fsMarkNotifRead(id) {
 }
 
 async function fsMarkAllNotifsRead() {
-  var list = await fsGetMyNotifications(50);
-  for (var i = 0; i < list.length; i++) {
-    if (!list[i].read) await fsMarkNotifRead(list[i].id);
+  var user = firebase.auth().currentUser;
+  if (!user) return;
+  var localIds = new Set(getLocalNotifs(user.uid).map(function (n) { return n.id; }));
+  var db = firebase.firestore();
+  var snap = await db.collection('notifications').where('userId', '==', user.uid).get();
+  var unread = snap.docs.filter(function (doc) { return doc.data().read !== true; });
+  for (var i = 0; i < unread.length; i += 400) {
+    var batch = db.batch();
+    unread.slice(i, i + 400).forEach(function (doc) { batch.update(doc.ref, { read: true }); });
+    await batch.commit();
   }
+  setLocalNotifs(user.uid, getLocalNotifs(user.uid).map(function (n) {
+    return localIds.has(n.id) ? { ...n, read: true } : n;
+  }));
   updateNotifBadge();
 }
 
@@ -258,6 +271,8 @@ function setupNotifBell() {
   var filters = Array.from(panel.querySelectorAll('[data-notif-filter]'));
   var status = document.getElementById('notifPreviewStatus');
   var list = document.getElementById('notifPreviewList');
+  var markAll = document.getElementById('notifPreviewReadAll');
+  var feedback = document.getElementById('notifPreviewFeedback');
   var groups = { anuncio: ['anuncio', 'pergunta', 'resposta'], mediacao: ['mediacao'], venda: ['venda', 'compra'] };
   var categories = Object.keys(groups);
   var selected = new Set(categories);
@@ -265,14 +280,16 @@ function setupNotifBell() {
   var items = [];
   var state = 'loading';
   var request = 0;
+  var saving = false;
 
   function render() {
     var allSelected = selected.size === categories.length;
     var entries = state === 'ready' ? items.filter(function (item) {
-      return allSelected || categories.some(function (key) {
+      return !item.read && (allSelected || categories.some(function (key) {
         return selected.has(key) && groups[key].includes(item.type);
-      });
+      }));
     }).slice(0, 12) : [];
+    markAll.disabled = saving || state !== 'ready' || !items.some(function (item) { return !item.read; });
     filters.forEach(function (button) {
       var key = button.dataset.notifFilter;
       button.setAttribute('aria-pressed', String(key === 'todos' ? allSelected : selected.has(key)));
@@ -285,7 +302,7 @@ function setupNotifBell() {
         loading: 'Carregando notificações…',
         guest: 'Entre na sua conta para ver suas notificações.',
         error: 'Não foi possível carregar as notificações. Feche e abra o painel para tentar novamente.',
-        ready: selected.size === 0 ? 'Selecione um tipo de notificação.' : allSelected ? 'Nenhuma notificação por aqui.' : 'Nenhuma notificação nos filtros selecionados.'
+        ready: selected.size === 0 ? 'Selecione um tipo de notificação.' : allSelected ? 'Nenhuma notificação pendente.' : 'Nenhuma notificação pendente nos filtros selecionados.'
       };
       status.textContent = messages[state];
       if (state === 'guest') {
@@ -302,7 +319,9 @@ function setupNotifBell() {
       var title = document.createElement('strong');
       var description = document.createElement('span');
       var time = document.createElement('small');
-      link.className = 'notif-preview-item' + (entry.read ? '' : ' unread');
+      var dismiss = document.createElement('button');
+      var icon = document.createElement('i');
+      link.className = 'notif-preview-item unread';
       link.href = notificationPreviewLink(entry.link);
       title.textContent = entry.title || 'Notificação';
       description.textContent = entry.body || '';
@@ -314,7 +333,15 @@ function setupNotifBell() {
         link.classList.remove('unread');
         fsMarkNotifRead(entry.id).catch(function () {});
       });
-      row.append(link);
+      dismiss.type = 'button';
+      dismiss.className = 'notif-dismiss';
+      dismiss.setAttribute('aria-label', 'Remover notificação: ' + title.textContent);
+      dismiss.disabled = saving;
+      icon.className = 'fas fa-xmark';
+      icon.setAttribute('aria-hidden', 'true');
+      dismiss.append(icon);
+      dismiss.addEventListener('click', function () { save(entry); });
+      row.append(link, dismiss);
       list.append(row);
     });
   }
@@ -326,7 +353,7 @@ function setupNotifBell() {
     render();
     if (!account) return;
     try {
-      var notifications = await fsGetMyNotifications(80, true);
+      var notifications = await fsGetMyNotifications(null, true);
       if (current !== request) return;
       items = notifications;
       state = 'ready';
@@ -336,6 +363,31 @@ function setupNotifBell() {
       state = items.length ? 'ready' : 'error';
     }
     render();
+  }
+
+  async function save(entry) {
+    if (saving || !account) return;
+    var uid = account.uid;
+    var hadFocus = panel.contains(document.activeElement);
+    saving = true;
+    feedback.hidden = true;
+    markAll.disabled = true;
+    list.querySelectorAll('button').forEach(function (button) { button.disabled = true; });
+    try {
+      if (entry) await fsMarkNotifRead(entry.id, true);
+      else await fsMarkAllNotifsRead();
+    } catch (error) {
+      if (account?.uid === uid) {
+        feedback.textContent = 'Não foi possível concluir. Tente novamente.';
+        feedback.hidden = false;
+      }
+    } finally {
+      saving = false;
+      if (!panel.hidden && account?.uid === uid) {
+        await load();
+        if (hadFocus && document.activeElement === document.body && !panel.hidden) closeButton.focus();
+      }
+    }
   }
 
   function position() {
@@ -356,6 +408,7 @@ function setupNotifBell() {
   document.body.append(panel);
   btn.addEventListener('click', function () {
     if (!panel.hidden) { close(false); return; }
+    feedback.hidden = true;
     panel.hidden = false;
     btn.setAttribute('aria-expanded', 'true');
     position();
@@ -363,6 +416,7 @@ function setupNotifBell() {
     closeButton.focus();
   });
   closeButton.addEventListener('click', function () { close(true); });
+  markAll.addEventListener('click', function () { save(); });
   filters.forEach(function (button) {
     button.addEventListener('click', function () {
       var key = button.dataset.notifFilter;

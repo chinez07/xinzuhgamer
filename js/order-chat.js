@@ -100,7 +100,8 @@
    }
    if(m.text)bubble.append(element('p',m.text));
    if(m.image&&safeImage(m.image)){const photo=element('img');photo.className='message-photo';photo.src=m.image;photo.alt='Imagem enviada por '+(m.senderName||'participante');photo.loading='lazy';photo.onclick=()=>{$('fullImage').src=m.image;$('imageDialog').showModal();};bubble.append(photo);}
-   let status=m.local?(m.failed?'Falha no envio':'Enviando…'):me?((m.read||Number(m.createdAtMs)<=otherRead)?'Lida':'Enviada'):'';
+   const seenBy=state.order.buyerUid===state.user.uid?'vendedor':'comprador';
+   const status=m.local?(m.failed?'Falha no envio':'Enviando…'):me?((m.read||Number(m.createdAtMs)<=otherRead)?'Visualizada pelo '+seenBy:'Enviada'):'';
    const footer=element('footer'),name=element('span',m.senderName||'Participante');name.setAttribute('data-max-uid',m.senderUid||'');name.setAttribute('data-max-name','');
    const badges=element('span',undefined,'staff-badges');
    window.renderStaffBadges(badges,staffRoles.get(m.senderUid));
