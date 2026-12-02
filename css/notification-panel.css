@@ -1,0 +1,82 @@
+.notif-panel[hidden], .notif-preview [hidden] { display: none; }
+
+.notif-panel {
+  position: fixed;
+  top: var(--notif-top);
+  right: var(--notif-right);
+  z-index: 260;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  width: min(390px, calc(100vw - 24px));
+  max-height: max(0px, calc(100dvh - var(--notif-top) - 12px));
+  overflow: auto;
+  border: 1px solid var(--zuh-border, #393941);
+  border-radius: 16px;
+  background: var(--zuh-panel, #25252d);
+  color: #f3f4f6;
+  box-shadow: 0 16px 46px #0008;
+}
+
+.notif-panel-heading, .notif-filters {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-inline: 16px;
+}
+
+.notif-panel-heading { justify-content: space-between; padding-block: 12px 8px; }
+.notif-panel-heading h2 { margin: 0; font-size: 17px; }
+.notif-filters { padding-bottom: 12px; border-bottom: 1px solid var(--zuh-border, #393941); }
+
+.notif-close, .notif-filters button {
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: #d3d4dd;
+  font: inherit;
+  cursor: pointer;
+}
+
+.notif-close { width: 36px; height: 36px; }
+.notif-filters button { padding: 7px 11px; font-size: 13px; font-weight: 650; }
+.notif-close:hover, .notif-filters button:hover { background: #ffffff12; }
+.notif-filters button[aria-pressed="true"] { border-color: #e7a94e55; background: #e7a94e1c; color: #ffd08e; }
+
+.notif-preview { min-height: 0; max-height: 295px; overflow: auto; overscroll-behavior: contain; }
+.notif-preview-status { margin: 0; padding: 32px 18px; text-align: center; color: #c7cad7; font-size: 14px; }
+.notif-preview-status a { display: block; margin-top: 12px; font-weight: 700; color: #a9dcff; }
+.notif-preview-list { margin: 0; padding: 0; list-style: none; }
+.notif-preview-list li + li { border-top: 1px solid var(--zuh-border, #393941); }
+.notif-preview-item { display: block; padding: 12px 16px; color: inherit; overflow-wrap: anywhere; }
+.notif-preview-item:hover { background: #ffffff0a; }
+.notif-preview-item.unread { box-shadow: inset 3px 0 #ffc463; }
+.notif-preview-item strong, .notif-preview-item small, .notif-preview-item span { display: block; }
+.notif-preview-item strong { font-size: 14px; }
+.notif-preview-item span { font-size: 13px; color: #c7cad7; }
+.notif-preview-item small { margin-top: 4px; font-size: 12px; color: #b4b9c9; }
+
+.notif-panel-link {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 16px;
+  border-top: 1px solid var(--zuh-border, #393941);
+  color: #a9dcff;
+  font-size: 14px;
+  font-weight: 700;
+}
+.notif-panel-link:hover { background: #ffffff0a; }
+.notif-panel :focus-visible { outline: 2px solid #a9dcff; outline-offset: -3px; }
+
+@media (max-width: 600px) {
+  .notif-panel { width: auto; left: 12px; right: 12px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .notif-panel:not([hidden]) { animation: notif-open 150ms ease-out; }
+  @keyframes notif-open {
+    from { opacity: 0; transform: translateY(-4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}

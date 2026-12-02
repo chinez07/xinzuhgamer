@@ -1,4 +1,4 @@
-// Tempo relativo + Notificações Bloxzuh (sem painel flutuante)
+// Tempo relativo e notificações da ZuhStore.
 function timeAgo(ts) {
   if (ts == null || ts === '') return '';
   if (typeof ts === 'string' && /^\d+$/.test(ts)) ts = parseInt(ts, 10);
@@ -74,7 +74,7 @@ async function fsAddNotification(userId, data) {
   addLocalNotif(userId, data);
 }
 
-async function fsGetMyNotifications(limit) {
+async function fsGetMyNotifications(limit, reportFailure) {
   var u = null;
   try { u = firebase.auth().currentUser; } catch (e) {}
   if (!u) return getLocalNotifs(null);
@@ -89,7 +89,10 @@ async function fsGetMyNotifications(limit) {
         link: d.link, read: !!d.read, createdAtMs: d.createdAtMs || 0
       });
     });
-  } catch (e) { console.warn(e); }
+  } catch (e) {
+    if (reportFailure) throw e;
+    console.warn(e);
+  }
   getLocalNotifs(u.uid).forEach(function (n) {
     if (!list.some(function (x) { return x.id === n.id; })) list.push(n);
   });
@@ -235,42 +238,153 @@ function updateNotifBadge() {
   }
 }
 
-// Sino só abre a página de notificações (sem painel)
+function notificationPreviewLink(link) {
+  try {
+    var url = new URL(link || '/notificacoes', location.origin);
+    if (url.origin === location.origin && /^https?:$/.test(url.protocol)) {
+      return url.pathname + url.search + url.hash;
+    }
+  } catch (e) {}
+  return '/notificacoes';
+}
+
 function setupNotifBell() {
   var btn = document.getElementById('notifBellBtn');
-  if (!btn) return;
-  if (!document.getElementById('notifBadge')) {
-    var b = document.createElement('span');
-    b.className = 'badge-count';
-    b.id = 'notifBadge';
-    b.style.display = 'none';
-    btn.appendChild(b);
-  }
-  if (btn.dataset.bound === '1') {
-    updateNotifBadge();
-    return;
-  }
-  btn.dataset.bound = '1';
-  btn.addEventListener('click', function (e) {
-    e.preventDefault();
-    e.stopPropagation();
-    window.location.href = 'notificacoes.html';
-  });
   var panel = document.getElementById('notifPanel');
-  if (panel) panel.remove();
-  var ov = document.getElementById('notifOverlay');
-  if (ov) ov.remove();
-  updateNotifBadge();
+  if (!btn || !panel || btn.dataset.bound === '1') return;
+  btn.dataset.bound = '1';
+
+  var closeButton = panel.querySelector('.notif-close');
+  var filters = Array.from(panel.querySelectorAll('[data-notif-filter]'));
+  var status = document.getElementById('notifPreviewStatus');
+  var list = document.getElementById('notifPreviewList');
+  var groups = { anuncio: ['anuncio', 'pergunta', 'resposta'], venda: ['venda', 'compra'] };
+  var selected = 'todos';
+  var account;
+  var items = [];
+  var state = 'loading';
+  var request = 0;
+
+  function render() {
+    var entries = state === 'ready' ? items.filter(function (item) {
+      return selected === 'todos' || groups[selected].includes(item.type);
+    }).slice(0, 12) : [];
+    filters.forEach(function (button) {
+      button.setAttribute('aria-pressed', String(button.dataset.notifFilter === selected));
+    });
+    list.replaceChildren();
+    list.hidden = entries.length === 0;
+    status.hidden = entries.length > 0;
+    if (!entries.length) {
+      var messages = {
+        loading: 'Carregando notificações…',
+        guest: 'Entre na sua conta para ver suas notificações.',
+        error: 'Não foi possível carregar as notificações. Feche e abra o painel para tentar novamente.',
+        ready: selected === 'todos' ? 'Nenhuma notificação por aqui.' : 'Nenhuma notificação neste filtro.'
+      };
+      status.textContent = messages[state];
+      if (state === 'guest') {
+        var signIn = document.createElement('a');
+        signIn.href = '/login';
+        signIn.textContent = 'Entrar na ZuhStore';
+        status.append(signIn);
+      }
+      return;
+    }
+    entries.forEach(function (entry) {
+      var row = document.createElement('li');
+      var link = document.createElement('a');
+      var title = document.createElement('strong');
+      var description = document.createElement('span');
+      var time = document.createElement('small');
+      link.className = 'notif-preview-item' + (entry.read ? '' : ' unread');
+      link.href = notificationPreviewLink(entry.link);
+      title.textContent = entry.title || 'Notificação';
+      description.textContent = entry.body || '';
+      time.textContent = timeAgo(entry.createdAtMs);
+      link.append(title, description, time);
+      link.addEventListener('click', function () {
+        if (entry.read) return;
+        entry.read = true;
+        link.classList.remove('unread');
+        fsMarkNotifRead(entry.id).catch(function () {});
+      });
+      row.append(link);
+      list.append(row);
+    });
+  }
+
+  async function load() {
+    var current = ++request;
+    items = [];
+    state = account === null ? 'guest' : 'loading';
+    render();
+    if (!account) return;
+    try {
+      var notifications = await fsGetMyNotifications(80, true);
+      if (current !== request) return;
+      items = notifications;
+      state = 'ready';
+    } catch (e) {
+      if (current !== request) return;
+      items = getLocalNotifs(account.uid);
+      state = items.length ? 'ready' : 'error';
+    }
+    render();
+  }
+
+  function position() {
+    if (panel.hidden) return;
+    var rect = btn.getBoundingClientRect();
+    panel.style.setProperty('--notif-top', Math.ceil(rect.bottom + 10) + 'px');
+    panel.style.setProperty('--notif-right', Math.max(12, document.documentElement.clientWidth - rect.right) + 'px');
+  }
+
+  function close(restoreFocus) {
+    if (panel.hidden) return;
+    request++;
+    panel.hidden = true;
+    btn.setAttribute('aria-expanded', 'false');
+    if (restoreFocus) btn.focus();
+  }
+
+  document.body.append(panel);
+  btn.addEventListener('click', function () {
+    if (!panel.hidden) { close(false); return; }
+    panel.hidden = false;
+    btn.setAttribute('aria-expanded', 'true');
+    position();
+    load();
+    closeButton.focus();
+  });
+  closeButton.addEventListener('click', function () { close(true); });
+  filters.forEach(function (button) {
+    button.addEventListener('click', function () {
+      selected = button.dataset.notifFilter;
+      render();
+    });
+  });
+  ['pointerdown', 'focusin'].forEach(function (eventName) {
+    document.addEventListener(eventName, function (event) {
+      if (!panel.contains(event.target) && !btn.contains(event.target)) close(false);
+    }, true);
+  });
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape' && !panel.hidden) {
+      event.preventDefault();
+      close(true);
+    }
+  });
+  window.addEventListener('resize', position);
+  window.addEventListener('scroll', position, { passive: true });
+
   try {
     firebase.auth().onAuthStateChanged(function (user) {
-      if (user) startNotifRealtime(user.uid);
-      else {
-        if (_notifUnsub) { try { _notifUnsub(); } catch (e) {} _notifUnsub = null; }
-        setBadgeCount(0);
-      }
+      account = user;
+      startNotifRealtime(user && user.uid);
+      if (!panel.hidden) load();
     });
-  } catch (e) {}
-  setTimeout(updateNotifBadge, 800);
+  } catch (e) { account = null; }
 }
 
 window.timeAgo = timeAgo;
