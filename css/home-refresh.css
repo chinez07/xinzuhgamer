@@ -132,6 +132,8 @@ body.exp-bg .home-eyebrow,body.exp-bg .hero-tag,body.exp-bg .hero-sub,body.exp-b
   .home-page .category-card { flex-basis: calc((100% - 140px) / 8); }
   .home-page .category-img { height: clamp(205px, 15vw, 246px); }
 }
+.home-roblox-copy { min-width: 0; }
+.home-roblox-scroll-controls { display: none; }
 .home-roblox-links {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(77px, 1fr));
@@ -316,6 +318,23 @@ body.exp-bg .home-eyebrow,body.exp-bg .hero-tag,body.exp-bg .hero-sub,body.exp-b
   grid-template-rows: auto 1fr;
   align-items: center;
 }
-@media (max-width: 600px) {
-  .home-roblox-links { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 900px) {
+  .home-roblox-scroll-controls {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 14px;
+  }
+  .home-roblox-links {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: 86px;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scroll-snap-type: inline proximity;
+    scroll-padding-inline: 4px;
+    margin-top: 8px;
+    padding: 4px 4px 10px;
+  }
+  .home-roblox-links a { scroll-snap-align: start; }
 }
