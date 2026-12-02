@@ -4,15 +4,6 @@
  */
 (function () {
 
-  (function () {
-    if (document.getElementById('bz-brand-css-early')) return;
-    var s = document.createElement('style');
-    s.id = 'bz-brand-css-early';
-    s.textContent = '.logo-icon i.fa-bolt,.logo-i i.fa-bolt,.logo i.fa-bolt,.logo-icon i.fas,.logo-i i.fas{display:none!important;opacity:0!important;font-size:0!important}' +
-      '.logo-icon,.logo-i,.header .logo-icon,.logo .logo-icon{background:transparent url(https://i.ibb.co/Rp7zLN9J/acce3b9a1d18.png) center/contain no-repeat!important;background-image:url(https://i.ibb.co/Rp7zLN9J/acce3b9a1d18.png)!important;box-shadow:none!important;background-color:transparent!important}';
-    (document.head || document.documentElement).appendChild(s);
-  })();
-
   // Fix Minha Conta (PC): cards legíveis + inline styles
   function fixContaPage() {
     try {
