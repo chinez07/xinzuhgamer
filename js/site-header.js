@@ -121,7 +121,7 @@
 
   function renderMenu() {
     menu.innerHTML = (account ? `
-      <a class="user-menu-header" href="/conta">
+      <a class="user-menu-header" href="/painel">
         <strong></strong>
         <span>Ver minha conta</span>
       </a>
