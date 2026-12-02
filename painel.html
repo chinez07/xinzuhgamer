@@ -1383,20 +1383,16 @@ img { max-width: 100%; display: block; }
 <script src="/js/review-reputation.js?v=2"></script>
 <link rel="stylesheet" href="/css/storefront-spacing.css?v=feedback-1">
   <link rel="stylesheet" href="/css/search-fields.css?v=1">
-  <script defer src="/js/search-overlay.js?v=busca-global-1"></script>
+  <script defer src="/js/search-overlay.js?v=cabecalho-1"></script>
+<link rel="stylesheet" href="/css/site-header.css?v=1">
+  <link rel="stylesheet" href="/css/cart.css?v=graphite-2">
+  <link rel="stylesheet" href="/css/notification-panel.css?v=3">
 </head>
 <body data-wide-page="painel">
-  <header class="header">
-    <div class="container header-content">
-      <a href="index.html" class="logo">
-        <div class="logo-icon"><img src="/assets/zuhstore-logo.png" width="36" height="36" alt="" decoding="async" fetchpriority="high"></div>
-        <span>ZuhStore</span>
-      </a>
-      <div class="header-right">
-        <a href="index.html" class="btn btn-outline btn-sm">Voltar ao site</a>
-      </div>
-    </div>
+  <header class="site-header" data-site-header>
+    <div class="site-header-inner"><a class="site-header-logo" href="/"><img src="/assets/zuhstore-logo.png" width="36" height="36" alt="">ZuhStore</a></div>
   </header>
+  <script src="/js/site-header.js?v=1"></script>
 
   <div class="painel-layout">
     <aside class="painel-sidebar">
@@ -1639,9 +1635,9 @@ img { max-width: 100%; display: block; }
   <script src="/js/background-settings.js?v=2"></script>
   <script src="/js/experimental.js?v=logo-sem-flash-1"></script>
   <script src="js/content-policy.js?v=moderation-queue-3"></script><script src="js/ad-catalog.js?v=moderation-queue-3"></script><script src="js/ad-moderation.js?v=moderation-queue-3"></script><script src="js/firestore-db.js?v=verificacao-anuncio-1"></script>
-  <script src="/js/staff-access-link.js?v=3"></script>
+  <script src="/js/staff-access-link.js?v=4"></script>
   <script src="js/photos.js?v=graphite-2"></script>
-  <script src="js/notificacoes.js"></script>
+  <script src="/js/notificacoes.js?v=painel-3"></script>
   <script src="/js/account-data.js?v=review-1"></script>
   <script src="js/painel-settings.js?v=account-code-1"></script>
   <script>
@@ -2200,5 +2196,6 @@ img { max-width: 100%; display: block; }
     });
   })();
   </script>
+  <script src="/js/cart.js?v=cabecalho-1"></script>
 </body>
 </html>

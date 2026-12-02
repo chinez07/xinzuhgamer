@@ -322,7 +322,7 @@
   }
 
   function addHeaderSearch() {
-    var logo = document.querySelector('.header-content > a.logo, .top > a.logo, .community-header .header-inner > .community-logo, .order-top > .order-logo');
+    var logo = document.querySelector('.site-header-inner > .site-header-logo');
     if (!logo) return null;
     var button = document.createElement('button');
     button.type = 'button';

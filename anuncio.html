@@ -205,18 +205,15 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
 <script src="/js/review-reputation.js?v=2"></script>
 <link rel="stylesheet" href="/css/storefront-spacing.css?v=feedback-1">
   <link rel="stylesheet" href="/css/search-fields.css?v=1">
-  <script defer src="/js/search-overlay.js?v=busca-global-1"></script>
+  <script defer src="/js/search-overlay.js?v=cabecalho-1"></script>
+<link rel="stylesheet" href="/css/site-header.css?v=1">
+  <link rel="stylesheet" href="/css/notification-panel.css?v=3">
 </head>
 <body data-wide-page="anuncio">
-  <div class="top">
-    <a class="logo" href="index.html"><div class="logo-i"><img src="/assets/zuhstore-logo.png" width="36" height="36" alt="" decoding="async" fetchpriority="high"></div> ZuhStore</a>
-    <div class="top-actions">
-      <a class="btn-announce" href="anunciar.html">Anunciar</a>
-      <a class="icon-btn" id="headerCart" href="/carrinho" title="Carrinho" aria-label="Carrinho"><i class="fas fa-shopping-cart" aria-hidden="true"></i><span id="cartBadge" class="cart-quantity" hidden></span></a>
-      <button class="icon-btn" type="button" aria-label="Meus favoritos" onclick="location.href='favoritos.html'"><i class="fas fa-heart"></i></button>
-      <button class="icon-btn" type="button" aria-label="Ir para o início" onclick="location.href='index.html'"><i class="fas fa-home"></i></button>
-    </div>
-  </div>
+  <header class="site-header" data-site-header>
+    <div class="site-header-inner"><a class="site-header-logo" href="/"><img src="/assets/zuhstore-logo.png" width="36" height="36" alt="">ZuhStore</a></div>
+  </header>
+  <script src="/js/site-header.js?v=1"></script>
 
   <div class="wrap" id="page">
     <div class="loading">Carregando anúncio…</div>
@@ -231,11 +228,11 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
   <script src="js/ad-frame.js?v=4"></script>
   <script src="js/content-policy.js?v=moderation-queue-3"></script><script src="js/ad-catalog.js?v=assinaturas-12-1"></script><script src="js/ad-moderation.js?v=moderation-queue-3"></script><script src="js/firestore-db.js?v=privacy-chat-1"></script>
   <script src="js/photos.js?v=graphite-2"></script>
-  <script src="/js/cart.js?v=1"></script>
+  <script src="/js/cart.js?v=cabecalho-1"></script>
   <script src="js/favs.js"></script>
   <script src="/js/background-settings.js?v=2"></script>
   <script src="/js/experimental.js?v=logo-sem-flash-1"></script>
-  <script src="js/notificacoes.js"></script>
+  <script src="/js/notificacoes.js?v=painel-3"></script>
   <script src="js/ad-faq.js?v=moderation-queue-3"></script>
   <script>
   (function () {
@@ -890,5 +887,6 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
     main();
   })();
   </script>
+  <script src="/js/staff-access-link.js?v=4"></script>
 </body>
 </html>

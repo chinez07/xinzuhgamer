@@ -72,13 +72,16 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
 <script src="/js/review-reputation.js?v=2"></script>
 <link rel="stylesheet" href="/css/storefront-spacing.css?v=feedback-1">
   <link rel="stylesheet" href="/css/search-fields.css?v=1">
-  <script defer src="/js/search-overlay.js?v=busca-global-1"></script>
+  <script defer src="/js/search-overlay.js?v=cabecalho-1"></script>
+<link rel="stylesheet" href="/css/site-header.css?v=1">
+  <link rel="stylesheet" href="/css/cart.css?v=graphite-2">
+  <link rel="stylesheet" href="/css/notification-panel.css?v=3">
 </head>
 <body data-wide-page="notificacoes">
-  <div class="top">
-    <a class="logo" href="index.html"><div class="logo-i"><img src="/assets/zuhstore-logo.png" width="36" height="36" alt="" decoding="async" fetchpriority="high"></div> ZuhStore</a>
-    <a class="link" href="index.html">Voltar</a>
-  </div>
+  <header class="site-header" data-site-header>
+    <div class="site-header-inner"><a class="site-header-logo" href="/"><img src="/assets/zuhstore-logo.png" width="36" height="36" alt="">ZuhStore</a></div>
+  </header>
+  <script src="/js/site-header.js?v=1"></script>
   <div class="wrap">
     <p style="font-size:0.8rem;color:var(--muted);margin-bottom:8px">Conta › Central de notificações</p>
     <h1>Central de notificações</h1>
@@ -163,5 +166,7 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
     });
   })();
   </script>
+  <script src="/js/cart.js?v=cabecalho-1"></script>
+  <script src="/js/staff-access-link.js?v=4"></script>
 </body>
 </html>

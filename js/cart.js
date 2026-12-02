@@ -55,10 +55,15 @@
   function money(cents){return new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(cents/100);}
   function info(row){var entry=details.get(key(row));if(!entry)return {error:loading?'Conferindo disponibilidade…':'Não foi possível conferir. Tente atualizar.'};if(entry.error)return entry;try{return {ad:entry.ad,...quote(entry.ad,row,uid)};}catch(error){var recovery={};try{recovery=quote(entry.ad,{...row,quantity:1},uid);}catch(ignore){}return {ad:entry.ad,...recovery,error:error.message};}}
   function summary(){var total=0,available=[];rows.forEach(function(row){var data=info(row);if(!data.error){total+=data.totalCents;available.push(row);}});return {total:total,available:available};}
+  async function readAd(id){
+    if(root.fsGetAdById)return root.fsGetAdById(id);
+    var doc=await root.firebase.firestore().collection('ads').doc(id).get();
+    return doc.exists ? doc.data() : null;
+  }
   async function refresh(){
     var request=version;loading=true;render();
     var ads=new Map();
-    await Promise.all([...new Set(rows.map(function(r){return r.adId;}))].map(async function(id){try{if(!root.fsGetAdById)throw Error();ads.set(id,{ad:await root.fsGetAdById(id)});}catch(error){ads.set(id,{error:'Anúncio indisponível ou não foi possível carregar.'});}}));
+    await Promise.all([...new Set(rows.map(function(r){return r.adId;}))].map(async function(id){try{ads.set(id,{ad:await readAd(id)});}catch(error){ads.set(id,{error:'Anúncio indisponível ou não foi possível carregar.'});}}));
     if(request!==version){loading=false;if(rows.length)return refresh();render();return;}
     details=new Map(rows.map(function(row){return [key(row),ads.get(row.adId)];}));loading=false;render();
   }

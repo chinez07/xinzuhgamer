@@ -57,13 +57,17 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
   <link rel="stylesheet" href="css/brand.css">
 <link rel="stylesheet" href="/css/storefront-spacing.css?v=feedback-1">
   <link rel="stylesheet" href="/css/search-fields.css?v=1">
-  <script defer src="/js/search-overlay.js?v=busca-global-1"></script>
+  <script defer src="/js/search-overlay.js?v=cabecalho-1"></script>
+<link rel="stylesheet" href="/css/site-header.css?v=1">
+  <link rel="stylesheet" href="/css/cart.css?v=graphite-2">
+  <link rel="stylesheet" href="/css/notification-panel.css?v=3">
 </head>
 <body data-wide-page="pagamento">
-  <div class="top">
-    <a class="logo" href="index.html"><div class="logo-i"><img src="/assets/zuhstore-logo.png" width="36" height="36" alt="" decoding="async" fetchpriority="high"></div> ZuhStore</a>
-    <a href="compras.html" style="color:#a9dcff;text-decoration:none;font-weight:600;font-size:0.9rem">Minhas compras</a>
-  </div>
+  <header class="site-header" data-site-header>
+    <div class="site-header-inner"><a class="site-header-logo" href="/"><img src="/assets/zuhstore-logo.png" width="36" height="36" alt="">ZuhStore</a></div>
+  </header>
+  <script src="/js/site-header.js?v=1"></script>
+  <nav class="site-page-navigation" aria-label="Navegação desta página"><a href="/compras">‹ Minhas compras</a></nav>
   <div class="wrap" id="app"><p class="muted">Carregando pagamento…</p></div>
 
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
@@ -354,5 +358,8 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
   });
 })();
   </script>
+  <script src="/js/cart.js?v=cabecalho-1"></script>
+  <script src="/js/notificacoes.js?v=painel-3"></script>
+  <script src="/js/staff-access-link.js?v=4"></script>
 </body>
 </html>

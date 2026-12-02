@@ -55,15 +55,16 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
   <link rel="stylesheet" href="css/brand.css">
 <style>[hidden]{display:none!important}.filters{flex-wrap:wrap}</style><link rel="stylesheet" href="/css/category-page.css?v=busca-global-1"><link rel="stylesheet" href="/css/storefront-spacing.css?v=feedback-1">
   <link rel="stylesheet" href="/css/search-fields.css?v=1">
-  <script defer src="/js/search-overlay.js?v=busca-global-1"></script>
+  <script defer src="/js/search-overlay.js?v=cabecalho-1"></script>
+<link rel="stylesheet" href="/css/site-header.css?v=1">
+  <link rel="stylesheet" href="/css/cart.css?v=graphite-2">
+  <link rel="stylesheet" href="/css/notification-panel.css?v=3">
 </head>
 <body class="category-page" data-wide-page="anuncios">
-  <header class="header">
-    <div class="container header-content">
-      <a class="logo" href="index.html"><span class="logo-icon"><img src="/assets/zuhstore-logo.png" width="36" height="36" alt="" decoding="async" fetchpriority="high"></span> ZuhStore</a>
-      <nav class="category-header-links" aria-label="Navegação principal"><a href="/categorias">Categorias</a><a href="/favoritos" aria-label="Meus favoritos">♡</a><a class="btn-anunciar" href="/anunciar">+ Anunciar</a></nav>
-    </div>
+  <header class="site-header" data-site-header>
+    <div class="site-header-inner"><a class="site-header-logo" href="/"><img src="/assets/zuhstore-logo.png" width="36" height="36" alt="">ZuhStore</a></div>
   </header>
+  <script src="/js/site-header.js?v=1"></script>
 
   <main class="container category-main">
     <nav class="category-breadcrumb" aria-label="Caminho da página"><a href="/">Início</a><span aria-hidden="true">›</span><a href="/categorias">Categorias</a><span aria-hidden="true">›</span><span id="categoryCrumb">Anúncios</span></nav>
@@ -263,5 +264,8 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
     loadAds();
   })();
   </script>
+  <script src="/js/cart.js?v=cabecalho-1"></script>
+  <script src="/js/notificacoes.js?v=painel-3"></script>
+  <script src="/js/staff-access-link.js?v=4"></script>
 </body>
 </html>

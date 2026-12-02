@@ -138,100 +138,6 @@ img { max-width: 100%; display: block; }
 .btn-lg { padding: 13px 26px; font-size: 1rem; }
 .btn-sm { padding: 7px 14px; font-size: 0.85rem; }
 
-/* ===== Header ===== */
-.header {
-  position: sticky;
-  top: 0;
-  z-index: 100;
-  background: var(--bg-header);
-  border-bottom: 1px solid var(--border);
-  box-shadow: var(--shadow);
-}
-
-.header-content {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: 60px;
-  gap: 12px;
-}
-
-.logo {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 1.25rem;
-  font-weight: 800;
-  letter-spacing: -0.3px;
-}
-
-.logo-icon {
-  width: 36px;
-  height: 36px;
-  background: linear-gradient(135deg, var(--primary), var(--zuh-focus, #54bfff));
-  border-radius: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #fff;
-  font-size: 1.1rem;
-}
-
-.header-right {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.header-icon-btn {
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
-  border: none;
-  background: transparent;
-  color: var(--text-muted);
-  font-size: 1.15rem;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: 0.2s;
-  position: relative;
-}
-
-.header-icon-btn:hover {
-  background: var(--primary-soft);
-  color: var(--zuh-ink-accent, #ffc463);
-}
-
-.header-icon-btn .badge-dot {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  width: 8px;
-  height: 8px;
-  background: var(--primary);
-  border-radius: 50%;
-}
-
-.btn-anunciar {
-  background: var(--primary);
-  color: #fff;
-  padding: 9px 16px;
-  border-radius: 10px;
-  font-weight: 600;
-  font-size: 0.9rem;
-  border: none;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  transition: 0.2s;
-}
-.btn-anunciar:hover {
-  background: var(--primary-hover);
-}
-
 /* Theme / Mode switcher */
 .theme-switcher { position: relative; }
 
@@ -275,58 +181,6 @@ img { max-width: 100%; display: block; }
   width: 12px;
   height: 12px;
   border-radius: 50%;
-}
-
-/* User menu */
-.user-menu { position: relative; }
-
-.user-menu-dropdown {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  padding: 8px;
-  display: none;
-  flex-direction: column;
-  min-width: 240px;
-  box-shadow: 0 8px 30px rgba(0,0,0,0.12);
-  z-index: 50;
-}
-.user-menu-dropdown.show { display: flex; }
-
-.user-menu-header {
-  padding: 12px;
-  border-bottom: 1px solid var(--border);
-  margin-bottom: 4px;
-}
-.user-menu-header strong { display: block; font-size: 0.95rem; }
-.user-menu-header span { font-size: 0.8rem; color: var(--zuh-ink-accent, #ffc463); font-weight: 600; }
-
-.user-menu-item {
-  padding: 10px 12px;
-  border: none;
-  background: transparent;
-  color: var(--text);
-  text-align: left;
-  border-radius: 8px;
-  cursor: pointer;
-  font-size: 0.9rem;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  transition: 0.15s;
-  width: 100%;
-}
-.user-menu-item:hover { background: var(--primary-soft); color: var(--zuh-ink-accent, #ffc463); }
-.user-menu-item i { width: 18px; text-align: center; color: var(--text-muted); }
-.user-menu-item:hover i { color: var(--zuh-ink-accent, #ffc463); }
-
-.user-menu-divider {
-  height: 1px;
-  background: var(--border);
-  margin: 6px 0;
 }
 
 /* ===== Hero ===== */
@@ -972,57 +826,6 @@ body.exp-bg h1, body.exp-bg h2, body.exp-bg h3 {
 .fav:not(.is-fav) i { color: #fff; opacity: 0.95; }
 
 
-.header { z-index: 200; position: sticky; top: 0; }
-.notif-wrap { position: relative; z-index: 250; overflow: visible !important; }
-.header-icon-btn { position: relative; }
-.header-icon-btn .badge-count {
-  position: absolute; top: 0; right: 0; min-width: 18px; height: 18px;
-  background: #ef4444; color: #fff; font-size: 0.65rem; font-weight: 800;
-  border-radius: 999px; display: none; align-items: center; justify-content: center;
-  padding: 0 4px; line-height: 1; text-align: center; border: 2px solid var(--bg-card, var(--zuh-panel, #25252d));
-  z-index: 2; pointer-events: none;
-}
-.header-icon-btn .badge-count {
-  position: absolute !important; top: 0 !important; right: 0 !important;
-  min-width: 18px; height: 18px; background: #ef4444 !important; color: #fff !important;
-  font-size: 0.65rem; font-weight: 800; border-radius: 999px;
-  display: none; align-items: center; justify-content: center;
-  z-index: 5 !important; border: 2px solid #201f24;
-}
-
-.header-icon-btn { position: relative !important; overflow: visible !important; }
-.header-icon-btn .badge-count,
-#notifBadge {
-  position: absolute !important;
-  top: -2px !important;
-  right: -2px !important;
-  min-width: 16px !important;
-  height: 16px !important;
-  padding: 0 4px !important;
-  background: #ef4444 !important;
-  color: #fff !important;
-  font-size: 10px !important;
-  font-weight: 800 !important;
-  line-height: 16px !important;
-  border-radius: 999px !important;
-  display: none;
-  align-items: center !important;
-  justify-content: center !important;
-  text-align: center !important;
-  border: 2px solid #201f24 !important;
-  z-index: 20 !important;
-  pointer-events: none !important;
-  box-sizing: border-box !important;
-}
-
-#notifBellBtn { position: relative !important; overflow: visible !important; }
-#notifBadge.show, #notifBadge.badge-count.show {
-  display: flex !important;
-  visibility: visible !important;
-  opacity: 1 !important;
-}
-.notif-wrap, #notifBellBtn { overflow: visible !important; }
-
 </style>
 <script>
 (function(){document.documentElement.setAttribute('data-mode','dark');localStorage.setItem('xinzuh-mode','dark');})();
@@ -1045,7 +848,7 @@ body.exp-bg h1, body.exp-bg h2, body.exp-bg h3 {
   <link rel="icon" type="image/png" href="/assets/zuhstore-favicon.png">
   <link rel="stylesheet" href="css/brand.css">
   <link rel="stylesheet" href="css/home.css?v=graphite-1">
-  <link rel="stylesheet" href="/css/home-refresh.css?v=busca-global-1">
+  <link rel="stylesheet" href="/css/home-refresh.css?v=cabecalho-1">
   <link rel="preload" href="/css/search-overlay.css?v=busca-global-1" as="style">
   <link rel="stylesheet" href="/css/cart.css?v=graphite-2">
   <link rel="stylesheet" href="/css/notification-panel.css?v=3">
@@ -1053,88 +856,15 @@ body.exp-bg h1, body.exp-bg h2, body.exp-bg h3 {
 <script src="/js/review-reputation.js?v=2"></script>
 <link rel="stylesheet" href="/css/storefront-spacing.css?v=feedback-1">
   <link rel="stylesheet" href="/css/search-fields.css?v=1">
-  <script defer src="/js/search-overlay.js?v=busca-global-1"></script>
+  <script defer src="/js/search-overlay.js?v=cabecalho-1"></script>
+<link rel="stylesheet" href="/css/site-header.css?v=1">
 </head>
 <body class="home-page" data-wide-page="index">
   <!-- Header -->
-  <header class="header">
-    <div class="container header-content">
-      <a href="index.html" class="logo">
-        <div class="logo-icon"><img src="/assets/zuhstore-logo.png" width="36" height="36" alt="" decoding="async" fetchpriority="high"></div>
-        <span>ZuhStore</span>
-      </a>
-
-      <div class="header-right">
-        <details class="home-category-menu" id="homeCategoryMenu">
-          <summary><i class="fas fa-th-large" aria-hidden="true"></i><span>Categorias</span><span class="home-category-chevron" aria-hidden="true">⌄</span></summary>
-          <div class="home-category-panel">
-            <label class="home-category-filter zuh-search-field">
-              <span class="zuh-search-icon" aria-hidden="true"></span>
-              <input type="search" placeholder="Buscar categorias" aria-label="Buscar categorias" autocomplete="off" id="homeCategoryFilter">
-            </label>
-            <div class="home-category-grid" id="homeCategoryGrid">
-              <a href="/categoria/roblox"><img src="/assets/categorias/roblox.jpg" alt="" width="38" height="38" loading="lazy"><span>Roblox</span></a>
-              <a href="/categoria/fortnite"><img src="/assets/categorias/fortnite.jpg" alt="" width="38" height="38" loading="lazy"><span>Fortnite</span></a>
-              <a href="/categoria/free-fire"><img src="/assets/categorias/freefire-capa.jpg" alt="" width="38" height="38" loading="lazy"><span>Free Fire</span></a>
-              <a href="/categoria/valorant"><img src="/assets/categorias/valorant.jpg" alt="" width="38" height="38" loading="lazy"><span>Valorant</span></a>
-              <a href="/categoria/league-of-legends"><img src="/assets/categorias/lol.jpg" alt="" width="38" height="38" loading="lazy"><span>League of Legends</span></a>
-              <a href="/categoria/genshin-impact"><img src="/assets/categorias/genshin.jpg" alt="" width="38" height="38" loading="lazy"><span>Genshin Impact</span></a>
-              <a href="/categoria/cs2"><img src="/assets/categorias/cs2.jpg" alt="" width="38" height="38" loading="lazy"><span>CS2</span></a>
-              <a href="/categoria/outros-jogos"><img src="/assets/categorias/outros-jogos-capa.jpg" alt="" width="38" height="38" loading="lazy"><span>Outros jogos</span></a>
-              <a href="/categoria/assinaturas"><img src="/assets/categorias/assinaturas-capa.jpg" alt="" width="38" height="38" loading="lazy"><span>Assinaturas</span></a>
-            </div>
-            <p id="homeCategoryEmpty" role="status" hidden>Nenhuma categoria encontrada.</p>
-            <a class="home-category-all" href="/categorias">Ver todas as categorias</a>
-          </div>
-        </details>
-        <button class="btn-anunciar" onclick="location.href='anunciar.html'">
-          <i class="fas fa-plus"></i>
-          <span>Anunciar</span>
-        </button>
-
-        <div class="notif-wrap">
-          <button class="header-icon-btn" title="Notificações" aria-label="Notificações" aria-expanded="false" aria-controls="notifPanel" type="button" id="notifBellBtn">
-            <i class="fas fa-bell" aria-hidden="true"></i>
-            <span class="badge-count" id="notifBadge" aria-hidden="true"></span>
-          </button>
-          <section class="notif-panel" id="notifPanel" aria-labelledby="notifPanelTitle" hidden>
-            <div class="notif-panel-heading">
-              <h2 id="notifPanelTitle">Notificações</h2>
-              <div class="notif-panel-actions">
-                <button type="button" id="notifPreviewReadAll" class="notif-read-all" disabled>Marcar todas como lidas</button>
-                <button type="button" class="notif-close" aria-label="Fechar notificações"><i class="fas fa-xmark" aria-hidden="true"></i></button>
-              </div>
-            </div>
-            <div class="notif-filters" role="group" aria-label="Filtrar notificações">
-              <button type="button" data-notif-filter="todos" aria-label="Todas" aria-pressed="true"><i class="fas fa-layer-group" aria-hidden="true"></i><span aria-hidden="true">Todas</span></button>
-              <button type="button" data-notif-filter="anuncio" aria-label="Anúncios" aria-pressed="true"><i class="fas fa-bullhorn" aria-hidden="true"></i><span aria-hidden="true">Anúncios</span></button>
-              <button type="button" data-notif-filter="mediacao" aria-label="Mediações" aria-pressed="true"><i class="fas fa-envelope" aria-hidden="true"></i><span aria-hidden="true">Mediações</span></button>
-              <button type="button" data-notif-filter="venda" aria-label="Vendas" aria-pressed="true"><i class="fas fa-bag-shopping" aria-hidden="true"></i><span aria-hidden="true">Vendas</span></button>
-            </div>
-            <div class="notif-preview">
-              <p class="notif-preview-feedback" id="notifPreviewFeedback" role="status" hidden></p>
-              <p class="notif-preview-status" id="notifPreviewStatus" role="status">Carregando notificações…</p>
-              <ul class="notif-preview-list" id="notifPreviewList" aria-label="Notificações recentes" hidden></ul>
-            </div>
-            <a class="notif-panel-link" href="/notificacoes">Ver central de notificações <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
-          </section>
-        </div>
-
-        <a class="header-icon-btn" id="headerCart" href="/carrinho" title="Carrinho" aria-label="Carrinho">
-          <i class="fas fa-shopping-cart" aria-hidden="true"></i>
-          <span id="cartBadge" class="cart-quantity" hidden></span>
-        </a>
-
-        <div class="user-menu">
-          <button class="header-icon-btn" id="userMenuBtn" title="Menu">
-            <i class="fas fa-bars"></i>
-          </button>
-          <div class="user-menu-dropdown" id="userMenuDropdown">
-          </div>
-        </div>
-      </div>
-    </div>
+  <header class="site-header" data-site-header>
+    <div class="site-header-inner"><a class="site-header-logo" href="/"><img src="/assets/zuhstore-logo.png" width="36" height="36" alt="">ZuhStore</a></div>
   </header>
+  <script src="/js/site-header.js?v=1"></script>
 
   <!-- Hero -->
   <section class="hero">
@@ -1329,13 +1059,13 @@ body.exp-bg h1, body.exp-bg h2, body.exp-bg h3 {
   <script src="/js/firebase-config.js?v=1"></script><script src="/js/firebase-auth.js?v=busca-global-1"></script>
   <script src="js/max-client.js?v=crown-shine-1"></script>
 <script src="js/content-policy.js?v=moderation-queue-3"></script><script src="js/ad-catalog.js?v=moderation-queue-3"></script><script src="js/ad-moderation.js?v=moderation-queue-3"></script><script src="js/firestore-db.js?v=privacy-chat-1"></script>
-  <script src="/js/staff-access-link.js?v=3"></script>
+  <script src="/js/staff-access-link.js?v=4"></script>
   <script src="js/photos.js?v=graphite-2"></script>
   <script src="js/favs.js"></script>
   <script src="/js/background-settings.js?v=2"></script>
   <script src="/js/experimental.js?v=logo-sem-flash-1"></script>
   <script src="/js/notificacoes.js?v=painel-3"></script>
-  <script src="/js/cart.js?v=1"></script>
+  <script src="/js/cart.js?v=cabecalho-1"></script>
   <script>
 const adsData = [];
 
@@ -1356,8 +1086,6 @@ if (themeToggle) {
   themeToggle.addEventListener('click', (e) => {
     e.stopPropagation();
     if (themeDropdown) themeDropdown.classList.toggle('show');
-    const um = document.getElementById('userMenuDropdown');
-    if (um) um.classList.remove('show');
   });
 }
 
@@ -1380,118 +1108,6 @@ function updateActiveTheme(theme) {
 function toggleMode(){ document.documentElement.setAttribute('data-mode','dark'); localStorage.setItem('xinzuh-mode','dark'); }
 function updateModeLabels(mode){ /* dark-only */ }
 updateModeLabels(savedMode);
-
-// ===== Login state (mock) =====
-let isLoggedIn = localStorage.getItem('xinzuh-logged') === 'true';
-const userName = localStorage.getItem('xinzuh-username') || 'Jogador';
-
-function renderUserMenu() {
-  const dropdown = document.getElementById('userMenuDropdown');
-  if (!dropdown) return;
-  const isLoggedIn = localStorage.getItem('xinzuh-logged') === 'true';
-  const userName = localStorage.getItem('xinzuh-username') || 'Jogador';
-
-  if (isLoggedIn) {
-    dropdown.innerHTML = `
-      <a class="user-menu-header" href="painel.html" style="color:inherit;text-decoration:none">
-        <strong>Olá, ${escapeHtmlHome(userName)}!</strong>
-        <span>VER MINHA CONTA</span>
-      </a>
-      <a href="compras.html" class="user-menu-item"><i class="fas fa-shopping-bag"></i> Minhas Compras</a>
-      <a href="vendas.html" class="user-menu-item"><i class="fas fa-store"></i> Minhas Vendas</a>
-      <a href="painel.html" class="user-menu-item"><i class="fas fa-chart-line"></i> Painel do Vendedor</a>
-      <a href="conta.html" class="user-menu-item"><i class="fas fa-user-cog"></i> Minha conta</a>
-      <div data-staff-entry hidden><a href="/equipe" class="user-menu-item"><i class="fas fa-users-cog" aria-hidden="true"></i> Central da equipe</a></div>
-      <a href="favoritos.html" class="user-menu-item"><i class="fas fa-heart"></i> Meus Favoritos</a>
-      <a href="plano-max.html" class="user-menu-item"><i class="fas fa-crown"></i> Plano MAX</a>
-      <a href="niveis.html" class="user-menu-item"><i class="fas fa-gem"></i> Níveis de reputação</a>
-      <a href="ajuda.html" class="user-menu-item"><i class="fas fa-question-circle"></i> Central de ajuda</a>
-      <a href="atualizacoes.html" class="user-menu-item"><i class="fas fa-bullhorn"></i> Atualizações</a>
-      <div class="user-menu-divider"></div>
-      <div class="user-menu-item" style="justify-content:space-between;cursor:default" onclick="event.stopPropagation()">
-        <span style="display:flex;align-items:center;gap:10px"><i class="fas fa-flask"></i> Versão experimental</span>
-        <label class="switch"><input type="checkbox" id="expToggle" onchange="typeof setExperimental==='function'&&setExperimental(this.checked)"><span class="slider"></span></label>
-      </div>
-      <div class="user-menu-divider"></div>
-      <button type="button" class="user-menu-item" style="color:#ef4444" onclick="doLogout()">
-        <i class="fas fa-sign-out-alt"></i> Sair
-      </button>
-    `;
-    setTimeout(function(){
-      var t=document.getElementById('expToggle');
-      if(t&&typeof isExperimental==='function') t.checked=isExperimental();
-    },0);
-  } else {
-    dropdown.innerHTML = `
-      <a href="login.html" class="user-menu-item"><i class="fas fa-sign-in-alt"></i> Entrar</a>
-      <a href="cadastro.html" class="user-menu-item"><i class="fas fa-user-plus"></i> Criar conta</a>
-      <a href="plano-max.html" class="user-menu-item"><i class="fas fa-crown"></i> Plano MAX</a>
-      <a href="niveis.html" class="user-menu-item"><i class="fas fa-gem"></i> Níveis de reputação</a>
-      <a href="ajuda.html" class="user-menu-item"><i class="fas fa-question-circle"></i> Central de ajuda</a>
-      <div class="user-menu-divider"></div>
-      <div class="user-menu-item" style="justify-content:space-between;cursor:default" onclick="event.stopPropagation()">
-        <span style="display:flex;align-items:center;gap:10px"><i class="fas fa-flask"></i> Versão experimental</span>
-        <label class="switch"><input type="checkbox" id="expToggle" onchange="typeof setExperimental==='function'&&setExperimental(this.checked)"><span class="slider"></span></label>
-      </div>
-    `;
-  }
-}
-
-function doLogin() {
-  window.location.href = 'login.html';
-}
-
-function doLogout() {
-  if (typeof logoutFirebase === 'function') {
-    logoutFirebase();
-    return;
-  }
-  localStorage.removeItem('xinzuh-logged');
-  localStorage.removeItem('xinzuh-username');
-  localStorage.removeItem('xinzuh-email');
-  window.location.href = 'index.html';
-}
-
-// expose for onclick
-
-// Preferências de fundo são controladas por js/experimental.js.
-
-// After menu render, sync checkbox
-const _origRenderUserMenu = renderUserMenu;
-renderUserMenu = function () {
-  _origRenderUserMenu();
-  const t = document.getElementById('expToggle');
-  if (t) t.checked = isLoggedIn && isExperimental();
-  applyExperimentalBackground();
-};
-
-
-window.doLogin = doLogin;
-window.doLogout = doLogout;
-window.toggleMode = function(){ document.documentElement.setAttribute('data-mode','dark'); localStorage.setItem('xinzuh-mode','dark'); };
-
-renderUserMenu();
-(function syncExpToggle(){
-  var t = document.getElementById('expToggle');
-  if (t && typeof isExperimental === 'function') t.checked = isExperimental();
-})();
-
-// ===== User Menu toggle =====
-const userMenuBtn = document.getElementById('userMenuBtn');
-const userMenuDropdown = document.getElementById('userMenuDropdown');
-
-if (userMenuBtn) {
-  userMenuBtn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    if (userMenuDropdown?.classList.toggle('show')) window.refreshStaffAccessLink();
-    if (themeDropdown) themeDropdown.classList.remove('show');
-  });
-}
-
-document.addEventListener('click', () => {
-  if (themeDropdown) themeDropdown.classList.remove('show');
-  if (userMenuDropdown) userMenuDropdown.classList.remove('show');
-});
 
 // ===== Scroll helpers =====
 
@@ -1619,15 +1235,6 @@ function updateCtaForAuth() {
 }
 updateCtaForAuth();
 if (typeof setupNotifBell === "function") setupNotifBell();
-if (typeof renderUserMenu === 'function') {
-  var _rm = renderUserMenu;
-  renderUserMenu = function() {
-    _rm();
-    updateCtaForAuth();
-    var t = document.getElementById('expToggle');
-    if (t && typeof isExperimental === 'function') t.checked = isExperimental();
-  };
-}
 
 async function loadFirestoreAdsHome() {
   window.bloxzuhHomeStatus="loading";
@@ -1862,6 +1469,6 @@ if (adDetailContainer) {
   </script>
 
 <script src="/js/drag-scroll.js?v=1"></script>
-<script src="/js/home-sections.js?v=atalhos-jogos-2"></script>
+<script src="/js/home-sections.js?v=cabecalho-1"></script>
 <script src="js/home-contrast.js?v=contrast-1"></script></body>
 </html>
