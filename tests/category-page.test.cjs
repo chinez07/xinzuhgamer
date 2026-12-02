@@ -7,7 +7,7 @@ test('as subcategorias de cada jogo mantêm os tipos aceitos na publicação',()
   assert.deepEqual(Object.values(catalog.productGroup('freefire').labels),['Codiguin','Contas Free Fire','Diamantes Free Fire','Likes / Curtidas','Outros','Passe Booyah','Serviços']);
   assert.deepEqual(Object.values(catalog.productGroup('premium').labels),[
     'Netflix','Prime Video','Disney+','HBO Max','Spotify','YouTube Premium','Crunchyroll','PlayStation Plus',
-    'Xbox Game Pass','Discord Nitro','Gift Cards','Outras assinaturas','Outros produtos digitais'
+    'Xbox Game Pass','Discord Nitro','Gift Cards','Outras assinaturas'
   ]);
   for(const [game,config] of Object.entries(catalog.games)){
     for(const selection of Object.keys(catalog.productGroup(config.id).labels)){
@@ -23,6 +23,7 @@ test('as subcategorias de cada jogo mantêm os tipos aceitos na publicação',()
   assert.equal(catalog.productFilter('premium','Assinatura',' netflix '),'Netflix');
   assert.equal(catalog.productFilter('premium','Assinatura','Plataforma sem filtro específico'),'Outras assinaturas');
   assert.equal(catalog.productFilter('premium','Assinatura',''),'Outras assinaturas');
+  assert.equal(catalog.productFilter('premium','Outros',''),'');
   assert.equal(catalog.productLabel('freefire','Conta',''),'Contas Free Fire');
   assert.equal(catalog.productFilter('fortnite','Item','Clube Fortnite'),'Outros');
   assert.equal(catalog.productFilter('valorant','Item','Clube Fortnite'),'');
@@ -34,11 +35,11 @@ test('as subcategorias de cada jogo mantêm os tipos aceitos na publicação',()
 });
 test('a imagem do cabeçalho acompanha a experiência ou o produto selecionado',()=>{
   assert.equal(page.headerArtwork(defaults),'/assets/categorias/roblox.jpg');
-  assert.equal(page.headerArtwork({...defaults,product:'Conta'}),'/assets/category-icons/roblox-contas.png');
+  assert.equal(page.headerArtwork({...defaults,product:'Conta'}),'/assets/roblox-experiences/inicio-contas.jpg');
   assert.equal(page.headerArtwork({...defaults,product:'Item'}),'/assets/roblox-experiences/itens-roblox.webp');
-  assert.equal(page.headerArtwork({...defaults,product:'Serviço'}),'/assets/roblox-experiences/servicos-roblox.webp');
+  assert.equal(page.headerArtwork({...defaults,product:'Serviço'}),'/assets/roblox-experiences/inicio-servicos.jpg');
   assert.equal(page.headerArtwork({...defaults,product:'Conta',experience:'Roblox geral'}),'/assets/roblox-experiences/roblox-geral.webp');
-  assert.equal(page.headerArtwork({...defaults,experience:'Outros jogos'}),'/assets/roblox-experiences/outros-jogos-roblox.webp');
+  assert.equal(page.headerArtwork({...defaults,experience:'Outros jogos'}),'/assets/roblox-experiences/inicio-outros-jogos.jpg');
   assert.equal(page.headerArtwork({...defaults,product:'Outros'}),'/assets/roblox-experiences/outros-produtos-roblox.webp');
   assert.equal(page.headerArtwork({...defaults,cat:'freefire',product:'Outros'}),'/assets/category-icons/freefire-outros.png');
   assert.equal(page.headerArtwork({...defaults,cat:'outros'}),'/assets/categorias/outros-jogos-capa.jpg');
@@ -51,8 +52,8 @@ test('a imagem do cabeçalho acompanha a experiência ou o produto selecionado',
   assert.equal(page.headerArtwork({...defaults,cat:'valorant',product:'Conta'}),'/assets/category-icons/valorant-contas.png');
   assert.equal(page.headerArtwork({...defaults,cat:'genshin',product:'Contas Reroll'}),'/assets/category-icons/genshin-reroll.png');
   assert.equal(page.categoryIcon('Passe Booyah','freefire'),'/assets/category-icons/freefire-passe.png');
-  assert.equal(page.headerArtwork({...defaults,product:'Conta',experience:'Blox Fruits'}),'/assets/category-icons/roblox-blox-fruits.png');
-  assert.equal(page.headerArtwork({...defaults,product:'Robux',experience:'Blox Fruits'}),'/assets/category-icons/roblox-robux.png');
+  assert.equal(page.headerArtwork({...defaults,product:'Conta',experience:'Blox Fruits'}),'/assets/roblox-experiences/inicio-blox-fruits.jpg');
+  assert.equal(page.headerArtwork({...defaults,product:'Robux',experience:'Blox Fruits'}),'/assets/roblox-experiences/inicio-robux.jpg');
   assert.equal(page.headerArtwork({...defaults,cat:'freefire',product:'Diamantes',experience:'Blox Fruits'}),'/assets/category-icons/freefire-diamantes.png');
   assert.equal(page.headerArtwork({...defaults,cat:'valorant',product:'Valorant Points'}),'/assets/category-icons/valorant-vp.png');
   assert.equal(page.headerArtwork({...defaults,cat:'fortnite',product:'V-Bucks'}),'/assets/category-icons/fortnite-vbucks.png');
@@ -84,7 +85,7 @@ test('cada subcategoria tem um arquivo de imagem próprio',()=>{
     selections.push(...sections.map(experience=>({product:'',experience})));
     for(const selection of selections){
       const src=page.headerArtwork({...selection,cat:id}).split('?')[0];
-      assert.match(src,/\.(png|webp)$/);
+      assert.match(src,/\.(png|webp|jpg)$/);
       assert.ok(fs.existsSync('.'+src),src);
       assert.ok(!images.has(src),src);
       images.add(src);

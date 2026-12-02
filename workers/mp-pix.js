@@ -52,7 +52,7 @@
     outros:{labels:{Conta:'Contas de outros jogos',Moedas:'Moedas de jogos',Item:'Itens de outros jogos','Serviço':'Serviços de outros jogos',Outros:'Outros'}},
     premium:{
       labels:{...Object.fromEntries(subscriptionServices.slice(0,-1).map(name=>[name,name])),
-        'Gift card':'Gift Cards','Outras assinaturas':'Outras assinaturas',Outros:'Outros produtos digitais'},
+        'Gift card':'Gift Cards','Outras assinaturas':'Outras assinaturas'},
       sections:Object.fromEntries(subscriptionServices.map(name=>[name,'Assinatura'])),
       aliases:{Assinatura:'Outras assinaturas'}
     }

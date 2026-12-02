@@ -36,7 +36,7 @@
     'Gift card':'gift'
   };
   var categoryIcons = {
-    roblox:{Conta:'contas',Robux:'robux','Blox Fruits':'blox-fruits','Grow a Garden':'grow-a-garden',Brookhaven:'brookhaven','Adopt Me':'adopt-me','Murder Mystery 2':'murder-mystery','Blade Ball':'blade-ball'},
+    roblox:{'Murder Mystery 2':'murder-mystery'},
     freefire:{Conta:'contas',Diamantes:'diamantes',Codiguin:'codiguin','Likes / Curtidas':'curtidas','Passe Booyah':'passe',Outros:'outros','Serviço':'servicos'},
     valorant:{Conta:'contas','Contas (email não confirmado)':'contas-email','Valorant Points':'vp','Skins de armas':'skins','Passe de Batalha':'passe',Acessórios:'acessorios',Elojob:'elojob',Coach:'coach-guias','Guias e eBooks':'guias',Item:'itens','Serviço':'servicos',Outros:'outros'},
     lol:{Conta:'contas','Contas (email não confirmado)':'contas-email','Teamfight Tactics':'tft','Riot Points':'rp','Skins de campeões':'skins','Passes de evento':'passes',Boosting:'boosting',Coach:'coach-guias','Guias e eBooks':'guias',Item:'itens','Serviço':'boosting',Outros:'outros'},
@@ -46,12 +46,18 @@
     outros:{Conta:'contas',Item:'itens','Serviço':'servicos',Outros:'outros'},
     premium:{Netflix:'netflix','Prime Video':'prime-video','Disney+':'disney-plus','HBO Max':'hbo-max',Spotify:'spotify',
       'YouTube Premium':'youtube-premium',Crunchyroll:'crunchyroll','PlayStation Plus':'playstation-plus',
-      'Xbox Game Pass':'xbox-game-pass','Discord Nitro':'discord-nitro','Outras assinaturas':'assinaturas',Outros:'outros'}
+      'Xbox Game Pass':'xbox-game-pass','Discord Nitro':'discord-nitro','Outras assinaturas':'assinaturas'}
+  };
+  var robloxArtwork = {
+    Conta:'contas', Robux:'robux', 'Serviço':'servicos', 'Outros jogos':'outros-jogos',
+    'Blox Fruits':'blox-fruits', 'Grow a Garden':'grow-a-garden', Brookhaven:'brookhaven',
+    'Adopt Me':'adopt-me', 'Pet Simulator':'pet-simulator-99', 'Blade Ball':'blade-ball'
   };
   function categoryIcon(value, category) {
+    if(category==='roblox'&&Object.hasOwn(robloxArtwork,value))return '/assets/roblox-experiences/inicio-'+robloxArtwork[value]+'.jpg';
     var icons=Object.hasOwn(categoryIcons,category)?categoryIcons[category]:null;
     if(!icons||!Object.hasOwn(icons,value))return '';
-    var version=category==='premium'&&value!=='Outras assinaturas'&&value!=='Outros'?'?v=artes-1':'';
+    var version=category==='premium'&&value!=='Outras assinaturas'?'?v=artes-1':'';
     return '/assets/category-icons/'+category+'-'+icons[value]+'.png'+version;
   }
   function selectedExperience(current) {
@@ -77,11 +83,8 @@
     if(value==='V-Bucks'&&category==='fortnite')return '/assets/product-art/vbucks-fortnite.webp';
     if(value==='Diamantes'&&category==='freefire')return '/assets/product-art/diamantes-free-fire.webp?v=2';
     if(value==='Valorant Points'&&category==='valorant')return '/assets/product-art/valorant-points.webp?v=2';
-    if(value==='Conta'&&category==='roblox')return '/assets/roblox-experiences/contas-roblox.webp';
     if(value==='Item'&&category==='roblox')return '/assets/roblox-experiences/itens-roblox.webp';
-    if(value==='Serviço'&&category==='roblox')return '/assets/roblox-experiences/servicos-roblox.webp';
     if(value==='Roblox geral'&&category==='roblox')return '/assets/roblox-experiences/roblox-geral.webp';
-    if(value==='Outros jogos'&&category==='roblox')return '/assets/roblox-experiences/outros-jogos-roblox.webp';
     if(value==='Outros'&&category==='roblox')return '/assets/roblox-experiences/outros-produtos-roblox.webp';
     var experience=Object.hasOwn(experienceCovers,value)?experienceCovers[value]:'';
     var legacyType=root.BloxzuhAdCatalog?.productGroup(category)?.sections;
