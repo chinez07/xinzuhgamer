@@ -92,6 +92,15 @@ test('cada subcategoria tem um arquivo de imagem próprio',()=>{
     }
   }
 });
+test('Vox Seas filtra anúncios novos e anúncios antigos cadastrados pelo nome do jogo',()=>{
+  const experience='Vox Seas';
+  assert.ok(catalog.get('Roblox').sections.includes(experience));
+  assert.equal(page.headerArtwork({...defaults,experience}),'/assets/roblox-experiences/inicio-vox-seas.jpg');
+  assert.ok(catalog.matchesRobloxExperience({section:experience},experience));
+  assert.ok(catalog.matchesRobloxExperience({section:'Outros jogos',experienceName:'  VOX SEAS '},experience));
+  assert.ok(!catalog.matchesRobloxExperience({section:'Outros jogos',experienceName:'Vox Seas 2'},experience));
+  assert.equal(catalog.validate({category:'Jogos',subcategory:'Roblox',section:experience,productType:'Item'}),'');
+});
 test('trocar de categoria remove experiência incompatível e limpar remove filtros antigos',()=>{
   const params=new URLSearchParams(page.filterParams('?produto=Conta&experiencia=Blox+Fruits&q=antigo&min=10&max=20&ordem=sales',{...defaults,cat:'freefire'}));
   assert.deepEqual([...params.entries()],[['cat','freefire']]);

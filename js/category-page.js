@@ -54,7 +54,11 @@
     'Adopt Me':'adopt-me', 'Pet Simulator':'pet-simulator-99', 'Blade Ball':'blade-ball'
   };
   function categoryIcon(value, category) {
-    if(category==='roblox'&&Object.hasOwn(robloxArtwork,value))return '/assets/roblox-experiences/inicio-'+robloxArtwork[value]+'.jpg';
+    if(category==='roblox'){
+      var gameArtwork=root.BloxzuhAdCatalog?.robloxGameArtwork||{};
+      if(Object.hasOwn(robloxArtwork,value))return '/assets/roblox-experiences/inicio-'+robloxArtwork[value]+'.jpg';
+      if(Object.hasOwn(gameArtwork,value))return '/assets/roblox-experiences/inicio-'+gameArtwork[value]+'.jpg';
+    }
     var icons=Object.hasOwn(categoryIcons,category)?categoryIcons[category]:null;
     if(!icons||!Object.hasOwn(icons,value))return '';
     var version=category==='premium'&&value!=='Outras assinaturas'?'?v=artes-1':'';

@@ -1,8 +1,23 @@
 // JavaScript / ad-catalog.js / navegador e Node.js / jogos, experiências e produtos.
 (function (root) {
   'use strict';
+  var robloxGameArtwork = {
+    '99 Nights in the Forest':'99-nights-in-the-forest',
+    'Anime Vanguards':'anime-vanguards',
+    'Blue Lock: Rivals':'blue-lock-rivals',
+    'Fisch':'fisch',
+    'Fish It!':'fish-it',
+    'Forsaken':'forsaken',
+    'Jailbreak':'jailbreak',
+    'RIVALS':'rivals',
+    'Steal a Brainrot':'steal-a-brainrot',
+    'Tower Defense Simulator':'tower-defense-simulator',
+    'Volleyball Legends':'volleyball-legends',
+    'Vox Seas':'vox-seas'
+  };
+  var robloxSections = ['Adopt Me','Blade Ball','Blox Fruits','Brookhaven','Grow a Garden','Murder Mystery 2','Pet Simulator',...Object.keys(robloxGameArtwork)];
   var games = {
-    'Roblox': {id:'roblox', sections:['Roblox geral','Adopt Me','Blade Ball','Blox Fruits','Brookhaven','Grow a Garden','Murder Mystery 2','Outros jogos','Pet Simulator'], products:['Conta','Robux','Item','Serviço','Outros']},
+    'Roblox': {id:'roblox', sections:['Roblox geral',...robloxSections.sort((a,b)=>a.localeCompare(b,'pt-BR')),'Outros jogos'], products:['Conta','Robux','Item','Serviço','Outros']},
     'Free Fire': {id:'freefire', sections:[], products:['Conta','Diamantes','Item','Serviço','Outros']},
     'Valorant': {id:'valorant', sections:[], products:['Conta','Valorant Points','Item','Serviço','Outros']},
     'League of Legends': {id:'lol', sections:[], products:['Conta','Riot Points','Item','Serviço','Outros']},
@@ -78,6 +93,11 @@
     if(value==='Outros jogos')return 'Outros jogos Roblox';
     return value;
   }
+  function matchesRobloxExperience(ad, experience) {
+    if (!experience || ad.section===experience) return true;
+    return ad.section==='Outros jogos' && Object.hasOwn(robloxGameArtwork,experience) &&
+      String(ad.experienceName||'').trim().toLowerCase()===experience.toLowerCase();
+  }
   function productFields(category, selection, section) {
     var sections=productGroup(category)?.sections;
     if (sections&&Object.hasOwn(sections,selection)) return {productType:sections[selection],section:selection};
@@ -114,7 +134,8 @@
     return {decision:'approved',reason:'Verificações básicas do texto concluídas; a compatibilidade detalhada ainda depende da análise e revisão.'};
   }
   root.BloxzuhAdCatalog = {games:games, get:get, validate:validate,reviewText:reviewText,
-    productGroup:productGroup,productFilter:productFilter,productFields:productFields,productLabel:productLabel,robloxExperienceLabel:robloxExperienceLabel};
+    productGroup:productGroup,productFilter:productFilter,productFields:productFields,productLabel:productLabel,
+    robloxExperienceLabel:robloxExperienceLabel,robloxGameArtwork:robloxGameArtwork,matchesRobloxExperience:matchesRobloxExperience};
   if (typeof module === 'object' && module.exports) module.exports = root.BloxzuhAdCatalog;
 })(typeof window !== 'undefined' ? window : globalThis);
 
