@@ -186,6 +186,40 @@
     var container=$('categoryQuickLinks');renderOptions(container,$('fProduct'));
     container.setAttribute('aria-label','Tipos de produto em '+info($('fCat').value).name);
   }
+  function enableQuickLinkDrag(track){
+    var drag=null,suppressClick=false;
+    track.addEventListener('pointerdown',function(event){
+      suppressClick=false;
+      if(event.pointerType!=='mouse'||event.button!==0||!event.target.closest('button')||track.scrollWidth<=track.clientWidth)return;
+      drag={id:event.pointerId,x:event.clientX,left:track.scrollLeft,moved:false};
+    });
+    track.addEventListener('pointermove',function(event){
+      if(!drag||event.pointerId!==drag.id||!event.buttons)return;
+      var delta=event.clientX-drag.x;
+      if(!drag.moved&&Math.abs(delta)<6)return;
+      if(!drag.moved){
+        drag.moved=true;
+        suppressClick=true;
+        track.setPointerCapture(event.pointerId);
+        track.classList.add('is-dragging');
+      }
+      track.scrollLeft=drag.left-delta;
+    });
+    function end(event){
+      if(drag?.id!==event.pointerId)return;
+      drag=null;
+      track.classList.remove('is-dragging');
+    }
+    root.addEventListener('pointerup',end);
+    track.addEventListener('pointercancel',end);
+    track.addEventListener('lostpointercapture',end);
+    track.addEventListener('dragstart',function(event){event.preventDefault();});
+    track.addEventListener('click',function(event){
+      if(!suppressClick||event.detail===0)return;
+      event.preventDefault();
+      event.stopPropagation();
+    },true);
+  }
   function sync(){
     var current=values(),entry=info(current.cat);
     if(current.cat==='roblox'&&current.product==='Robux'){$('fExperience').value='';current.experience='';}
@@ -205,6 +239,7 @@
   function clearFilters(){['fSearch','fProduct','fExperience','fMin','fMax'].forEach(function(id){$(id).value='';});$('fSort').value='rel';$('experienceSearch').value='';apply();}
   function init(callback){
     apply=callback;if(initialized){sync();return;}initialized=true;
+    enableQuickLinkDrag($('categoryQuickLinks'));
     var dialog=$('listingFilterDialog'),sidebar=$('listingFilters'),home=$('filterHomeSlot'),mobile=$('mobileFilterSlot');
     $('openListingFilters').onclick=function(){mobile.append(sidebar);dialog.showModal();};
     $('closeListingFilters').onclick=function(){dialog.close();};$('applyListingFilters').onclick=function(){dialog.close();};
