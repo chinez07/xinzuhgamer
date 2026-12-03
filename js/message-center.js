@@ -1,13 +1,12 @@
 (function () {
   'use strict';
 
-  const path = location.pathname.replace(/\/$/, '');
-  if (path !== '/mensagens') return;
+  const get = id => document.getElementById(id);
+  const workspace = get('messageWorkspace');
+  if (!workspace?.closest('#panel-mensagens')) return;
 
   window.zuhstoreMessageCenter = true;
-  document.body.classList.add('has-message-center');
-  document.title = 'Central de mensagens | ZuhStore';
-  const get = id => document.getElementById(id);
+  workspace.classList.add('has-message-center');
   const params = new URLSearchParams(location.search);
   const selectedId = params.get('id');
   const center = get('messageCenter');
@@ -36,10 +35,9 @@
   const dateFormat = new Intl.DateTimeFormat('pt-BR', {day:'2-digit',month:'2-digit',timeZone:'America/Fortaleza'});
   const normalize = value => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
-  get('orderNavigation').hidden = true;
   search.value = (params.get('q') || '').slice(0, 128);
   if (selectedId) {
-    document.body.classList.add('has-selected-conversation');
+    workspace.classList.add('has-selected-conversation');
     get('messagePaneNav').hidden = false;
   } else {
     get('orderLoading').hidden = true;
@@ -51,7 +49,7 @@
     if (id) query.set('id', id);
     if (filter !== 'all') query.set('f', filter);
     if (search.value.trim()) query.set('q', search.value.trim());
-    return '/mensagens' + (query.size ? '?' + query.toString() : '');
+    return '/painel' + (query.size ? '?' + query.toString() : '') + '#mensagens';
   }
 
   function conversation(doc, role, uid) {

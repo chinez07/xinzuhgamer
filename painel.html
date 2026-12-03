@@ -1386,6 +1386,8 @@ img { max-width: 100%; display: block; }
   <script defer src="/js/search-overlay.js?v=cabecalho-1"></script>
 <link rel="stylesheet" href="/css/site-header.css?v=2">
 <link rel="stylesheet" href="/css/account-records.css?v=1">
+<link rel="stylesheet" href="/css/order-chat.css?v=account-1">
+<link rel="stylesheet" href="/css/message-center.css?v=account-1">
   <link rel="stylesheet" href="/css/cart.css?v=graphite-2">
   <link rel="stylesheet" href="/css/notification-panel.css?v=3">
 </head>
@@ -1403,7 +1405,7 @@ img { max-width: 100%; display: block; }
         <a href="#" data-panel="ads"><i class="fas fa-tags"></i> Meus Anúncios</a>
         <a href="anunciar.html"><i class="fas fa-plus-circle"></i> Criar Anúncio</a>
         <a href="#" data-panel="sales"><i class="fas fa-shopping-bag"></i> Vendas</a>
-        <a href="/mensagens"><i class="fas fa-comments" aria-hidden="true"></i> Central de mensagens</a>
+        <a href="#mensagens" data-panel="mensagens"><i class="fas fa-comments" aria-hidden="true"></i> Central de mensagens</a>
         <a href="#" data-panel="wallet"><i class="fas fa-wallet"></i> Saldo / Saque</a>
         <a href="#" data-panel="reviews"><i class="fas fa-thumbs-up"></i> Avaliações</a>
         <a href="plano-max.html"><i class="fas fa-crown"></i> Plano MAX</a>
@@ -1496,6 +1498,10 @@ img { max-width: 100%; display: block; }
           <a class="account-record-button" href="/vendas">Ver todos os pedidos</a>
         </div>
         <div class="account-records-list" id="salesList"></div>
+      </section>
+
+      <section class="painel-panel" id="panel-mensagens" aria-label="Central de mensagens">
+        <p id="accountMessagesStatus" role="status">Carregando a Central de mensagens…</p>
       </section>
 
       <!-- SALDO -->
@@ -1641,7 +1647,7 @@ img { max-width: 100%; display: block; }
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
-  <script src="/js/account-records.js?v=1"></script>
+  <script src="/js/account-records.js?v=2"></script>
   <script src="/js/firebase-config.js?v=1"></script><script src="/js/firebase-auth.js?v=busca-global-1"></script>
   <script src="js/max-client.js?v=crown-shine-1"></script>
   <script src="/js/background-settings.js?v=2"></script>
@@ -1652,6 +1658,7 @@ img { max-width: 100%; display: block; }
   <script src="/js/notificacoes.js?v=painel-3"></script>
   <script src="/js/account-data.js?v=review-1"></script>
   <script src="js/painel-settings.js?v=account-code-1"></script>
+  <script src="/js/account-messages.js?v=1"></script>
   <script>
   (function () {
     function msg(text, type) {
@@ -1707,6 +1714,7 @@ img { max-width: 100%; display: block; }
       if (updateHash !== false && location.hash !== '#' + id) history.replaceState(null, '', '#' + id);
       if (window.BloxzuhSellerSettings) BloxzuhSellerSettings.open(id);
       if (id === 'reviews' && typeof loadReviews === 'function') loadReviews();
+      if (id === 'mensagens') ZuhAccountMessages.open();
     }
 
     function openHashPanel() {var id = location.hash.slice(1); showPanel(document.getElementById('panel-' + id) ? id : 'dash', false);}
@@ -2192,7 +2200,7 @@ img { max-width: 100%; display: block; }
         else profileLink.removeAttribute('href');
       }
       if (!user) {
-        window.location.href = 'login.html?redirect=' + encodeURIComponent('painel.html' + location.hash);
+        window.location.href = 'login.html?redirect=' + encodeURIComponent('/painel' + location.search + location.hash);
         return;
       }
       const elUser = document.getElementById('painelUser');

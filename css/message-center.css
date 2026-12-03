@@ -1,13 +1,13 @@
 .message-composer-icon {display:none}
-.has-message-center .message-workspace {
+.message-workspace.has-message-center {
   --inbox-list:#25252c;
   --inbox-chat:#1c1c22;
   --inbox-gold:#f4c482;
   display:grid;
   grid-template-columns:minmax(250px,32%) minmax(0,1fr);
-  width:min(calc(100% - 40px),1100px);
+  width:min(100%,1100px);
   height:clamp(460px,calc(100dvh - 130px),760px);
-  margin:22px auto;
+  margin:0 auto;
   overflow:hidden;
   border:1px solid #3c3a43;
   border-radius:16px;
@@ -184,14 +184,14 @@
 .has-message-center .composer p {grid-column:1/-1;margin:0;font-size:.69rem}
 .has-message-center .new-messages {bottom:98px}
 @media (max-width:760px) {
-  .has-message-center .message-workspace {
+  .message-workspace.has-message-center {
     display:flex;
     flex-direction:column;
     flex:1;
-    width:calc(100% - 16px);
+    width:100%;
     min-height:0;
-    height:auto;
-    margin:8px auto;
+    height:clamp(390px,calc(100dvh - 165px),720px);
+    margin:0 auto;
   }
   .message-center,.has-message-center .message-pane {flex:1;min-height:0;border:0}
   .has-message-center:not(.has-selected-conversation) .message-pane,

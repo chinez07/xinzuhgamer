@@ -223,7 +223,10 @@
  };
  $('reviewForm').onsubmit=async e=>{e.preventDefault();const vote=new FormData(e.currentTarget).get('reviewVote');if(vote!=='positive'&&vote!=='negative')return;e.submitter.disabled=true;try{await api('/market/review',{orderId:state.id,stars:vote==='positive'?5:1,comment:$('reviewComment').value});$('reviewResult').textContent='Avaliação registrada.';}catch(error){toast(error.message);}finally{e.submitter.disabled=false;}};
  firebase.auth().onAuthStateChanged(async user=>{
-  if(!user){location.replace('/login?redirect='+encodeURIComponent(location.pathname+location.search));return;}
+  if(!user){
+   if(!window.zuhstoreMessageCenter)location.replace('/login?redirect='+encodeURIComponent(location.pathname+location.search));
+   return;
+  }
   if(window.zuhstoreMessageCenter&&!state.id)return;
   state.user=user;try{const profile=await fsGetProfile(user.uid);state.photos.set(user.uid,profile?.photo||profile?.photoURL||user.photoURL||'');}catch(e){}
   if(!/^[A-Za-z0-9_-]{1,128}$/.test(state.id)){$('orderLoading').textContent='Pedido não encontrado.';return;}

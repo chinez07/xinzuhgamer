@@ -37,7 +37,7 @@
       (partner ? '<span>' + (seller ? 'Comprador ' : 'Vendedor ') + escape(partner) + '</span>' : '') +
       dateLabel + '</p></div></div>' +
       '<footer class="account-record-actions">' +
-      (canChat(order) ? '<a class="account-record-link" href="/mensagens?id=' + id + '">Abrir conversa</a>' : '') +
+      (canChat(order) ? '<a class="account-record-link" href="/painel?id=' + id + '#mensagens">Abrir conversa</a>' : '') +
       '<a class="account-record-button account-record-primary" href="/pedido?id=' + id + '">' +
       (!seller && status === 'concluido' && !order.reviewed ? 'Ver pedido e avaliar' : 'Ver pedido') + '</a></footer></article>';
   }
