@@ -75,7 +75,16 @@
    }
   }
   refreshReportAvailability();
-  $('chatHeading').textContent='Chat com '+(buyer?'vendedor':'comprador');$('chatPartner').textContent=buyer?(o.sellerName||'Vendedor'):(o.buyerName||'Comprador');$('chatPartner').setAttribute('data-max-uid',buyer?o.sellerUid:o.buyerUid);$('chatPartner').setAttribute('data-max-name','');
+  const partner=buyer?(o.sellerName||'Vendedor'):(o.buyerName||'Comprador');
+  $('chatHeading').textContent='Chat com '+(buyer?'vendedor':'comprador');$('chatPartner').textContent=partner;$('chatPartner').setAttribute('data-max-uid',buyer?o.sellerUid:o.buyerUid);$('chatPartner').setAttribute('data-max-name','');
+  if(window.zuhstoreMessageCenter){
+   $('messagePartnerInitial').textContent=partner.trim().charAt(0).toUpperCase();
+   $('messagePartnerInitial').hidden=!$('partnerAvatar').hidden;
+   $('messageOrderCode').textContent='#'+(o.code||state.id);
+   $('messageOrderCode').hidden=false;
+   $('messageOrderLink').href='/pedido?id='+encodeURIComponent(state.id);
+   $('messageOrderLink').hidden=false;
+  }
   $('chatLocked').hidden=canChat;$('chatLocked').textContent=o.secureVersion!==1?'Este pedido antigo precisa de conferência administrativa. Use o botão de ajuda.':'O chat será liberado quando o pagamento for confirmado.';
   $('composer').hidden=!canChat;$('chatScroll').hidden=!canChat;
   const reviewed=buyer?o.reviewed:o.buyerReviewed;$('reviewBox').hidden=o.status!=='concluido';$('reviewForm').hidden=!!reviewed;$('reviewTitle').textContent=buyer?'Avaliar vendedor':'Avaliar comprador';if(reviewed)$('reviewResult').textContent='Sua avaliação foi registrada.';
@@ -240,6 +249,7 @@
        state.photos.set(uid,photo);
        $('partnerAvatar').src=photo;
        $('partnerAvatar').hidden=false;
+       $('messagePartnerInitial').hidden=true;
        changed=true;
       }
      }catch(e){if(uid===partnerUid)$('partnerPresence').textContent='';}
