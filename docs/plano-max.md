@@ -26,6 +26,7 @@ A página Plano MAX usa o emblema `assets/clube-max-emblema-neon.png` com um ref
 | POST /max/checkout | Pix autenticado, valor fixo no servidor, CPF e consentimento das condições |
 | GET /max/payment?id=... | Consulta somente do próprio pagamento; confirma diretamente no Mercado Pago |
 | POST /max/webhook | Reconsulta o pagamento conhecido no Mercado Pago; não confia em status recebido no corpo |
+| POST /max/webhook/dedicated | Valida a assinatura da integração exclusiva do MAX e reconsulta o pagamento na conta que o emitiu |
 | PUT /max/profile | Salva nome, capa, horários e mensagem; exige assinatura ativa |
 
 A autenticação valida a origem do ID token e consulta `accounts:lookup` do Firebase. Nenhuma informação de assinatura em `localStorage`, no perfil Firestore ou no corpo do checkout concede acesso.
@@ -44,6 +45,14 @@ A autenticação valida a origem do ID token e consulta `accounts:lookup` do Fir
 ### Publicação
 
 Depois de editar o núcleo, execute o build e os testes. Publique o arquivo único gerado no editor do mesmo Worker, preservando secret e binding. O arquivo `workers/wrangler.jsonc` documenta a configuração para futuras implantações por CLI. O front continua publicado por GitHub main → Cloudflare Pages.
+
+### Conta Mercado Pago exclusiva do MAX
+
+Na integração da outra conta, configure o evento **Pagamentos** em **Webhooks** com o endereço `https://bloxzuh-pix.hskkaj48.workers.dev/max/webhook/dedicated`. Use o Access Token de produção de uma aplicação com Pix habilitado.
+
+No Worker `bloxzuh-pix`, adicione os secrets `MAX_MP_ACCESS_TOKEN` e `MAX_MP_WEBHOOK_SECRET`. Configure `MAX_MP_ACCOUNT_ID` com o ID numérico da conta recebedora. O checkout confere a conta associada ao token antes de pedir um novo Pix e verifica o recebedor na confirmação.
+
+Ative `MAX_MP_USE_DEDICATED_ACCOUNT=true` depois de validar os dados da integração. A variável `MAX_SALES_ENABLED` continua controlando a abertura do checkout. Mantenha `MP_ACCESS_TOKEN` para as compras da loja e as cobranças MAX anteriores. Ao desativar o direcionamento para a conta exclusiva, preserve também os secrets e o ID dela para que as cobranças já emitidas possam ser consultadas e receber atualizações.
 
 ## Validação
 

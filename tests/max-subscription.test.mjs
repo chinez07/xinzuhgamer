@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
+import {createHmac} from 'node:crypto';
 import fs from 'node:fs';
 import {handleMaxRequest, maxMembership, maxPaymentState, maxProfileInput, maxValidCPF, MAX_PERIOD} from '../workers/max-core.mjs';
 
@@ -17,7 +18,7 @@ function database() {
 }
 function token(uid = 'alice', aud = 'xinzuhgamer-87ff5') {return 'header.' + Buffer.from(JSON.stringify({aud, iss: 'https://securetoken.google.com/xinzuhgamer-87ff5', sub: uid})).toString('base64url') + '.signature';}
 function fixture() {
-  const db = database(), payments = new Map();
+  const db = database(), payments = new Map(), accountByPayment = new Map();
   const env = {MAX_DB: db, MAX_SALES_ENABLED: 'true', MP_ACCESS_TOKEN: 'mock-token'};
   let created = 0;
   const fetcher = async (url, options = {}) => {
@@ -26,18 +27,25 @@ function fixture() {
       const uid = JSON.parse(Buffer.from(body.idToken.split('.')[1], 'base64url').toString()).sub;
       return Response.json({users: [{localId: uid, email: uid + '@example.test', displayName: 'Loja ' + uid}]});
     }
+    const authorization = options.headers?.Authorization;
+    if (url === 'https://api.mercadolibre.com/users/me') {
+      return Response.json({id: authorization === 'Bearer dedicated-token' ? 200 : 100});
+    }
     if (options.method === 'POST') {
       const body = JSON.parse(options.body);
       const payment = {id: ++created, status: 'pending', currency_id: 'BRL', live_mode: true, ...body,
+        collector_id: authorization === 'Bearer dedicated-token' ? 200 : 100,
         point_of_interaction: {transaction_data: {qr_code: 'mock-pix', qr_code_base64: 'mock-base64'}}};
       payments.set(String(payment.id), payment);
+      accountByPayment.set(String(payment.id), authorization);
       return Response.json(payment);
     }
     const id = url.split('/').at(-1);
-    return payments.has(id) ? Response.json(payments.get(id)) : Response.json({error: 'not-found'}, {status: 404});
+    return payments.has(id) && accountByPayment.get(id) === authorization
+      ? Response.json(payments.get(id)) : Response.json({error: 'not-found'}, {status: 404});
   };
-  async function call(path, body, uid = 'alice', method = body ? 'POST' : 'GET') {
-    const headers = {'Content-Type': 'application/json'};
+  async function call(path, body, uid = 'alice', method = body ? 'POST' : 'GET', extraHeaders = {}) {
+    const headers = {'Content-Type': 'application/json', ...extraHeaders};
     if (uid) headers.Authorization = 'Bearer ' + token(uid);
     const response = await handleMaxRequest(new Request('https://worker.example/max/' + path, {method, headers, body: body ? JSON.stringify(body) : undefined}), env, fetcher);
     return {status: response.status, body: await response.json()};
@@ -45,6 +53,17 @@ function fixture() {
   async function checkout(id = crypto.randomUUID()) {return call('checkout', {cpf: '11144477735', requestId: id, acceptedTerms: true, amount: .01});}
   function approve(id, extra = {}) {Object.assign(payments.get(String(id)), {status: 'approved', date_approved: new Date().toISOString()}, extra);}
   return {db, env, payments, fetcher, call, checkout, approve, get created() {return created;}};
+}
+
+const dedicatedConfig = {
+  MAX_MP_USE_DEDICATED_ACCOUNT: 'true',MAX_MP_ACCESS_TOKEN: 'dedicated-token',
+  MAX_MP_ACCOUNT_ID: '200',MAX_MP_WEBHOOK_SECRET: 'dedicated-signing-secret'
+};
+
+function webhookHeaders(id, secret = dedicatedConfig.MAX_MP_WEBHOOK_SECRET) {
+  const ts = String(Date.now()), requestId = 'test-request-id';
+  const signature = createHmac('sha256', secret).update(`id:${id};request-id:${requestId};ts:${ts};`).digest('hex');
+  return {'x-signature': `ts=${ts},v1=${signature}`, 'x-request-id': requestId};
 }
 test('CPF validation rejects repeated digits and invalid check digits', () => {
   assert.equal(maxValidCPF('111.444.777-35'), true);
@@ -68,6 +87,55 @@ test('Checkout price is server-defined and replay does not create another paymen
   assert.equal(f.payments.get('1').notification_url, 'https://worker.example/max/webhook');
   assert.equal(one.body.member.active, false);
   assert.equal(one.body.paymentId, two.body.paymentId);
+});
+
+test('The dedicated account applies to new MAX payments while older attempts stay on the original account', async () => {
+  const f = fixture(), originalRequest = crypto.randomUUID();
+  const original = await f.checkout(originalRequest);
+  Object.assign(f.env, dedicatedConfig);
+  assert.equal((await f.call('config')).body.salesEnabled, true);
+  assert.equal((await f.checkout(originalRequest)).body.paymentId, original.body.paymentId);
+  const next = await f.checkout();
+  assert.equal(next.status, 200);
+  assert.equal(f.payments.get(original.body.paymentId).collector_id, 100);
+  assert.equal(f.payments.get(next.body.paymentId).collector_id, 200);
+  assert.equal(f.payments.get(next.body.paymentId).notification_url, undefined);
+  f.approve(original.body.paymentId);
+  assert.equal((await f.call('webhook', {data:{id:original.body.paymentId}}, null)).status, 200);
+  assert.equal((await f.call('payment?id=' + original.body.paymentId)).body.status, 'approved');
+  delete f.env.MAX_MP_USE_DEDICATED_ACCOUNT;
+  assert.equal((await f.call('payment?id=' + next.body.paymentId)).status, 200);
+  assert.equal(f.created, 2);
+});
+
+test('A dedicated MAX webhook needs the separate signature and consults only that account', async () => {
+  const f = fixture();
+  Object.assign(f.env, dedicatedConfig);
+  const {body:{paymentId}} = await f.checkout();
+  const route = 'webhook/dedicated?data.id=' + paymentId;
+  f.approve(paymentId);
+  assert.equal((await f.call(route, {data:{id:paymentId}}, null)).status, 401);
+  assert.equal((await f.call(route, {}, null, 'POST', webhookHeaders(paymentId,'wrong-key'))).status, 401);
+  assert.equal((await f.call(route, {}, null, 'POST', webhookHeaders('999'))).status, 401);
+  assert.equal((await f.call('webhook', {data:{id:paymentId}}, null)).body.skipped, true);
+  assert.equal((await f.call('public?uid=alice', null, null)).body.active, false);
+  assert.equal((await f.call(route, {data:{id:'999'}}, null, 'POST', webhookHeaders(paymentId))).status, 200);
+  assert.equal((await f.call('public?uid=alice', null, null)).body.active, true);
+});
+
+test('The dedicated checkout cannot fall back or issue a Pix to a mismatched recipient', async () => {
+  const f = fixture();
+  Object.assign(f.env, dedicatedConfig, {MAX_MP_WEBHOOK_SECRET:''});
+  assert.equal((await f.call('config')).body.salesEnabled, false);
+  assert.equal((await f.checkout()).status, 503);
+  Object.assign(f.env, dedicatedConfig, {MAX_MP_ACCOUNT_ID:'999'});
+  assert.equal((await f.checkout()).status, 503);
+  assert.equal(f.created, 0);
+  Object.assign(f.env, dedicatedConfig);
+  const {body:{paymentId}} = await f.checkout();
+  f.approve(paymentId, {collector_id:100});
+  assert.equal((await f.call('payment?id='+paymentId)).status, 409);
+  assert.equal((await f.call('public?uid=alice', null, null)).body.active, false);
 });
 test('A pending or client-declared approved payment cannot grant MAX', async () => {
   const f = fixture();
