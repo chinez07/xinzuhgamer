@@ -48,11 +48,11 @@ Depois de editar o núcleo, execute o build e os testes. Publique o arquivo úni
 
 ### Conta Mercado Pago exclusiva do MAX
 
-Na integração da outra conta, configure o evento **Pagamentos** em **Webhooks** com o endereço `https://bloxzuh-pix.hskkaj48.workers.dev/max/webhook/dedicated`. Use o Access Token de produção de uma aplicação com Pix habilitado.
+Crie a aplicação **ZuhStore Plano MAX** com **Checkout Transparente** e **API de Orders**. Em **Configuração de webhooks**, use o evento **Order (Mercado Pago)** e o endereço `https://bloxzuh-pix.hskkaj48.workers.dev/max/webhook/dedicated`. Use o Access Token de produção de uma aplicação com Pix habilitado. Guarde o ambiente de teste em configuração isolada.
 
 No Worker `bloxzuh-pix`, adicione os secrets `MAX_MP_ACCESS_TOKEN` e `MAX_MP_WEBHOOK_SECRET`. Configure `MAX_MP_ACCOUNT_ID` com o ID numérico da conta recebedora. O checkout confere a conta associada ao token antes de pedir um novo Pix e verifica o recebedor na confirmação.
 
-Ative `MAX_MP_USE_DEDICATED_ACCOUNT=true` depois de validar os dados da integração. A variável `MAX_SALES_ENABLED` continua controlando a abertura do checkout. Mantenha `MP_ACCESS_TOKEN` para as compras da loja e as cobranças MAX anteriores. Ao desativar o direcionamento para a conta exclusiva, preserve também os secrets e o ID dela para que as cobranças já emitidas possam ser consultadas e receber atualizações.
+Ative `MAX_MP_USE_DEDICATED_ACCOUNT=true` depois de validar os dados da integração. Novos Pix usam Orders. A variável `MAX_SALES_ENABLED` continua controlando a abertura do checkout. Mantenha `MP_ACCESS_TOKEN` para as compras da loja e as cobranças MAX anteriores. Ao desativar o direcionamento para a conta exclusiva, preserve também os secrets e o ID dela para que as cobranças já emitidas possam ser consultadas e receber atualizações.
 
 ## Validação
 

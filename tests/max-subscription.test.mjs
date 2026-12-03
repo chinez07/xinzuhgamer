@@ -33,6 +33,17 @@ function fixture() {
     }
     if (options.method === 'POST') {
       const body = JSON.parse(options.body);
+      if (url.endsWith('/v1/orders')) {
+        const charge = body.transactions.payments[0];
+        const order = {...body,id:'ORD'+String(++created).padStart(12,'0'),user_id:authorization === 'Bearer dedicated-token' ? '200' : '100',
+          country_code:'BRA',status:'action_required',status_detail:'waiting_transfer',transactions:{payments:[{
+            ...charge,status:'action_required',status_detail:'waiting_transfer',date_of_expiration:new Date(Date.now()+30*60000).toISOString(),
+            payment_method:{...charge.payment_method,qr_code:'orders-pix',qr_code_base64:'orders-base64'}
+          }]}};
+        payments.set(order.id,order);
+        accountByPayment.set(order.id,authorization);
+        return Response.json(order);
+      }
       const payment = {id: ++created, status: 'pending', currency_id: 'BRL', live_mode: true, ...body,
         collector_id: authorization === 'Bearer dedicated-token' ? 200 : 100,
         point_of_interaction: {transaction_data: {qr_code: 'mock-pix', qr_code_base64: 'mock-base64'}}};
@@ -51,7 +62,16 @@ function fixture() {
     return {status: response.status, body: await response.json()};
   }
   async function checkout(id = crypto.randomUUID()) {return call('checkout', {cpf: '11144477735', requestId: id, acceptedTerms: true, amount: .01});}
-  function approve(id, extra = {}) {Object.assign(payments.get(String(id)), {status: 'approved', date_approved: new Date().toISOString()}, extra);}
+  function approve(id, extra = {}) {
+    const record = payments.get(String(id));
+    if (String(id).startsWith('ORD')) {
+      const status = {status:'processed',status_detail:'accredited'};
+      Object.assign(record.transactions.payments[0],status,{paid_amount:'45.00'});
+      Object.assign(record,status,{total_paid_amount:'45.00',last_updated_date:new Date().toISOString()},extra);
+      return;
+    }
+    Object.assign(record,{status:'approved',date_approved:new Date().toISOString()},extra);
+  }
   return {db, env, payments, fetcher, call, checkout, approve, get created() {return created;}};
 }
 
@@ -98,7 +118,9 @@ test('The dedicated account applies to new MAX payments while older attempts sta
   const next = await f.checkout();
   assert.equal(next.status, 200);
   assert.equal(f.payments.get(original.body.paymentId).collector_id, 100);
-  assert.equal(f.payments.get(next.body.paymentId).collector_id, 200);
+  assert.equal(f.payments.get(next.body.paymentId).user_id, '200');
+  assert.equal(next.body.qrCode,'orders-pix');
+  assert.equal(f.payments.get(next.body.paymentId).total_amount,'45.00');
   assert.equal(f.payments.get(next.body.paymentId).notification_url, undefined);
   f.approve(original.body.paymentId);
   assert.equal((await f.call('webhook', {data:{id:original.body.paymentId}}, null)).status, 200);
@@ -113,14 +135,21 @@ test('A dedicated MAX webhook needs the separate signature and consults only tha
   Object.assign(f.env, dedicatedConfig);
   const {body:{paymentId}} = await f.checkout();
   const route = 'webhook/dedicated?data.id=' + paymentId;
-  f.approve(paymentId);
   assert.equal((await f.call(route, {data:{id:paymentId}}, null)).status, 401);
   assert.equal((await f.call(route, {}, null, 'POST', webhookHeaders(paymentId,'wrong-key'))).status, 401);
   assert.equal((await f.call(route, {}, null, 'POST', webhookHeaders('999'))).status, 401);
   assert.equal((await f.call('webhook', {data:{id:paymentId}}, null)).body.skipped, true);
   assert.equal((await f.call('public?uid=alice', null, null)).body.active, false);
-  assert.equal((await f.call(route, {data:{id:'999'}}, null, 'POST', webhookHeaders(paymentId))).status, 200);
+  const event = {type:'order',user_id:'200',live_mode:true,data:{id:paymentId,status:'processed',status_detail:'accredited'}};
+  assert.equal((await f.call(route, event, null, 'POST', webhookHeaders(paymentId))).status, 503);
+  f.approve(paymentId);
+  assert.equal((await f.call(route, {...event,live_mode:false}, null, 'POST', webhookHeaders(paymentId))).status, 200);
+  assert.equal((await f.call('payment?id='+paymentId)).body.member.active,false);
+  assert.equal((await f.call(route, event, null, 'POST', webhookHeaders(paymentId))).status, 200);
   assert.equal((await f.call('public?uid=alice', null, null)).body.active, true);
+  f.payments.get(paymentId).status_detail='partially_refunded';
+  assert.equal((await f.call(route, event, null, 'POST', webhookHeaders(paymentId))).status, 200);
+  assert.equal((await f.call('public?uid=alice', null, null)).body.active, false);
 });
 
 test('The dedicated checkout cannot fall back or issue a Pix to a mismatched recipient', async () => {
@@ -133,7 +162,7 @@ test('The dedicated checkout cannot fall back or issue a Pix to a mismatched rec
   assert.equal(f.created, 0);
   Object.assign(f.env, dedicatedConfig);
   const {body:{paymentId}} = await f.checkout();
-  f.approve(paymentId, {collector_id:100});
+  f.approve(paymentId, {user_id:'100'});
   assert.equal((await f.call('payment?id='+paymentId)).status, 409);
   assert.equal((await f.call('public?uid=alice', null, null)).body.active, false);
 });

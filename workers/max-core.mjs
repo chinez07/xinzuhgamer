@@ -6,8 +6,10 @@ const PROJECT = 'xinzuhgamer-87ff5';
 const FIREBASE_KEY = 'AIzaSyCaBMtonCi3KKKCvr8MuaMbsNOC14960Is';
 const initialized = new WeakMap();
 const dedicatedMaxPrefix = 'MAX-DEDICATED:';
+const maxOrderPrefix = 'MAX-ORDER:';
 const dedicatedMaxWebhook = '/max/webhook/dedicated';
 const paymentIdPattern = /^\d{1,32}$/;
+const orderIdPattern = /^ORD[A-Z0-9]{8,61}$/i;
 
 function maxError(message, status = 400) {throw Object.assign(new Error(message), {status});}
 function maxJSON(value, status = 200) {
@@ -149,7 +151,7 @@ function maxSalesEnabled(env) {
 }
 
 function maxIsDedicated(reference) {
-  return reference.startsWith(dedicatedMaxPrefix);
+  return reference.startsWith(dedicatedMaxPrefix) || reference.startsWith(maxOrderPrefix);
 }
 
 function maxMPToken(env, reference) {
@@ -160,7 +162,8 @@ function maxMPToken(env, reference) {
 
 async function maxMP(env, fetcher, record) {
   const token = maxMPToken(env, record.reference);
-  const response = await fetcher('https://api.mercadopago.com/v1/payments/' + encodeURIComponent(record.payment_id), {headers: {Authorization: 'Bearer ' + token}});
+  const resource = record.reference.startsWith(maxOrderPrefix) ? 'orders' : 'payments';
+  const response = await fetcher('https://api.mercadopago.com/v1/' + resource + '/' + encodeURIComponent(record.payment_id), {headers: {Authorization: 'Bearer ' + token}});
   if (!response.ok) maxError('Não foi possível consultar o Pix agora. Tente novamente.', 502);
   return response.json();
 }
@@ -175,7 +178,7 @@ async function maxDedicatedAccountMatches(env, fetcher, token) {
 }
 
 async function maxWebhookSignatureValid(request, env, id) {
-  if (!env.MAX_MP_WEBHOOK_SECRET || !paymentIdPattern.test(id)) return false;
+  if (!env.MAX_MP_WEBHOOK_SECRET || !(paymentIdPattern.test(id) || orderIdPattern.test(id))) return false;
   const signature = new URLSearchParams((request.headers.get('x-signature') || '').split(',').map(part => part.trim()).join('&'));
   const timestamp = signature.get('ts') || '', digest = signature.get('v1') || '';
   const requestId = request.headers.get('x-request-id') || '';
@@ -199,12 +202,45 @@ export function maxPaymentState(payment, record, allowTest = false, accountId = 
   if (status === 'approved' && (!Number.isFinite(paidAt) || paidAt <= 0 || paidAt > Date.now() + 300000)) maxError('Data de aprovação inválida.', 409);
   return {status, live: live ? 1 : 0, paidAt: Number.isFinite(paidAt) ? paidAt : null};
 }
-async function maxSync(db, env, record, payment) {
+function maxOrderState(order, record, accountId, liveEvent = false) {
+  const payments = order.transactions?.payments;
+  const payment = Array.isArray(payments) && payments.length === 1 ? payments[0] : null;
+  if (!orderIdPattern.test(order.id) || order.id !== record.payment_id || order.external_reference !== record.reference ||
+      String(order.user_id) !== accountId || order.country_code !== 'BRA' || order.type !== 'online' ||
+      Number(order.total_amount) !== MAX_PRICE || Number(payment?.amount) !== MAX_PRICE ||
+      payment.payment_method?.id !== 'pix' || payment.payment_method?.type !== 'bank_transfer') {
+    maxError('O pagamento não corresponde à assinatura.', 409);
+  }
+  const statusIs = (status, detail = status) => [order, payment].some(item => item.status === status || item.status_detail === detail);
+  if (order.live_mode === false) return {status: 'test_payment', live: 0, paidAt: null};
+  if (statusIs('charged_back') || order.transactions.chargebacks?.length) return {status: 'charged_back', live: 0, paidAt: null};
+  if (statusIs('refunded') || statusIs('partially_refunded') || order.transactions.refunds?.some(refund => refund.status === 'processed')) {
+    return {status: 'refunded', live: 0, paidAt: null};
+  }
+  if (statusIs('expired')) return {status: 'expired', live: 0, paidAt: null};
+  if (statusIs('canceled')) return {status: 'cancelled', live: 0, paidAt: null};
+  if (statusIs('failed')) return {status: 'rejected', live: 0, paidAt: null};
+  const approved = [order, payment].every(item => item.status === 'processed' && item.status_detail === 'accredited');
+  if (!approved || !(liveEvent || record.live === 1 || order.live_mode === true)) return {status: 'pending', live: 0, paidAt: null};
+  if (Number(order.total_paid_amount) !== MAX_PRICE || Number(payment.paid_amount) !== MAX_PRICE) {
+    maxError('O valor pago não corresponde à assinatura.', 409);
+  }
+  const paidAt = Date.parse(order.last_updated_date || '');
+  if (!Number.isFinite(paidAt) || paidAt <= 0 || paidAt > Date.now() + 300000) maxError('Data de aprovação inválida.', 409);
+  return {status: 'approved', live: 1, paidAt};
+}
+
+function maxProviderState(env, record, payment, liveEvent) {
   const dedicated = maxIsDedicated(record.reference);
   if (dedicated && !paymentIdPattern.test(env.MAX_MP_ACCOUNT_ID || '')) maxError('A conta deste Pix está temporariamente indisponível.', 503);
-  const state = maxPaymentState(payment, record, !dedicated && env.MAX_ALLOW_TEST_PAYMENTS === 'true', dedicated ? env.MAX_MP_ACCOUNT_ID : '');
+  if (record.reference.startsWith(maxOrderPrefix)) return maxOrderState(payment, record, env.MAX_MP_ACCOUNT_ID, liveEvent);
+  return maxPaymentState(payment, record, !dedicated && env.MAX_ALLOW_TEST_PAYMENTS === 'true', dedicated ? env.MAX_MP_ACCOUNT_ID : '');
+}
+
+async function maxSync(db, env, record, payment, liveEvent = false) {
+  const state = maxProviderState(env, record, payment, liveEvent);
   // Uma consulta antiga não pode reativar um pagamento já estornado.
-  await db.prepare("UPDATE max_payments SET status = ?, live = ?, paid_at = COALESCE(?, paid_at) WHERE payment_id = ? AND NOT (status IN ('refunded', 'charged_back') AND ? NOT IN ('refunded', 'charged_back')) AND NOT (status = 'approved' AND ? IN ('pending', 'in_process', 'authorized'))")
+  await db.prepare("UPDATE max_payments SET status = ?, live = ?, paid_at = COALESCE(paid_at, ?) WHERE payment_id = ? AND NOT (status IN ('refunded', 'charged_back') AND ? NOT IN ('refunded', 'charged_back')) AND NOT (status = 'approved' AND ? IN ('pending', 'in_process', 'authorized', 'test_payment'))")
     .bind(state.status, state.live, state.paidAt, record.payment_id, state.status, state.status).run();
   const saved = await db.prepare('SELECT status, live, paid_at FROM max_payments WHERE payment_id = ?').bind(record.payment_id).first();
   return {status: saved.status, live: saved.live, paidAt: saved.paid_at};
@@ -218,11 +254,13 @@ async function maxCheckout(request, env, user, fetcher) {
   if (!/^[a-f0-9-]{36}$/i.test(body.requestId || '')) maxError('Identificador de checkout inválido.');
   const db = env.MAX_DB;
   if ((await maxMember(db, user.uid)).active) maxError('Seu Plano MAX já está ativo. Aguarde o vencimento para assinar ou renovar.', 409);
-  const proposedReference = (env.MAX_MP_USE_DEDICATED_ACCOUNT === 'true' ? dedicatedMaxPrefix : 'MAX:') + user.uid + ':' + body.requestId;
+  const prefix = env.MAX_MP_USE_DEDICATED_ACCOUNT === 'true' ? maxOrderPrefix : 'MAX:';
+  const proposedReference = prefix === maxOrderPrefix ? prefix + crypto.randomUUID() : prefix + user.uid + ':' + body.requestId;
   await db.prepare('INSERT INTO max_intents(reference, uid, request_id, created_at) VALUES(?, ?, ?, ?) ON CONFLICT(uid, request_id) DO NOTHING')
     .bind(proposedReference, user.uid, body.requestId, Date.now()).run();
   const intent = await db.prepare('SELECT reference, payment_id, created_at FROM max_intents WHERE uid = ? AND request_id = ?').bind(user.uid, body.requestId).first();
   const {reference} = intent;
+  const orders = reference.startsWith(maxOrderPrefix);
   let payment;
   if (intent.payment_id) payment = await maxMP(env, fetcher, intent);
   else {
@@ -234,18 +272,23 @@ async function maxCheckout(request, env, user, fetcher) {
     const hex = [...new Uint8Array(digest)].map(x => x.toString(16).padStart(2, '0')).join('');
     const key = [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20, 32)].join('-');
     const parts = user.name.split(/\s+/);
-    const response = await fetcher('https://api.mercadopago.com/v1/payments', {
+    const payer = {email: user.email, first_name: parts[0], last_name: parts.slice(1).join(' ') || 'ZuhStore',
+      identification: {type: 'CPF', number: String(body.cpf).replace(/\D/g, '')}};
+    const amount = MAX_PRICE.toFixed(2);
+    const payload = orders ? {type: 'online', processing_mode: 'automatic', total_amount: amount, external_reference: reference,
+      transactions: {payments: [{amount, expiration_time: 'PT30M', payment_method: {id: 'pix', type: 'bank_transfer'}}]}, payer
+    } : {transaction_amount: MAX_PRICE, description: 'Clube MAX ZuhStore · 30 dias', payment_method_id: 'pix',
+      external_reference: reference, metadata: {bloxzuh_max_uid: user.uid}, date_of_expiration: new Date(intent.created_at + 30 * 60000).toISOString(),
+      ...(!dedicated && {notification_url: new URL('/max/webhook', request.url).href}), payer};
+    const resource = orders ? 'orders' : 'payments';
+    const response = await fetcher('https://api.mercadopago.com/v1/' + resource, {
       method: 'POST', headers: {'Content-Type': 'application/json', Authorization: 'Bearer ' + token, 'X-Idempotency-Key': key},
-      body: JSON.stringify({transaction_amount: MAX_PRICE, description: 'Clube MAX ZuhStore · 30 dias', payment_method_id: 'pix',
-        external_reference: reference, metadata: {bloxzuh_max_uid: user.uid},
-        date_of_expiration: new Date(intent.created_at + 30 * 60000).toISOString(),
-        // The dedicated application uses its signed webhook configured in Mercado Pago.
-        ...(!dedicated && {notification_url: new URL('/max/webhook', request.url).href}),
-        payer: {email: user.email, first_name: parts[0], last_name: parts.slice(1).join(' ') || 'ZuhStore', identification: {type: 'CPF', number: String(body.cpf).replace(/\D/g, '')}}})
+      body: JSON.stringify(payload)
     });
     payment = await response.json();
-    if (!response.ok || !paymentIdPattern.test(String(payment.id))) maxError('Não foi possível gerar o Pix. Confira seus dados e tente novamente.', 502);
-    maxPaymentState(payment, {payment_id: String(payment.id), reference, uid: user.uid}, false, dedicated ? env.MAX_MP_ACCOUNT_ID : '');
+    if (!response.ok || !(orders ? orderIdPattern : paymentIdPattern).test(String(payment.id))) maxError('Não foi possível gerar o Pix. Confira seus dados e tente novamente.', 502);
+    if (orders && payment.user_id == null) payment = await maxMP(env, fetcher, {reference, payment_id:payment.id});
+    maxProviderState(env, {payment_id: String(payment.id), reference, uid: user.uid}, payment);
     await db.batch([
       db.prepare('UPDATE max_intents SET payment_id = ? WHERE reference = ?').bind(String(payment.id), reference),
       db.prepare('INSERT INTO max_payments(payment_id, uid, reference, status, created_at) VALUES(?, ?, ?, ?, ?) ON CONFLICT(payment_id) DO NOTHING')
@@ -254,9 +297,10 @@ async function maxCheckout(request, env, user, fetcher) {
   }
   const record = {payment_id: String(payment.id), reference, uid: user.uid};
   const state = await maxSync(db, env, record, payment);
-  const transaction = payment.point_of_interaction?.transaction_data || {};
+  const pix = orders ? payment.transactions.payments[0] : null;
+  const transaction = pix?.payment_method || payment.point_of_interaction?.transaction_data || {};
   return {paymentId: record.payment_id, status: state.status, qrCode: transaction.qr_code || '', qrBase64: transaction.qr_code_base64 || '',
-    expiresAt: payment.date_of_expiration || null, member: await maxPublic(db, user.uid)};
+    expiresAt: pix?.date_of_expiration || payment.date_of_expiration || null, member: await maxPublic(db, user.uid)};
 }
 export async function handleMaxRequest(request, env, fetcher = fetch) {
   try {
@@ -274,16 +318,23 @@ export async function handleMaxRequest(request, env, fetcher = fetch) {
     if ((path === '/max/webhook' || path === dedicatedMaxWebhook) && request.method === 'POST') {
       const dedicated = path === dedicatedMaxWebhook;
       let id = url.searchParams.get('data.id') || '';
+      let liveEvent = false;
+      let creditedEvent = false;
       if (dedicated) {
         if (!await maxWebhookSignatureValid(request, env, id)) maxError('Assinatura da notificação inválida.', 401);
+        const event = await request.json().catch(() => null);
+        if (orderIdPattern.test(id)) id = id.toUpperCase();
+        liveEvent = event?.live_mode === true && event?.type === 'order' && String(event?.data?.id).toUpperCase() === id && String(event?.user_id) === env.MAX_MP_ACCOUNT_ID;
+        creditedEvent = liveEvent && event.data.status === 'processed' && event.data.status_detail === 'accredited';
       } else {
         let body = {}; try {body = await request.json();} catch {}
         id = String(body?.data?.id || id || url.searchParams.get('id') || '');
       }
-      if (!paymentIdPattern.test(id)) return maxJSON({ok: true, skipped: true});
+      if (!paymentIdPattern.test(id) && !(dedicated && orderIdPattern.test(id))) return maxJSON({ok: true, skipped: true});
       const record = await db.prepare('SELECT * FROM max_payments WHERE payment_id = ?').bind(id).first();
       if (!record || maxIsDedicated(record.reference) !== dedicated) return maxJSON({ok: true, skipped: true});
-      await maxSync(db, env, record, await maxMP(env, fetcher, record));
+      const state = await maxSync(db, env, record, await maxMP(env, fetcher, record), liveEvent);
+      if (creditedEvent && state.status === 'pending') maxError('Pagamento em sincronização.', 503);
       return maxJSON({ok: true});
     }
     const user = await maxUser(request, fetcher);
