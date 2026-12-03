@@ -13,25 +13,10 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
     body {
   font-family:system-ui,sans-serif;background-color: var(--zuh-base, #181719);
   background: var(--bg);color:var(--text)}
-    .top{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:var(--card);border-bottom:1px solid var(--border)}
-    .logo{display:flex;align-items:center;gap:8px;text-decoration:none;color:#fff;font-weight:800}
-    .logo-i{width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,var(--zuh-action, #84510b),#c68832);display:flex;align-items:center;justify-content:center}
     .wrap{max-width:720px;margin:0 auto;padding:20px 16px 48px}
     h1{font-size:1.35rem;margin-bottom:4px}
     .sub{color:var(--muted);font-size:0.9rem;margin-bottom:18px}
-    .card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px;margin-bottom:12px;text-decoration:none;color:inherit;display:block}
-    .row{display:flex;gap:12px}
-    .thumb{width:72px;height:72px;border-radius:10px;object-fit:cover;background:#2a3040;flex-shrink:0}
-    .title{font-weight:700;margin-bottom:4px}
-    .meta{font-size:0.82rem;color:var(--muted);line-height:1.45}
-    .price{font-weight:800;color:#a9dcff;margin-top:6px}
-    .badge{display:inline-block;font-size:0.72rem;font-weight:700;padding:3px 8px;border-radius:999px;margin-top:6px}
-    .st-aguardando_pagamento{background:rgba(245,158,11,.2);color:#fbbf24}
-    .st-pago,.st-em_entrega{background:rgba(59,130,246,.2);color:#93c5fd}
-    .st-concluido{background:rgba(34,197,94,.2);color:#4ade80}
-    .st-cancelado{background:rgba(239,68,68,.15);color:#f87171}
     .empty{text-align:center;padding:40px 16px;color:var(--muted)}
-    .btn{display:inline-block;background:var(--p);color:#fff;border:none;border-radius:10px;padding:10px 16px;font-weight:700;text-decoration:none}
   </style>
 <script>(function(){document.documentElement.setAttribute("data-mode","dark");localStorage.setItem("xinzuh-mode","dark");})();</script><script>
 (function(){
@@ -57,47 +42,32 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
 <link rel="stylesheet" href="/css/site-header.css?v=2">
   <link rel="stylesheet" href="/css/cart.css?v=graphite-2">
   <link rel="stylesheet" href="/css/notification-panel.css?v=3">
+  <link rel="stylesheet" href="/css/account-records.css?v=1">
 </head>
 <body data-wide-page="vendas">
   <header class="site-header" data-site-header>
     <div class="site-header-inner"><a class="site-header-logo" href="/"><img src="/assets/zuhstore-logo.png" width="36" height="36" alt="">ZuhStore</a></div>
   </header>
   <script src="/js/site-header.js?v=conta-1"></script>
-  <div class="wrap">
-    <h1>Minhas Vendas</h1>
-    <p class="sub">Pedidos recebidos nos seus anúncios.</p>
-    <div id="list"><div class="empty">Carregando…</div></div>
-  </div>
+  <main class="wrap account-orders">
+    <div class="account-records-heading">
+      <div><h1>Minhas vendas</h1><p class="sub">Acompanhe os pedidos recebidos nos seus anúncios.</p></div>
+      <a class="account-record-button" href="/mensagens?f=seller"><i class="fas fa-comments" aria-hidden="true"></i> Central de mensagens</a>
+    </div>
+    <div class="account-records-filters">
+      <label>Buscar pedido<input id="ordersSearch" type="search" placeholder="Produto, pessoa ou código"></label>
+      <label>Status<select id="ordersStatus"><option value="">Todos os status</option></select></label>
+    </div>
+    <p class="account-records-result" id="ordersResult" role="status">Carregando pedidos…</p>
+    <div id="list" class="account-records-list"></div>
+  </main>
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
   <script src="/js/firebase-config.js?v=1"></script><script src="/js/firebase-auth.js?v=busca-global-1"></script>
   <script src="js/max-client.js?v=crown-shine-1"></script>
-  <script>
-  function esc(value){return String(value == null ? '' : value).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
-  function money(n){ return 'R$ '+(Number(n)||0).toFixed(2).replace('.',','); }
-  function label(s){ return ({aguardando_pagamento:'Aguardando pagamento',pago:'Pago',em_entrega:'Em entrega',concluido:'Concluído',cancelado:'Cancelado'})[s]||s; }
-  firebase.auth().onAuthStateChanged(async function(user){
-    if(!user){ location.href='login.html'; return; }
-    var el=document.getElementById('list');
-    try{
-      var snap=await firebase.firestore().collection('orders').where('sellerUid','==',user.uid).limit(50).get();
-      var list=[];
-      snap.forEach(function(doc){ list.push(Object.assign({id:doc.id},doc.data())); });
-      list.sort(function(a,b){ return (b.createdAtMs||0)-(a.createdAtMs||0); });
-      if(!list.length){
-        el.innerHTML='<div class="empty"><p>Nenhuma venda ainda.</p><a class="btn" style="margin-top:14px" href="anunciar.html">Criar anúncio</a></div>';
-        return;
-      }
-      el.innerHTML=list.map(function(o){
-        var img=o.adCover?'<img class="thumb" src="'+esc(o.adCover)+'" alt="">':'<div class="thumb"></div>';
-        return '<a class="card" href="pedido.html?id='+encodeURIComponent(o.id)+'"><div class="row">'+img+'<div><div class="title">'+esc((o.adTitle||'Pedido'))+'</div><div class="meta">#'+esc((o.code||''))+' · Comprador: '+esc((o.buyerName||''))+'</div><div class="price">'+money(o.total||o.price)+'</div><span class="badge st-'+esc((o.status||''))+'">'+esc(label(o.status))+'</span></div></div></a>';
-      }).join('');
-    }catch(e){
-      el.innerHTML='<div class="empty">Erro: '+esc(publicErrorMessage(e, 'Não foi possível carregar suas vendas.'))+'</div>';
-    }
-  });
-  </script>
+  <script src="/js/account-records.js?v=1"></script>
+  <script>ZuhAccountRecords.initOrders(true);</script>
   <script src="/js/cart.js?v=cabecalho-1"></script>
   <script src="/js/notificacoes.js?v=painel-3"></script>
   <script src="/js/staff-access-link.js?v=4"></script>

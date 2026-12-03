@@ -1385,6 +1385,7 @@ img { max-width: 100%; display: block; }
   <link rel="stylesheet" href="/css/search-fields.css?v=1">
   <script defer src="/js/search-overlay.js?v=cabecalho-1"></script>
 <link rel="stylesheet" href="/css/site-header.css?v=2">
+<link rel="stylesheet" href="/css/account-records.css?v=1">
   <link rel="stylesheet" href="/css/cart.css?v=graphite-2">
   <link rel="stylesheet" href="/css/notification-panel.css?v=3">
 </head>
@@ -1441,9 +1442,16 @@ img { max-width: 100%; display: block; }
 
       <!-- MEUS ANÚNCIOS -->
       <section class="painel-panel" id="panel-ads">
-        <h1>Meus Anúncios</h1>
-        <p class="sub">Gerencie, pause ou exclua seus anúncios.</p>
-        <div id="adsList"></div>
+        <div class="account-records-heading">
+          <div><h1>Meus anúncios</h1><p class="sub">Acompanhe o estoque, as vendas e a revisão dos seus anúncios.</p></div>
+          <a class="btn btn-primary account-record-button" href="/anunciar"><i class="fas fa-plus" aria-hidden="true"></i> Novo anúncio</a>
+        </div>
+        <div class="account-records-filters">
+          <label>Buscar anúncio<input id="adsSearch" type="search" placeholder="Título ou código"></label>
+          <label>Status<select id="adsStatus"><option value="">Todos os status</option><option value="ativo">Ativos</option><option value="pendente">Em revisão</option><option value="reprovado">Reprovados</option><option value="pausado">Pausados</option><option value="esgotado">Esgotados</option></select></label>
+        </div>
+        <p class="account-records-result" id="adsResult" role="status"></p>
+        <div class="account-records-list" id="adsList"></div>
       </section>
 
       <!-- CRIAR -->
@@ -1483,9 +1491,11 @@ img { max-width: 100%; display: block; }
 
       <!-- VENDAS -->
       <section class="painel-panel" id="panel-sales">
-        <h1>Vendas</h1>
-        <p class="sub">Histórico de vendas da sua conta.</p>
-        <div id="salesList"></div>
+        <div class="account-records-heading">
+          <div><h1>Vendas</h1><p class="sub">Histórico de vendas da sua conta.</p></div>
+          <a class="account-record-button" href="/vendas">Ver todos os pedidos</a>
+        </div>
+        <div class="account-records-list" id="salesList"></div>
       </section>
 
       <!-- SALDO -->
@@ -1631,6 +1641,7 @@ img { max-width: 100%; display: block; }
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+  <script src="/js/account-records.js?v=1"></script>
   <script src="/js/firebase-config.js?v=1"></script><script src="/js/firebase-auth.js?v=busca-global-1"></script>
   <script src="js/max-client.js?v=crown-shine-1"></script>
   <script src="/js/background-settings.js?v=2"></script>
@@ -1730,19 +1741,53 @@ img { max-width: 100%; display: block; }
       wrap.innerHTML = '<table class="painel-table"><thead><tr><th>Anúncio</th><th>Preço</th><th>Status</th><th>Vendas</th></tr></thead><tbody>' + rows + '</tbody></table>';
     }
 
+    const adStatuses = {ativo:'Ativo',pausado:'Pausado',pendente:'Em revisão',reprovado:'Reprovado',esgotado:'Esgotado'};
+    function adStatus(ad) {
+      return Object.hasOwn(adStatuses, ad.status) ? ad.status : 'esgotado';
+    }
     function renderAds() {
       const list = document.getElementById('adsList');
+      const query = document.getElementById('adsSearch').value.trim().toLocaleLowerCase('pt-BR').replace(/^#/, '');
+      const status = document.getElementById('adsStatus').value;
+      const visible = cacheAds.filter(function (ad) {
+        return (!status || status === adStatus(ad)) &&
+          (!query || [ad.title, ad.code, ad.id].some(value => String(value ?? '').toLocaleLowerCase('pt-BR').includes(query)));
+      });
+      document.getElementById('adsResult').textContent = visible.length + (visible.length === 1 ? ' anúncio' : ' anúncios');
       if (!cacheAds.length) {
         list.innerHTML = '<div class="empty-state"><i class="fas fa-box-open"></i><p>Você ainda não publicou anúncios.</p></div>';
         return;
       }
-      list.innerHTML = '<div style="overflow-x:auto"><table class="painel-table"><thead><tr><th>Anúncio</th><th>Preço</th><th>Vendas</th><th>Status</th><th>Ações</th></tr></thead><tbody>' +
-        cacheAds.map(function (a) {
-          const badge = a.status === 'ativo' ? 'badge-ativo' : (a.status === 'pausado' ? 'badge-pausado' : a.status === 'reprovado' ? 'badge-reprovado' : 'badge-vendido');
-          const label = ({ativo:'Ativo',pausado:'Pausado',pendente:'Em revisão',reprovado:'Reprovado'})[a.status] || 'Esgotado';
-          const toggleLabel = a.status === 'pendente' ? 'Em revisão' : a.status === 'reprovado' ? 'Corrigir anúncio' : a.status === 'ativo' ? 'Pausar' : 'Ativar';
-          return '<tr><td><strong>' + escapeHtml(a.title) + '</strong><br><small style="color:var(--text-muted)">' + escapeHtml(a.category) + '</small>' + (a.moderationReason ? '<p style="font-size:.85rem;margin:8px 0">'+escapeHtml(a.moderationReason)+'</p>' : '') + '<br><a class="btn-xs" href="anuncio.html?id='+encodeURIComponent(a.id)+'">Ver anúncio</a></td><td>' + money(a.price) + '</td><td><strong>' + String(Number(a.sales) || 0) + '</strong></td><td><span class="badge-status ' + badge + '">' + label + '</span></td><td class="actions-row"><a class="btn-xs" href="anunciar.html?edit=' + encodeURIComponent(a.id) + '" style="text-decoration:none;display:inline-block">Editar</a><button type="button" class="btn-xs" data-act="toggle" '+(a.status==='pendente'||a.status==='reprovado'?'disabled':'')+' data-id="' + a.id + '" data-status="' + a.status + '">' + toggleLabel + '</button>'+(a.status==='pendente'?'<button type="button" class="btn-xs" data-act="review" data-id="'+escapeHtml(a.id)+'">Tentar análise novamente</button>':'')+'<button type="button" class="btn-xs danger" data-act="del" data-id="' + a.id + '">Excluir</button></td></tr>';
-        }).join('') + '</tbody></table></div>';
+      if (!visible.length) {
+        list.innerHTML = '<p class="empty-state">Nenhum anúncio encontrado para esses filtros.</p>';
+        return;
+      }
+      list.innerHTML = visible.map(function (ad) {
+        const current = adStatus(ad);
+        const id = escapeHtml(ad.id);
+        const encoded = encodeURIComponent(ad.id);
+        const stock = Array.isArray(ad.items) && ad.items.length
+          ? ad.items.reduce((total, item) => total + (Number(item?.stock) || 0), 0)
+          : Number(ad.stock);
+        const category = ad.gameName || ad.experienceName || ad.subcategory || ad.category;
+        const title = escapeHtml(ad.title || 'Anúncio');
+        const actions = [];
+        if (current === 'pendente') actions.push('<button type="button" class="account-record-button" data-act="review" data-id="' + id + '">Tentar análise novamente</button>');
+        if (current !== 'pendente' && current !== 'reprovado') actions.push('<button type="button" class="account-record-button" data-act="toggle" data-id="' + id + '" data-status="' + current + '">' + (current === 'ativo' ? 'Pausar' : 'Ativar') + '</button>');
+        const reason = ad.moderationReason
+          ? '<details class="account-record-reason"><summary>' + (current === 'reprovado' ? 'Ver motivo da reprovação' : 'Detalhes da revisão') + '</summary><p>' + escapeHtml(ad.moderationReason) + '</p></details>'
+          : '';
+        return '<article class="account-record" data-record-status="' + current + '">' +
+          '<header class="account-record-top"><span class="account-record-status">' + adStatuses[current] + '</span><span class="account-record-code">#' + escapeHtml(ad.code || ad.id) + '</span></header>' +
+          '<div class="account-record-body">' + window.ZuhAccountRecords.cover(ad.cover) + '<div><h2>' + title + '</h2>' +
+          '<p class="account-record-meta"><strong>' + money(ad.price) + '</strong>' +
+          (Number.isFinite(stock) ? '<span>' + stock + ' em estoque</span>' : '') +
+          '<span>' + (Number(ad.sales) || 0) + ' vendas</span>' +
+          (category ? '<span>' + escapeHtml(category) + '</span>' : '') + '</p></div></div>' + reason +
+          '<footer class="account-record-actions"><a class="account-record-link" href="/anuncio?id=' + encoded + '">Ver anúncio</a>' + actions.join('') +
+          '<a class="account-record-button account-record-primary" href="/anunciar?edit=' + encoded + '">Editar</a>' +
+          '<button type="button" class="account-record-button account-record-danger" data-act="del" data-id="' + id + '">Excluir</button></footer></article>';
+      }).join('');
 
       list.querySelectorAll('[data-act]').forEach(function (btn) {
         btn.addEventListener('click', async function () {
@@ -1771,6 +1816,8 @@ img { max-width: 100%; display: block; }
         });
       });
     }
+    document.getElementById('adsSearch').addEventListener('input', renderAds);
+    document.getElementById('adsStatus').addEventListener('change', renderAds);
 
     function renderSales() {
       const el = document.getElementById('salesList');
@@ -1778,29 +1825,7 @@ img { max-width: 100%; display: block; }
         el.innerHTML = '<div class="empty-state"><i class="fas fa-shopping-bag"></i><p>Nenhuma venda ainda.</p></div>';
         return;
       }
-      el.innerHTML = cacheSales.map(function (s) {
-        var nm = s.buyer || 'Comprador';
-        var av = s.buyerPhoto
-          ? ('<img src="'+escapeHtml(s.buyerPhoto)+'" alt="" style="width:40px;height:40px;border-radius:50%;object-fit:cover;flex-shrink:0">')
-          : ('<div style="width:40px;height:40px;border-radius:50%;background:#84510b;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0">'+escapeHtml((nm||'?').charAt(0).toUpperCase())+'</div>');
-        return '<a class="sale-item" href="pedido.html?id='+encodeURIComponent(s.id)+'" style="display:flex;gap:12px;align-items:center;text-decoration:none;color:inherit">' +
-          av +
-          '<div style="flex:1;min-width:0"><strong>' + escapeHtml(s.title) + '</strong><br>' +
-          '<small style="color:var(--text-muted)">' + escapeHtml(s.date || '') + ' · ' + escapeHtml(nm) + '</small></div>' +
-          '<div style="font-weight:800;color:var(--primary)">' + money(s.price) + '</div></a>';
-      }).join('');
-      // fotos dos compradores (async, sem quebrar lista)
-      cacheSales.forEach(function(s){
-        if (!s.buyerUid || s.buyerPhoto) return;
-        if (typeof fsGetProfile !== 'function') return;
-        fsGetProfile(s.buyerUid).then(function(p){
-          if (!p) return;
-          var ph = p.photo || p.photoURL || '';
-          if (!ph) return;
-          s.buyerPhoto = ph;
-          renderSales();
-        }).catch(function(){});
-      });
+      el.innerHTML = cacheSales.map(sale => window.ZuhAccountRecords.orderCard(sale, true)).join('');
     }
 
     function releaseCountdown(ms) {
@@ -1969,20 +1994,10 @@ img { max-width: 100%; display: block; }
           var o = Object.assign({ id: doc.id }, doc.data());
           var st = o.status || '';
           if (st === 'pago' || st === 'em_entrega' || st === 'concluido') {
-            cacheSales.push({
-              id: o.id,
-              title: o.adTitle || 'Pedido',
-              price: o.total != null ? o.total : o.price,
-              buyer: o.buyerName || 'Comprador',
-              buyerUid: o.buyerUid || '',
-              buyerPhoto: o.buyerPhoto || '',
-              date: o.paidAtMs ? new Date(o.paidAtMs).toLocaleString('pt-BR') : '',
-              status: st,
-              code: o.code || ''
-            });
+            cacheSales.push(o);
           }
         });
-        cacheSales.sort(function (a, b) { return (b.id > a.id ? 1 : -1); });
+        cacheSales.sort((a,b) => (Number(b.createdAtMs) || Number(b.paidAtMs) || 0) - (Number(a.createdAtMs) || Number(a.paidAtMs) || 0) || b.id.localeCompare(a.id));
         await walletRequest;
         renderAll();
       } catch (err) {

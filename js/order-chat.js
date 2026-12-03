@@ -4,6 +4,27 @@
  const $=id=>document.getElementById(id),state={id:new URLSearchParams(location.search).get('id')||'',user:null,order:null,messages:new Map(),pending:new Map(),photos:new Map(),oldest:null,loading:false,readBusy:false,readThrough:0,image:'',unsubOrder:null,unsubMessages:null};
  const labels={aguardando_pagamento:'Aguardando pagamento',pago:'Pago',em_entrega:'Em entrega',concluido:'Concluído',cancelado:'Cancelado',expirado:'Pix expirado',reembolsado:'Reembolsado'};
  const staffRoles=new Map();
+ const mobileOrder=matchMedia('(max-width:760px)');
+ const orderApp=$('orderApp');
+ const chatOpen=$('mobileChatOpen');
+ const chatBack=$('mobileChatBack');
+ function showMobileChat(open) {
+  orderApp.classList.toggle('mobile-chat-open',open);
+  document.body.classList.toggle('mobile-order-chat-open',open);
+  chatOpen.setAttribute('aria-expanded',String(open));
+  if(open){$('chatHeading').focus({preventScroll:true});scrollBottom();}
+  else chatOpen.focus({preventScroll:true});
+ }
+ chatOpen.setAttribute('aria-expanded','false');
+ chatOpen.onclick=()=>showMobileChat(true);
+ chatBack.onclick=()=>showMobileChat(false);
+ mobileOrder.addEventListener('change',event=>{
+  if(!event.matches&&orderApp.classList.contains('mobile-chat-open')){
+   orderApp.classList.remove('mobile-chat-open');
+   document.body.classList.remove('mobile-order-chat-open');
+   chatOpen.setAttribute('aria-expanded','false');
+  }
+ });
  function toast(text){$('orderToast').textContent=text;$('orderToast').hidden=false;clearTimeout(state.toast);state.toast=setTimeout(()=>$('orderToast').hidden=true,5000);}
  function api(route,body){return window.bloxzuhMarketApi(route,body);}
  function paid(o){return o?.secureVersion===1&&o.paymentVerified===true&&['pago','em_entrega','concluido'].includes(o.status);}
@@ -16,6 +37,12 @@
  function action(text,fn){const button=element('button',text);button.type='button';button.onclick=fn;$('orderActions').append(button);}
  function updateOrder(o){
   state.order=o;const buyer=o.buyerUid===state.user.uid,canChat=paid(o);
+  if(!window.zuhstoreMessageCenter){
+   const orderLink=$('orderNavigation').querySelector('a');
+   orderLink.href=buyer?'/compras':'/vendas';
+   orderLink.textContent=buyer?'‹ Minhas compras':'‹ Minhas vendas';
+  }
+  chatOpen.textContent=canChat?'Abrir chat':'Chat e suporte';
   $('orderApp').hidden=false;$('orderLoading').hidden=true;$('orderCode').textContent='#'+(o.code||state.id);$('orderTitle').textContent=o.adTitle||'Produto';$('orderStatus').textContent=labels[o.status]||'Em conferência';
   $('orderFacts').replaceChildren(facts('Total',new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(o.total||o.price||0)),facts('Vendedor',o.sellerName||'Vendedor'),facts('Comprador',o.buyerName||'Comprador'));
   if(o.itemName)$('orderFacts').append(facts('Item',o.itemName));
@@ -126,7 +153,7 @@
   }catch(e){toast(publicErrorMessage(e));}finally{state.loading=false;$('loadOlder').disabled=false;}
  }
  async function acknowledge(){
-  if(!paid(state.order)||document.visibilityState!=='visible'||!document.hasFocus()||!bottom()||state.readBusy)return;
+  if(!paid(state.order)||document.visibilityState!=='visible'||!document.hasFocus()||!$('chatScroll').getClientRects().length||!bottom()||state.readBusy)return;
   const unread=mergedMessages().filter(m=>!m.kind&&m.senderUid!==state.user.uid&&!m.read),through=Math.max(0,...unread.map(m=>Number(m.createdAtMs)||0));if(through<=state.readThrough)return;
   state.readBusy=true;try{await api('/market/read',{orderId:state.id,upToMs:through});state.readThrough=through;}catch(e){}finally{state.readBusy=false;}
  }
@@ -192,7 +219,7 @@
   state.user=user;try{const profile=await fsGetProfile(user.uid);state.photos.set(user.uid,profile?.photo||profile?.photoURL||user.photoURL||'');}catch(e){}
   if(!/^[A-Za-z0-9_-]{1,128}$/.test(state.id)){$('orderLoading').textContent='Pedido não encontrado.';return;}
   try{const ref=firebase.firestore().collection('orders').doc(state.id),snapshot=await ref.get();if(!snapshot.exists)throw Error('Pedido não encontrado.');const o=snapshot.data();if(![o.buyerUid,o.sellerUid].includes(user.uid))throw Error('Você não tem acesso a este pedido.');
-   if(matchMedia(window.zuhstoreMessageCenter?'(max-width:1050px)':'(max-width:760px)').matches)$('summaryDetails').open=false;
+   if(window.zuhstoreMessageCenter&&matchMedia('(max-width:1050px)').matches)$('summaryDetails').open=false;
    state.unsubOrder?.();state.unsubOrder=ref.onSnapshot(doc=>{if(doc.exists)updateOrder({id:doc.id,...doc.data()});},e=>toast(publicErrorMessage(e)));
    const partnerUid=user.uid===o.buyerUid?o.sellerUid:o.buyerUid;
    async function presence(){

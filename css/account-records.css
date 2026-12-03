@@ -1,0 +1,104 @@
+.account-records-heading {
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:12px 20px;
+  margin-bottom:18px;
+}
+.account-records-heading h1 {margin:0 0 4px}
+.account-records-heading .sub {margin:0}
+.account-records-filters {
+  display:grid;
+  grid-template-columns:minmax(0,340px) minmax(150px,220px);
+  gap:10px;
+}
+.account-records-filters label {display:grid;gap:4px;color:#c6ccd9;font-size:.83rem;font-weight:650}
+.account-records-filters :is(input,select) {
+  min-width:0;
+  width:100%;
+  min-height:42px;
+  padding:8px 11px;
+  border:1px solid var(--zuh-border,#393941);
+  border-radius:9px;
+  background:var(--zuh-base,#181719);
+  color:#f3f4f6;
+  font:inherit;
+  font-size:1rem;
+}
+.account-records-result {min-height:1.4em;margin:10px 0;color:#b8c3d1;font-size:.84rem}
+.account-records-list {display:grid;gap:12px}
+.account-record {
+  --status-ink:#cbd5e1;
+  min-width:0;
+  padding:14px 16px;
+  border:1px solid var(--zuh-border,#393941);
+  border-radius:14px;
+  background:var(--zuh-panel,#25252d);
+  color:#f3f4f6;
+  overflow-wrap:anywhere;
+}
+.account-record:is([data-record-status="ativo"],[data-record-status="concluido"]) {--status-ink:#86efac}
+.account-record:is([data-record-status="reprovado"],[data-record-status="cancelado"],[data-record-status="expirado"]) {--status-ink:#fca5a5}
+.account-record:is([data-record-status="pendente"],[data-record-status="aguardando_pagamento"]) {--status-ink:#fcd58b}
+.account-record:is([data-record-status="pago"],[data-record-status="em_entrega"]) {--status-ink:#a9dcff}
+.account-record-top {display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;margin-bottom:11px}
+.account-record-status {
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  padding:3px 8px;
+  background:#17191e;
+  border-radius:6px;
+  color:var(--status-ink);
+  font-size:.76rem;
+  font-weight:700;
+}
+.account-record-status::before {content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.account-record-code {font-size:.77rem;color:#b8c3d1}
+.account-record-body {display:grid;grid-template-columns:76px minmax(0,1fr);gap:12px;align-items:center}
+.account-record-body h2 {font-size:1rem;line-height:1.35;margin:0 0 5px}
+.account-record-cover {width:76px;height:60px;border-radius:8px;object-fit:cover;background:#191a21}
+.account-record-placeholder {display:grid;place-items:center;color:#a5c9e5}
+.account-record-meta {display:flex;flex-wrap:wrap;gap:4px 12px;margin:0;color:#c1cbd8;font-size:.84rem}
+.account-record-meta strong {color:#ffdfa2}
+.account-record-reason {margin-top:12px;color:#c1cbd8;font-size:.86rem}
+.account-record-reason summary {width:fit-content;cursor:pointer;color:#a9dcff}
+.account-record-reason p {margin:6px 0 0;white-space:pre-wrap}
+.account-record-actions {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:7px;
+  margin-top:13px;
+  padding-top:10px;
+  border-top:1px solid var(--zuh-border,#393941);
+}
+.account-record-button,.account-record-link {
+  display:inline-flex;
+  gap:6px;
+  align-items:center;
+  justify-content:center;
+  min-height:40px;
+  padding:7px 11px;
+  border:1px solid var(--zuh-border,#393941);
+  border-radius:8px;
+  background:#1b1b20;
+  color:#f3f4f6;
+  font:650 .84rem/1.25 system-ui,sans-serif;
+  text-decoration:none;
+  cursor:pointer;
+}
+.account-record-button:is(.btn-primary,.account-record-primary) {background:#60421b;border-color:#94652c;color:#ffebc7}
+.account-record-button:is(:hover,:focus-visible),.account-record-link:is(:hover,:focus-visible) {border-color:#a9dcff}
+.account-record-button:disabled {opacity:.55;cursor:wait}
+.account-record-danger {color:#fca5a5}
+.account-record-link {background:transparent;border-color:transparent;color:#a9dcff}
+.account-orders .empty a {margin-top:10px}
+@media (max-width:540px) {
+  .account-records-filters {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .account-record {padding:12px}
+  .account-record-body {grid-template-columns:58px minmax(0,1fr);gap:9px}
+  .account-record-cover {width:58px;height:50px}
+  .account-record-actions :is(a,button) {min-height:44px}
+}
