@@ -1750,8 +1750,38 @@ img { max-width: 100%; display: block; }
     }
 
     const adStatuses = {ativo:'Ativo',pausado:'Pausado',pendente:'Em revisão',reprovado:'Reprovado',esgotado:'Esgotado'};
+    const reviewRequests = new Map();
     function adStatus(ad) {
       return Object.hasOwn(adStatuses, ad.status) ? ad.status : 'esgotado';
+    }
+    function reviewKey(ad) {
+      return ad.id + ':' + ad.moderationRevision;
+    }
+    function canRequestReview(ad) {
+      return ad?.status === 'pendente' && Boolean(ad.moderationRevision) &&
+        !ad.moderationReviewId && !reviewRequests.has(reviewKey(ad));
+    }
+    async function retryAdReview(id) {
+      const ad = cacheAds.find(item => item.id === id);
+      if (!canRequestReview(ad)) return;
+      const key = reviewKey(ad);
+      reviewRequests.set(key, 'sending');
+      renderAds();
+      try {
+        const result = await BloxzuhAdModeration.review(id);
+        reviewRequests.set(key, 'submitted');
+        renderAds();
+        msg(result.message || 'Confira o status atualizado do anúncio.', result.status === 'reprovado' ? 'err' : 'ok');
+        await loadAll();
+      } catch (error) {
+        // A resposta pode falhar depois de o servidor registrar a revisão.
+        await loadAdsOnly();
+        if (reviewRequests.get(key) === 'sending') reviewRequests.delete(key);
+        renderAds();
+        const saved = cacheAds.find(item => reviewKey(item) === key);
+        if (saved?.moderationReviewId) msg('A solicitação já foi registrada. Confira o status do anúncio.', 'ok');
+        else msg(publicErrorMessage(error, 'Não foi possível solicitar a análise.'), 'err');
+      }
     }
     function renderAds() {
       const list = document.getElementById('adsList');
@@ -1780,7 +1810,8 @@ img { max-width: 100%; display: block; }
         const category = ad.gameName || ad.experienceName || ad.subcategory || ad.category;
         const title = escapeHtml(ad.title || 'Anúncio');
         const actions = [];
-        if (current === 'pendente') actions.push('<button type="button" class="account-record-button" data-act="review" data-id="' + id + '">Tentar análise novamente</button>');
+        if (canRequestReview(ad)) actions.push('<button type="button" class="account-record-button" data-act="review" data-id="' + id + '">Tentar análise novamente</button>');
+        if (current === 'pendente' && reviewRequests.get(reviewKey(ad)) === 'sending') actions.push('<span class="account-record-code" role="status">Solicitando análise…</span>');
         if (current !== 'pendente' && current !== 'reprovado') actions.push('<button type="button" class="account-record-button" data-act="toggle" data-id="' + id + '" data-status="' + current + '">' + (current === 'ativo' ? 'Pausar' : 'Ativar') + '</button>');
         const reason = ad.moderationReason
           ? '<details class="account-record-reason"><summary>' + (current === 'reprovado' ? 'Ver motivo da reprovação' : 'Detalhes da revisão') + '</summary><p>' + escapeHtml(ad.moderationReason) + '</p></details>'
@@ -1800,15 +1831,15 @@ img { max-width: 100%; display: block; }
       list.querySelectorAll('[data-act]').forEach(function (btn) {
         btn.addEventListener('click', async function () {
           const id = btn.getAttribute('data-id');
+          if (btn.getAttribute('data-act') === 'review') {
+            await retryAdReview(id);
+            return;
+          }
           try {
             if (btn.getAttribute('data-act') === 'del') {
               if (!confirm('Excluir este anúncio?')) return;
               await fsDeleteAd(id);
               msg('Anúncio excluído.', 'ok');
-            } else if(btn.getAttribute('data-act')==='review'){
-              btn.disabled = true;
-              const result = await BloxzuhAdModeration.review(id);
-              msg(result.message || 'Confira o status atualizado do anúncio.', result.status === 'reprovado' ? 'err' : 'ok');
             } else {
               const cur = btn.getAttribute('data-status');
               const next = cur === 'ativo' ? 'pausado' : 'ativo';
