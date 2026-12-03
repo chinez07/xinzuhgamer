@@ -537,9 +537,12 @@ function firestoreService(env, fetcher = fetch) {
         : {path:row.missing.split('/documents/')[1],version:null,data:null});
     },
     async adModerators() {
+      return this.staffCaseReviewers('moderation');
+    },
+    async staffCaseReviewers(role) {
       const rows=await call(':runQuery',{method:'POST',body:{structuredQuery:{
         from:[{collectionId:'staffAccess'}],
-        where:{fieldFilter:{field:{fieldPath:'roles'},op:'ARRAY_CONTAINS',value:firestoreValue('moderation')}}
+        where:{fieldFilter:{field:{fieldPath:'roles'},op:'ARRAY_CONTAINS',value:firestoreValue(role)}}
       }}});
       return rows.filter(row=>row.document).map(row=>row.document.name.split('/').at(-1));
     },
@@ -556,17 +559,21 @@ function firestoreService(env, fetcher = fetch) {
       }}});
       return rows.filter(row=>row.document).map(({document:doc})=>firestoreDecode({mapValue:{fields:doc.fields}}));
     },
-    async recentWithdrawals(pageSize,cursor) {
-      const query={from:[{collectionId:'secureWithdrawals'}],limit:pageSize+1,
+    async recentCollection(collection,pageSize,cursor) {
+      if(!/^[A-Za-z][A-Za-z0-9]*$/.test(collection))throw Error('Coleção inválida.');
+      const query={from:[{collectionId:collection}],limit:pageSize+1,
         orderBy:[{field:{fieldPath:'createdAtMs'},direction:'DESCENDING'},{field:{fieldPath:'__name__'},direction:'DESCENDING'}]};
       if(cursor) {
         const [time,id]=cursor.split(':');
-        query.startAt={values:[firestoreValue(Number(time)),{referenceValue:root+'/secureWithdrawals/'+id}],before:false};
+        query.startAt={values:[firestoreValue(Number(time)),{referenceValue:root+'/'+collection+'/'+id}],before:false};
       }
       const rows=await call(':runQuery',{method:'POST',body:{structuredQuery:query}});
       const results=rows.filter(row=>row.document).map(({document:doc})=>({path:doc.name.split('/documents/')[1],data:firestoreDecode({mapValue:{fields:doc.fields}})}));
       const documents=results.slice(0,pageSize),last=documents.at(-1);
       return {documents,nextPageToken:results.length>pageSize?last.data.createdAtMs+':'+last.path.split('/').at(-1):''};
+    },
+    async recentWithdrawals(pageSize,cursor) {
+      return this.recentCollection('secureWithdrawals',pageSize,cursor);
     },
     async orderChatMessages(orderId,cursor) {
       const parent='/orders/'+orderId;
@@ -589,16 +596,21 @@ function firestoreService(env, fetcher = fetch) {
         path:doc.name.split('/documents/')[1],data:firestoreDecode({mapValue:{fields:doc.fields}})
       }));
     },
-    async manualIdentityQueue(now,expired=false) {
+    async manualIdentityQueue(now,expired=false,cursor='') {
       const bound={fieldFilter:{field:{fieldPath:'expiresAtMs'},op:expired?'LESS_THAN_OR_EQUAL':'GREATER_THAN',value:firestoreValue(now)}};
       const positive={fieldFilter:{field:{fieldPath:'expiresAtMs'},op:'GREATER_THAN',value:firestoreValue(0)}};
-      const rows=await call(':runQuery',{method:'POST',body:{structuredQuery:{
+      const query={
         from:[{collectionId:'identityManual'}],
-        select:{fields:['requestId','createdAtMs','noticeVersion'].map(fieldPath=>({fieldPath}))},
+        select:{fields:['requestId','createdAtMs','noticeVersion','expiresAtMs','status'].map(fieldPath=>({fieldPath}))},
         where:expired?{compositeFilter:{op:'AND',filters:[positive,bound]}}:bound,
-        orderBy:[{field:{fieldPath:'expiresAtMs'},direction:'ASCENDING'}],
+        orderBy:[{field:{fieldPath:'expiresAtMs'},direction:'ASCENDING'},{field:{fieldPath:'__name__'},direction:'ASCENDING'}],
         limit:40
-      }}});
+      };
+      if(cursor){
+        const [time,id]=cursor.split(':');
+        query.startAt={values:[firestoreValue(Number(time)),{referenceValue:root+'/identityManual/'+id}],before:false};
+      }
+      const rows=await call(':runQuery',{method:'POST',body:{structuredQuery:query}});
       return rows.filter(row=>row.document).map(({document:doc})=>({
         path:doc.name.split('/documents/')[1],data:firestoreDecode({mapValue:{fields:doc.fields}})
       }));
@@ -686,6 +698,58 @@ async function identityCrypt(key,context,input,encrypt) {
 }
 
 
+function staffCasePath(role,id) {
+  return 'staffCaseAssignments/'+role+'-'+id;
+}
+
+function staffCaseAssignment(caseRow,doc) {
+  return doc?.data&&doc.data.revision===caseRow.revision?doc.data:null;
+}
+
+function staffDecisionEvent(actor,area,caseId,decision,createdAtMs=Date.now()) {
+  return {
+    doc:{path:'staffDecisionHistory/'+crypto.randomUUID(),version:null},
+    patch:{actorUid:actor.uid,actorName:String(actor.name||'').slice(0,100),area,caseId,decision,createdAtMs}
+  };
+}
+
+async function distributeStaffCases(db,role,cases,ownerUid) {
+  const ordered=[...cases].sort((a,b)=>a.createdAtMs-b.createdAtMs||a.id.localeCompare(b.id));
+  const candidates=(await db.staffCaseReviewers(role)).filter(uid=>uid!==ownerUid).sort();
+  const paths=ordered.map(row=>staffCasePath(role,row.id));
+  const eligible=(uid,row)=>candidates.includes(uid)&&!row.excluded.includes(uid)&&!(row.ownerOnly);
+  let assignments;
+  for(let attempt=0;attempt<3;attempt++){
+    assignments=new Map((await db.getMany(paths)).map(doc=>[doc.path,doc]));
+    const counts=new Map(candidates.map(uid=>[uid,0]));
+    for(const row of ordered){
+      const saved=staffCaseAssignment(row,assignments.get(staffCasePath(role,row.id)));
+      if(!saved?.forwardedAtMs&&eligible(saved?.uid,row))counts.set(saved.uid,counts.get(saved.uid)+1);
+    }
+    const changes=[];
+    for(const row of ordered){
+      const doc=assignments.get(staffCasePath(role,row.id));
+      const saved=staffCaseAssignment(row,doc);
+      if(saved?.forwardedAtMs||eligible(saved?.uid,row))continue;
+      const uid=candidates.reduce((best,next)=>eligible(next,row)&&(!best||counts.get(next)<counts.get(best))?next:best,'')||ownerUid;
+      if(uid===saved?.uid)continue;
+      if(counts.has(uid))counts.set(uid,counts.get(uid)+1);
+      const patch={uid,revision:row.revision,assignedAtMs:Date.now(),forwardedAtMs:0,note:''};
+      changes.push({doc,patch});
+    }
+    if(!changes.length)break;
+    try{
+      await db.commit(changes);
+      for(const {doc,patch} of changes)assignments.set(doc.path,{...doc,data:patch});
+      break;
+    }catch(error){
+      if(!error.conflict||attempt===2)throw error;
+    }
+  }
+  return ordered.map(row=>({...row,assignment:staffCaseAssignment(row,assignments.get(staffCasePath(role,row.id)))}));
+}
+
+
 
 const identityReviewerUid='cQaqR7WBJVZGodL23p6Csi7vrEn2';
 const identityReviewerRole='identity';
@@ -751,7 +815,7 @@ async function manualAudit(db,uid,actorUid,action,requestId) {
   };
 }
 
-async function finishManualReview(db,review,decision,reason,actorUid) {
+async function finishManualReview(db,review,decision,reason,actorUid,actorName='') {
   const uid=review.path.split('/').at(-1);
   const state=await db.get('identityVerifications/'+uid);
   const matches=state.data?.requestId===review.data.requestId&&state.data.status==='in_review';
@@ -762,7 +826,8 @@ async function finishManualReview(db,review,decision,reason,actorUid) {
     ...(matches?[{doc:state,patch:{status:decision,reason,updatedAtMs}}]:[]),
     ...(matches&&review.data.noticeVersion===manualNoticeVersion?
       await completeAccountReview(db,uid,review.data.requestId,decision):[]),
-    await manualAudit(db,uid,actorUid,decision,review.data.requestId)
+    await manualAudit(db,uid,actorUid,decision,review.data.requestId),
+    ...(['approved','rejected'].includes(decision)?[staffDecisionEvent({uid:actorUid,name:actorName},'identity',review.data.requestId,decision,updatedAtMs)]:[])
   ]);
 }
 
@@ -822,9 +887,18 @@ async function manualIdentity(db,user,env,request,path) {
     if(!Array.isArray(data?.roles)||!data.roles.includes(identityReviewerRole))manualError('Este acesso é reservado à equipe de verificação de identidade.',403);
   }
   if(path==='/market/identity/queue'&&method==='GET') {
-    const rows=await db.manualIdentityQueue(Date.now());
-    return {reviews:rows.filter(({path,data})=>(owner||[2,3,4].includes(data.noticeVersion))&&path!=='identityManual/'+user.uid)
-      .map(({path,data})=>({uid:path.split('/').at(-1),requestId:data.requestId,createdAtMs:data.createdAtMs}))};
+    const cursor=new URL(request.url).searchParams.get('page')||'';
+    if(cursor&&!/^\d{1,16}:[A-Za-z0-9_-]{1,128}$/.test(cursor))manualError('Página inválida.');
+    const rows=await db.manualIdentityQueue(Date.now(),false,cursor);
+    const cases=rows.filter(({data})=>data.status==='in_review').map(({path,data})=>{
+      const id=path.split('/').at(-1);
+      return {id,revision:data.requestId,createdAtMs:Number(data.createdAtMs)||0,excluded:[id],ownerOnly:![2,3,4].includes(data.noticeVersion)};
+    });
+    const scoped=(await distributeStaffCases(db,identityReviewerRole,cases,identityReviewerUid))
+      .filter(row=>row.id!==user.uid&&row.assignment?.uid===user.uid);
+    const last=rows.at(-1);
+    return {nextPageToken:rows.length===40?last.data.expiresAtMs+':'+last.path.split('/').at(-1):'',
+      reviews:scoped.map(({id,revision,createdAtMs})=>({uid:id,requestId:revision,createdAtMs}))};
   }
   if(!['/market/identity/photos','/market/identity/decision'].includes(path)||method!=='POST')manualError('Rota não encontrada.',404);
   const body=await manualBody(request,2048);
@@ -834,6 +908,8 @@ async function manualIdentity(db,user,env,request,path) {
   if(review.data?.status!=='in_review'||review.data.expiresAtMs<=Date.now()||
      review.data.requestId!==body.requestId)manualError('A solicitação está indisponível.',409);
   if(!owner&&![2,3,4].includes(review.data.noticeVersion))manualError('Esta solicitação só pode ser revisada pelo proprietário.',403);
+  const saved=staffCaseAssignment({revision:review.data.requestId},await db.get(staffCasePath(identityReviewerRole,uid)));
+  if(saved?saved.uid!==user.uid:!owner)manualError('Esta solicitação não está na sua fila.',403);
   if(path==='/market/identity/photos') {
     const key=await manualKey(env);
     const fields=[3,4].includes(review.data.noticeVersion)?manualPhotoFields:['document','selfie'];
@@ -851,7 +927,7 @@ async function manualIdentity(db,user,env,request,path) {
   if(review.data.viewedBy!==user.uid)manualError('Abra as fotos antes de decidir.',409);
   if(!['approved','rejected'].includes(body.decision)||reason.length>300||
      (body.decision==='rejected'&&!reason))manualError('Informe uma decisão válida e justifique a reprovação.');
-  await finishManualReview(db,review,body.decision,reason,user.uid);
+  await finishManualReview(db,review,body.decision,reason,user.uid,user.name);
   return {saved:true};
 }
 
@@ -1039,6 +1115,18 @@ function staffError(message,status=403) {
   throw Object.assign(new Error(message),{status});
 }
 
+async function decisionActors(db,decisions) {
+  const ids=[...new Set(decisions.map(row=>row.actorUid).filter(uid=>uid&&uid!=='automatic'))];
+  const profiles=new Map((await db.getMany(ids.map(uid=>'profiles/'+uid),['displayName','name','accountCode']))
+    .map(({path,data})=>[path.split('/').at(-1),data]));
+  return decisions.map(({actorUid,actorName,...decision})=>{
+    if(actorUid==='automatic')return {...decision,actor:'IA da ZuhStore',actorCode:''};
+    const profile=profiles.get(actorUid);
+    const name=actorName&&actorName!=='Assinante ZuhStore'?actorName:profile?.displayName||profile?.name;
+    return {...decision,actor:name||'Conta da equipe',actorCode:profile?.accountCode||actorUid};
+  });
+}
+
 function moderationAssignmentPath(id) {
   return 'adModerationAssignments/'+id;
 }
@@ -1051,7 +1139,7 @@ function moderationImages(ad) {
   return [...new Set([ad.cover,...(ad.gallery||[]),ad.imageFrame?.image,ad.imageFrame?.backgroundImage].filter(Boolean))];
 }
 
-async function moderationQueue(db,user,owner,dispatch) {
+async function moderationQueue(db,user,all,dispatch) {
   const queue=(await db.reviewQueue()).map(({path,data})=>({id:path.split('/').at(-1),ad:data}))
     .sort((a,b)=>(Number(a.ad.createdAtMs)||0)-(Number(b.ad.createdAtMs)||0)||a.id.localeCompare(b.id));
   const candidates=[...new Set(await db.adModerators())].filter(uid=>uid!==staffOwnerUid).sort();
@@ -1091,14 +1179,14 @@ async function moderationQueue(db,user,owner,dispatch) {
   }
   const assignedQueue=queue.map(({id,ad})=>({id,ad,uid:moderationAssignee(ad,assignments.get(moderationAssignmentPath(id))?.data)}));
   const names=new Map();
-  if(owner){
+  if(all){
     const uids=[...new Set(assignedQueue.map(row=>row.uid).filter(uid=>uid&&uid!==staffOwnerUid))];
     for(const doc of await db.getMany(uids.map(uid=>'profiles/'+uid),['displayName','name'])){
       const name=doc.data?.displayName||doc.data?.name;
       if(typeof name==='string')names.set(doc.path.split('/').at(-1),name.trim().slice(0,100));
     }
   }
-  return {ads:assignedQueue.filter(({ad,uid})=>owner||(uid===user.uid&&ad.sellerUid!==user.uid)).map(({id,ad,uid})=>({
+  return {ads:assignedQueue.filter(({ad,uid})=>all||(uid===user.uid&&(uid===staffOwnerUid||ad.sellerUid!==user.uid))).map(({id,ad,uid})=>({
     id,title:ad.title,sellerName:ad.sellerName||'Vendedor',category:[ad.subcategory,ad.section,ad.productType].filter(Boolean).join(' · '),
     imageCount:moderationImages(ad).length,createdAtMs:Number(ad.createdAtMs)||0,
     canDecide:uid===user.uid,
@@ -1137,14 +1225,36 @@ function chatReviewAllowed(ticket,user,owner) {
     (owner||(ticket.chatReviewNotice===1&&![ticket.buyerUid,ticket.sellerUid,ticket.userId].includes(user.uid)));
 }
 
-async function chatReviewCase(db,ticketId,user,owner) {
+function ticketQueueRow(path,data,role) {
+  return {id:path.split('/').at(-1),data,revision:String(data.createdAtMs||0),createdAtMs:Number(data.createdAtMs)||0,
+    excluded:[data.userId,data.buyerUid,data.sellerUid],
+    ownerOnly:role==='chatReview'?data.chatReviewNotice!==1:data.status!=='aberto'};
+}
+
+async function assignedTicketPage(db,request,user,role) {
+  const params=new URL(request.url).searchParams;
+  const cursor=params.get('page')||'';
+  if(cursor.length>1000)staffError('Página inválida.',400);
+  const page=await db.list('supportTickets',40,cursor);
+  const candidates=page.documents.filter(({data})=>role==='chatReview'?chatReviewAllowed(data,user,true):
+    ['aberto','encerrado','cancelado'].includes(data.status));
+  const assigned=await distributeStaffCases(db,role,candidates.map(({path,data})=>ticketQueueRow(path,data,role)),staffOwnerUid);
+  const rows=assigned.filter(item=>(item.assignment?.forwardedAtMs?staffOwnerUid:item.assignment?.uid)===user.uid);
+  return {nextPageToken:page.nextPageToken,rows};
+}
+
+async function chatReviewCase(db,ticketId,user,owner,readOnly=false) {
   if(typeof ticketId!=='string'||!staffIdentifier.test(ticketId))staffError('Informe uma solicitação válida.',400);
   const ticket=await db.get('supportTickets/'+ticketId);
   if(!chatReviewAllowed(ticket.data,user,owner))staffError('Denúncia indisponível.',404);
+  const assignment=staffCaseAssignment(ticketQueueRow(ticket.path,ticket.data,'chatReview'),
+    await db.get(staffCasePath('chatReview',ticketId)));
+  const responsible=assignment?assignment.uid===user.uid:owner;
+  if(!responsible&&(!owner||!readOnly))staffError('Esta mediação não está na sua fila.');
   const orderDoc=await db.get('orders/'+ticket.data.orderId),order=orderDoc.data;
   if(!order||order.supportOpenId!==ticketId||order.buyerUid!==ticket.data.buyerUid||order.sellerUid!==ticket.data.sellerUid||
      ![order.buyerUid,order.sellerUid].includes(ticket.data.userId)||(!owner&&[order.buyerUid,order.sellerUid].includes(user.uid)))staffError('Denúncia indisponível.',404);
-  return {ticket,order,orderDoc};
+  return {ticket,order,orderDoc,responsible};
 }
 
 async function chatSystemEvent(db,orderDoc,id,text,now,tone='system') {
@@ -1163,7 +1273,7 @@ function mediationNotifications(orderDoc,eventId,title,now) {
   }));
 }
 
-async function closeChatMediation(db,ticket,orderDoc,action,actor) {
+async function closeChatMediation(db,ticket,orderDoc,action,actor,staff) {
   const now=Date.now(),status=action==='finish'?'encerrado':'cancelado';
   const text=action==='finish'?'A moderação encerrou a mediação.':
     'O pedido de mediação foi cancelado '+actor+'.';
@@ -1171,7 +1281,8 @@ async function closeChatMediation(db,ticket,orderDoc,action,actor) {
   const message=await chatSystemEvent(db,orderDoc,eventId,text,now);
   const notices=mediationNotifications(orderDoc,eventId,action==='finish'?'Mediação encerrada':'Mediação cancelada',now);
   await db.commit([{doc:ticket,patch:{status,mediationClosedAtMs:now}},
-    {doc:orderDoc,patch:{supportMediationStatus:status,updatedAtMs:now}},message,...notices]);
+    {doc:orderDoc,patch:{supportMediationStatus:status,updatedAtMs:now}},message,...notices,
+    ...(staff?[staffDecisionEvent(staff,'chat',ticket.path.split('/').at(-1),action==='finish'?'finished':'cancelled',now)]:[])]);
   return {ok:true};
 }
 
@@ -1209,32 +1320,61 @@ async function staffOperations(db,user,request,path,env={}) {
   if(path==='/market/staff/me'&&request.method==='GET') {
     return {owner,support:can('support'),moderation:can('moderation'),identity:can(identityReviewerRole)&&user.emailVerified===true&&manualIdentityEnabled(env),chatReview:can('chatReview'),...(owner?{identityAssignable:true,chatReviewAssignable:true}:{})};
   }
+  if(path==='/market/staff/decisions'&&request.method==='GET') {
+    if(!owner)staffError('Histórico reservado à administração.');
+    const cursor=new URL(request.url).searchParams.get('page')||'';
+    if(cursor&&!/^\d{1,16}:[A-Za-z0-9_-]{1,128}$/.test(cursor))staffError('Página inválida.',400);
+    const page=await db.recentCollection('staffDecisionHistory',30,cursor);
+    const decisions=await decisionActors(db,page.documents.map(({path,data})=>({
+      id:path.split('/').at(-1),area:data.area,caseId:data.caseId,decision:data.decision,
+      actorUid:data.actorUid,actorName:data.actorName,createdAtMs:data.createdAtMs
+    })));
+    return {nextPageToken:page.nextPageToken,decisions};
+  }
+  if(path==='/market/staff/decisions/ad'&&request.method==='GET') {
+    if(!owner)staffError('Histórico reservado à administração.');
+    const id=new URL(request.url).searchParams.get('id');
+    if(!staffIdentifier.test(id||''))staffError('Anúncio inválido.',400);
+    const {data:ad}=await db.get('ads/'+id);
+    if(!ad)staffError('Anúncio não encontrado.',404);
+    const reviewId=ad.moderationReviewId;
+    const [assignment,receipt]=await db.getMany([moderationAssignmentPath(id),
+      ...(reviewId&&staffIdentifier.test(reviewId)?['imageReviews/'+reviewId]:[])]).then(rows=>{
+      const docs=new Map(rows.map(doc=>[doc.path,doc.data]));
+      return [docs.get(moderationAssignmentPath(id)),docs.get('imageReviews/'+reviewId)];
+    });
+    const isFinal=row=>['approved','rejected'].includes(row?.decision)&&
+      row.reviewedAtMs>0&&row.reviewedAtMs===ad.moderationCheckedAtMs&&row.revision===(ad.moderationRevision||'');
+    const result=isFinal(assignment)&&assignment.uid?{...assignment,actorUid:assignment.uid}:
+      isFinal(receipt)&&receipt.adId===id&&receipt.reviewedBy?{...receipt,actorUid:receipt.reviewedBy}:null;
+    const [decision]=result?await decisionActors(db,[{decision:result.decision,actorUid:result.actorUid,createdAtMs:result.reviewedAtMs}]):[];
+    return {decision:decision||null};
+  }
   if(path==='/market/staff/chat-reports'&&request.method==='GET') {
     if(!can('chatReview'))staffError('Este acesso é reservado à moderação de chat.');
-    const cursor=new URL(request.url).searchParams.get('page')||'';
-    const page=await db.list('supportTickets',40,cursor);
-    return {nextPageToken:page.nextPageToken,reports:page.documents.filter(({data})=>chatReviewAllowed(data,user,owner)).map(({path,data})=>({
-      id:path.split('/').at(-1),orderId:data.orderId,reason:String(data.reason||'').slice(0,2000),createdAtMs:Number(data.createdAtMs)||0,reviewed:!!data.chatReviewedAtMs
+    const page=await assignedTicketPage(db,request,user,'chatReview');
+    return {nextPageToken:page.nextPageToken,reports:page.rows.map(({id,data})=>({
+      id,orderId:data.orderId,reason:String(data.reason||'').slice(0,2000),createdAtMs:Number(data.createdAtMs)||0,reviewed:!!data.chatReviewedAtMs
     }))};
   }
   if(path==='/market/staff/chat-thread'&&request.method==='GET') {
     if(!can('chatReview'))staffError('Este acesso é reservado à moderação de chat.');
     const params=new URL(request.url).searchParams,ticketId=params.get('ticketId');
-    const {ticket,order}=await chatReviewCase(db,ticketId,user,owner);
+    const {ticket,order,responsible}=await chatReviewCase(db,ticketId,user,owner,true);
     const before=params.get('before')||'';
     const page=await chatReviewThread(db,order,ticket.data.orderId,before);
     const audit=await db.get('staffAudit/'+crypto.randomUUID());
     await db.commit([{doc:audit,patch:{actorUid:user.uid,ticketId,action:before?'chat_history_viewed':'chat_opened',updatedAtMs:Date.now()}}]);
     if(before)return page;
     const {data:review}=await db.get('chatReportReviews/'+ticketId);
-    return {...page,note:review?.note||'',canParticipate:order.paymentVerified===true&&['pago','em_entrega','concluido'].includes(order.status)};
+    return {...page,note:review?.note||'',canDecide:responsible,canParticipate:responsible&&order.paymentVerified===true&&['pago','em_entrega','concluido'].includes(order.status)};
   }
   if(path==='/market/staff/chat-thread'&&request.method==='POST') {
     if(!can('chatReview'))staffError('Este acesso é reservado à moderação de chat.');
     const {ticketId,action,text,requestId}=await staffBody(request)||{};
     const {ticket,order,orderDoc}=await chatReviewCase(db,ticketId,user,owner);
     try {
-      if(action==='finish'||action==='cancel')return await closeChatMediation(db,ticket,orderDoc,action,'pela moderação');
+      if(action==='finish'||action==='cancel')return await closeChatMediation(db,ticket,orderDoc,action,'pela moderação',user);
       if(!order.paymentVerified||!['pago','em_entrega','concluido'].includes(order.status))staffError('O chat aguarda a confirmação do pagamento.',409);
       const name=String(user.name||'Moderador').slice(0,100),now=Date.now();
       const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(ticketId+'\n'+user.uid));
@@ -1272,12 +1412,29 @@ async function staffOperations(db,user,request,path,env={}) {
   }
   if(path==='/market/staff/support'&&request.method==='GET') {
     if(!can('support'))staffError('Este acesso é reservado à equipe de suporte.');
-    const cursor=new URL(request.url).searchParams.get('page')||'';
-    const page=await db.list('supportTickets',40,cursor);
-    return {nextPageToken:page.nextPageToken,tickets:page.documents.map(({path,data})=>({
-      id:path.split('/').at(-1),orderId:data.orderId||'',status:data.status||'',
-      reason:String(data.reason||'').slice(0,1000),createdAtMs:Number(data.createdAtMs)||0
+    const page=await assignedTicketPage(db,request,user,'support');
+    return {nextPageToken:page.nextPageToken,tickets:page.rows.map(({id,data,assignment})=>({
+      id,orderId:data.orderId||'',status:data.status||'',
+      forwarded:!!assignment?.forwardedAtMs,note:owner?(assignment?.note||''):'',
+      reason:String(data.reason||'').slice(0,2000),createdAtMs:Number(data.createdAtMs)||0
     }))};
+  }
+  if(path==='/market/staff/support/forward'&&request.method==='POST') {
+    if(!can('support')||owner)staffError('Este acesso é reservado à equipe de suporte.');
+    const {id,note}=await staffBody(request)||{};
+    if(!staffIdentifier.test(id||'')||typeof note!=='string'||note.trim().length<10||note.trim().length>500)staffError('Informe um parecer de 10 a 500 caracteres.',400);
+    const ticket=await db.get('supportTickets/'+id);
+    if(ticket.data?.status!=='aberto')staffError('Esta solicitação já foi encerrada.',409);
+    const doc=await db.get(staffCasePath('support',id));
+    const saved=staffCaseAssignment(ticketQueueRow(ticket.path,ticket.data,'support'),doc);
+    if(saved?.uid!==user.uid||saved.forwardedAtMs)staffError('Esta solicitação não está na sua fila.');
+    const now=Date.now();
+    try{
+      await db.commit([{doc,patch:{forwardedAtMs:now,note:note.trim()}},
+        {doc:{path:'staffAudit/'+crypto.randomUUID(),version:null},patch:{actorUid:user.uid,ticketId:id,action:'support_forwarded',updatedAtMs:now}},
+        staffDecisionEvent(user,'support',id,'forwarded',now)]);
+    }catch(error){if(error.conflict)staffError('A fila mudou. Atualize a lista.',409);throw error;}
+    return {saved:true};
   }
   if(path==='/market/staff/moderation'&&request.method==='GET') {
     if(!can('moderation'))staffError('Este acesso é reservado à moderação.');
@@ -1285,7 +1442,7 @@ async function staffOperations(db,user,request,path,env={}) {
   }
   if(path==='/market/staff/moderation/queue'&&request.method==='POST') {
     if(!can('moderation'))staffError('Este acesso é reservado à moderação.');
-    return moderationQueue(db,user,owner,true);
+    return moderationQueue(db,user,false,true);
   }
   if(path==='/market/staff/moderation/detail'&&request.method==='GET') {
     if(!can('moderation'))staffError('Este acesso é reservado à moderação.');
@@ -1338,7 +1495,8 @@ async function staffOperations(db,user,request,path,env={}) {
       await db.commit([
         ...(receipt?[{doc:receipt,patch:{decision,reviewedBy:user.uid,reviewedAtMs,reason:reason.trim()}}]:[]),
         {doc:assignment,patch:{decision,reviewedAtMs}},
-        {doc:ad,patch:{status:decision==='approved'?(stock?'ativo':'pausado'):'reprovado',moderationReason:reason.trim(),moderationCheckedAtMs:reviewedAtMs,moderationManualProgress:null,moderationAutoProgress:null}}
+        {doc:ad,patch:{status:decision==='approved'?(stock?'ativo':'pausado'):'reprovado',moderationReason:reason.trim(),moderationCheckedAtMs:reviewedAtMs,moderationManualProgress:null,moderationAutoProgress:null}},
+        staffDecisionEvent(user,'ads',id,decision,reviewedAtMs)
       ]);
     }catch(error){if(error.conflict)staffError('O anúncio mudou. Atualize a lista.',409);throw error;}
     return {saved:true};
@@ -1506,7 +1664,7 @@ async function withdrawalDecision(db,user,id,body) {
     }
   }
   const title=action==='approve'?'Saque aprovado':action==='reject'?'Saque recusado':'Pagamento do saque registrado';
-  changes.push({doc,patch:{...patch,updatedAtMs:now}},{
+  changes.push({doc,patch:{...patch,updatedAtMs:now}},staffDecisionEvent(user,'withdrawals',id,action==='approve'?'approved':action==='reject'?'rejected':'paid',now),{
     doc:{path:'notifications/NT'+crypto.randomUUID().replace(/-/g,''),version:null},
     patch:{userId:record.userId,type:'venda',title,body:'Confira o saque '+id+' no painel.',link:'/painel#wallet',read:false,createdAtMs:now}
   });
@@ -2044,7 +2202,9 @@ async function marketResolveHelp(db,user,input) {
   const resolution=String(input.resolution||'').trim();if(resolution.length<10||resolution.length>2000||input.releaseHold!==true)marketError('Registre a solução e confirme que a análise foi concluída.');
   return marketAtomic(db,async()=>{
     const ticket=await db.get('supportTickets/'+marketId(input.ticketId));if(!ticket.data)marketError('Solicitação não encontrada.',404);if(ticket.data.status==='resolvido')return {ok:true};
-    const changes=[{doc:ticket,patch:{status:'resolvido',resolution,resolvedAtMs:Date.now(),resolvedBy:user.uid}}];
+    const resolvedAtMs=Date.now();
+    const changes=[{doc:ticket,patch:{status:'resolvido',resolution,resolvedAtMs,resolvedBy:user.uid}},
+      staffDecisionEvent(user,'support',input.ticketId,'finished',resolvedAtMs)];
     if(ticket.data.orderId){const order=await db.get('orders/'+marketId(ticket.data.orderId));
       if(order.data?.supportOpenId===input.ticketId){
         const now=Date.now();
@@ -2190,7 +2350,9 @@ async function processSavedModeration(db,adId,revision,reviewId,ai,fetcher=fetch
     if(!current.data||current.data.status!=='pendente'||current.data.moderationRevision!==revision||current.data.moderationReviewId!==reviewId||receipt.data?.decision!=='review')return;
     const stock=current.data.model==='dinamico'?(current.data.items||[]).some(item=>Number(item.stock)>0):Number(current.data.stock)>0;
     const status=result.decision==='approved'?(stock?'ativo':'pausado'):result.decision==='rejected'?'reprovado':'pendente';
-    await db.commit([{doc:receipt,patch:{decision:result.decision,results:result.results,reason:result.message,reviewedAtMs:Date.now()}},{doc:current,patch:{status,moderationReason:result.message,moderationCheckedAtMs:Date.now(),moderationAutoProgress:null}}]);
+    const reviewedAtMs=Date.now();
+    await db.commit([{doc:receipt,patch:{decision:result.decision,results:result.results,reason:result.message,reviewedAtMs}},{doc:current,patch:{status,moderationReason:result.message,moderationCheckedAtMs:reviewedAtMs,moderationAutoProgress:null}},
+      ...(result.decision==='review'?[]:[staffDecisionEvent({uid:'automatic'},'ads',adId,result.decision,reviewedAtMs)])]);
     return {status,message:result.message};
   }catch(error){console.error('moderation_background_failed',{status:error.status||503,conflict:!!error.conflict});}
 }

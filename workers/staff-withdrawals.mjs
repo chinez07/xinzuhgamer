@@ -1,4 +1,5 @@
 import {identityReviewerUid} from './manual-identity.mjs';
+import {staffDecisionEvent} from './staff-case-queue.mjs';
 
 const withdrawalStaffId = /^[A-Za-z0-9_-]{1,128}$/;
 
@@ -114,7 +115,7 @@ async function withdrawalDecision(db,user,id,body) {
     }
   }
   const title=action==='approve'?'Saque aprovado':action==='reject'?'Saque recusado':'Pagamento do saque registrado';
-  changes.push({doc,patch:{...patch,updatedAtMs:now}},{
+  changes.push({doc,patch:{...patch,updatedAtMs:now}},staffDecisionEvent(user,'withdrawals',id,action==='approve'?'approved':action==='reject'?'rejected':'paid',now),{
     doc:{path:'notifications/NT'+crypto.randomUUID().replace(/-/g,''),version:null},
     patch:{userId:record.userId,type:'venda',title,body:'Confira o saque '+id+' no painel.',link:'/painel#wallet',read:false,createdAtMs:now}
   });

@@ -18,12 +18,13 @@
   const tabs = {
     orders:{label:'pedidos',collections:['orders'],fields:['id','code','adTitle','buyerName','buyerUid','sellerName','sellerUid','status'],render:renderOrder},
     withdrawals:{label:'saques',fields:['id','userId','userName','status','mode'],render:renderWithdrawal},
-    ads:{label:'anúncios',collections:['ads'],fields:['id','title','sellerName','sellerUid','status','category','subcategory'],render:renderAd}
+    ads:{label:'anúncios',collections:['ads'],fields:['id','title','sellerName','sellerUid','status','category','subcategory'],render:renderAd},
+    decisions:{label:'decisões',fields:['caseId','actor','actorCode','areaLabel','decisionLabel'],render:renderDecision}
   };
   let requestNumber = 0;
   let activeTab;
   let rows = [];
-  let nextWithdrawal = '';
+  let nextPage = '';
   let loading = false;
   let loadedMore = false;
   let unsubscribe;
@@ -70,17 +71,48 @@
     return card;
   }
 
-  async function withdrawalsApi(suffix='',body) {
+  async function staffAdminApi(path,body) {
     const user=firebase.auth().currentUser;
     if(!user) throw Error('Entre novamente para continuar.');
-    const response=await fetch('https://bloxzuh-pix.hskkaj48.workers.dev/market/staff/withdrawals'+suffix,{
+    const response=await fetch('https://bloxzuh-pix.hskkaj48.workers.dev/market/staff/'+path,{
       method:body?'POST':'GET',
       headers:{Authorization:'Bearer '+await user.getIdToken(),...(body?{'Content-Type':'application/json'}:{})},
       body:body?JSON.stringify(body):undefined
     });
     const data=await response.json();
-    if(!response.ok) throw Error(data.error||'Não foi possível consultar os saques.');
+    if(!response.ok) throw Error(data.error||'Não foi possível consultar a Administração.');
     return data;
+  }
+  const withdrawalsApi=(suffix='',body)=>staffAdminApi('withdrawals'+suffix,body);
+  const areaLabels={ads:'Anúncios',identity:'Verificação de identidade',chat:'Moderação de chat',support:'Suporte',withdrawals:'Saques'};
+  const decisionLabels={approved:'Aprovado',rejected:'Recusado',finished:'Concluído',cancelled:'Cancelado',forwarded:'Encaminhado',paid:'Pagamento registrado'};
+
+  function decisionDetails(item) {
+    return [item.actor,item.actorCode,item.createdAtMs&&date.format(item.createdAtMs)].filter(Boolean).join(' · ');
+  }
+
+  function renderDecision(item) {
+    return row(item.areaLabel+' · #'+item.caseId,decisionDetails(item),item.decisionLabel);
+  }
+
+  async function loadDecisions(append=false) {
+    if(loading||activeTab!=='decisions')return;
+    const version=requestNumber;
+    loading=more.disabled=true;
+    status.textContent='Carregando histórico…';
+    try{
+      const params=new URLSearchParams();
+      if(append&&nextPage)params.set('page',nextPage);
+      const page=await staffAdminApi('decisions?'+params);
+      if(version!==requestNumber)return;
+      const decisions=page.decisions.map(item=>({...item,areaLabel:areaLabels[item.area]||item.area,decisionLabel:decisionLabels[item.decision]||item.decision}));
+      rows=append?rows.concat(decisions):decisions;
+      nextPage=page.nextPageToken;
+      search.disabled=false;
+      render();
+      if(!rows.length)status.textContent='Nenhuma decisão registrada no novo histórico.';
+    }catch(error){if(version===requestNumber)status.textContent=publicErrorMessage(error);}
+    finally{if(version===requestNumber)loading=more.disabled=false;}
   }
 
   function withdrawalFacts(record) {
@@ -173,6 +205,21 @@
   function renderAd(ad) {
     const stock = ad.items?.length ? ad.items.reduce((sum,item) => sum + (Number(item.stock) || 0),0) : ad.stock;
     const actions = [];
+    const review = node('p','','owner-record-details');
+    review.hidden = true;
+    review.setAttribute('role','status');
+    if(ad.moderationCheckedAtMs && ad.status!=='pendente'){
+      actions.push(button('Ver decisão da moderação',async ({currentTarget:control})=>{
+        control.disabled=true;
+        review.hidden=false;
+        review.textContent='Buscando decisão…';
+        try{
+          const {decision}=await staffAdminApi('decisions/ad?'+new URLSearchParams({id:ad.id}));
+          review.textContent=decision?[decisionLabels[decision.decision],decisionDetails(decision)].join(' · '):'Nenhum responsável registrado para esta revisão.';
+        }catch(error){review.textContent=publicErrorMessage(error);}
+        finally{control.disabled=false;}
+      }));
+    }
     if (ad.status === 'pendente') actions.push(button('Revisar imagens',() => {
       document.querySelector('[data-staff-area="moderation"]').click();
     }));
@@ -181,8 +228,10 @@
       actions.push(button(pause ? 'Pausar' : 'Ativar',event =>
         update(event.currentTarget,'ads',ad.id,{status:pause ? 'pausado' : 'ativo'},ad.status)));
     }
-    return row(ad.title || 'Anúncio',[ad.id,'Estoque ' + (stock ?? '—'),ad.sellerName || ad.sellerUid].filter(Boolean).join(' · '),
+    const card = row(ad.title || 'Anúncio',[ad.id,'Estoque ' + (stock ?? '—'),ad.sellerName || ad.sellerUid].filter(Boolean).join(' · '),
       ad.status || 'Sem status',actions);
+    card.firstElementChild.append(review);
+    return card;
   }
 
   async function update(control,collection,id,patch,expectedStatus) {
@@ -216,7 +265,7 @@
       String(record[field] ?? '').toLocaleLowerCase('pt-BR').includes(query)));
     records.replaceChildren(...matches.map(tab.render));
     status.textContent = matches.length ? matches.length + ' de ' + rows.length + ' registros carregados' : 'Nenhum registro encontrado.';
-    more.hidden=activeTab!=='withdrawals'||!nextWithdrawal;
+    more.hidden=!['withdrawals','decisions'].includes(activeTab)||!nextPage;
   }
 
   async function loadWithdrawals(append=false,quiet=false) {
@@ -224,7 +273,7 @@
     const version=requestNumber;
     const legacy=withdrawalSource.value==='legacy';
     const params=new URLSearchParams({legacy:legacy?'1':'0'});
-    if(append&&nextWithdrawal)params.set('cursor',nextWithdrawal);
+    if(append&&nextPage)params.set('cursor',nextPage);
     loading=true;
     more.disabled=true;
     if(!quiet)status.textContent='Carregando saques…';
@@ -234,7 +283,7 @@
       const merged=new Map(append?rows.map(item=>[item.id,item]):[]);
       response.records.forEach(item=>merged.set(item.id,item));
       rows=[...merged.values()];
-      nextWithdrawal=response.next;
+      nextPage=response.next;
       loadedMore=append;
       search.disabled=false;
       if(!quiet||!withdrawalDialog.open)render();
@@ -254,7 +303,7 @@
     clearInterval(timer);
     loading=false;
     loadedMore=false;
-    nextWithdrawal='';
+    nextPage='';
     rows=[];
     more.hidden=true;
     withdrawalControls.hidden=key!=='withdrawals';
@@ -267,6 +316,7 @@
     records.replaceChildren();
     status.textContent = 'Carregando ' + tab.label + '…';
     search.disabled = true;
+    if(key==='decisions')return loadDecisions();
     if(key==='withdrawals'){
       timer=setInterval(()=>{
         if(!document.hidden&&!loadedMore&&!withdrawalDialog.open)loadWithdrawals(false,true);
@@ -289,7 +339,7 @@
   search.oninput = render;
   withdrawalSource.onchange=()=>load('withdrawals');
   withdrawalState.onchange=render;
-  more.onclick=()=>loadWithdrawals(true);
+  more.onclick=()=>activeTab==='decisions'?loadDecisions(true):loadWithdrawals(true);
   el('ownerWithdrawalClose').onclick=()=>{if(!deciding)withdrawalDialog.close();};
   withdrawalDialog.addEventListener('cancel',event=>{if(deciding)event.preventDefault();});
   withdrawalDialog.addEventListener('close',()=>{

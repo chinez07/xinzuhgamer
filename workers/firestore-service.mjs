@@ -61,9 +61,12 @@ export function firestoreService(env, fetcher = fetch) {
         : {path:row.missing.split('/documents/')[1],version:null,data:null});
     },
     async adModerators() {
+      return this.staffCaseReviewers('moderation');
+    },
+    async staffCaseReviewers(role) {
       const rows=await call(':runQuery',{method:'POST',body:{structuredQuery:{
         from:[{collectionId:'staffAccess'}],
-        where:{fieldFilter:{field:{fieldPath:'roles'},op:'ARRAY_CONTAINS',value:firestoreValue('moderation')}}
+        where:{fieldFilter:{field:{fieldPath:'roles'},op:'ARRAY_CONTAINS',value:firestoreValue(role)}}
       }}});
       return rows.filter(row=>row.document).map(row=>row.document.name.split('/').at(-1));
     },
@@ -80,17 +83,21 @@ export function firestoreService(env, fetcher = fetch) {
       }}});
       return rows.filter(row=>row.document).map(({document:doc})=>firestoreDecode({mapValue:{fields:doc.fields}}));
     },
-    async recentWithdrawals(pageSize,cursor) {
-      const query={from:[{collectionId:'secureWithdrawals'}],limit:pageSize+1,
+    async recentCollection(collection,pageSize,cursor) {
+      if(!/^[A-Za-z][A-Za-z0-9]*$/.test(collection))throw Error('Coleção inválida.');
+      const query={from:[{collectionId:collection}],limit:pageSize+1,
         orderBy:[{field:{fieldPath:'createdAtMs'},direction:'DESCENDING'},{field:{fieldPath:'__name__'},direction:'DESCENDING'}]};
       if(cursor) {
         const [time,id]=cursor.split(':');
-        query.startAt={values:[firestoreValue(Number(time)),{referenceValue:root+'/secureWithdrawals/'+id}],before:false};
+        query.startAt={values:[firestoreValue(Number(time)),{referenceValue:root+'/'+collection+'/'+id}],before:false};
       }
       const rows=await call(':runQuery',{method:'POST',body:{structuredQuery:query}});
       const results=rows.filter(row=>row.document).map(({document:doc})=>({path:doc.name.split('/documents/')[1],data:firestoreDecode({mapValue:{fields:doc.fields}})}));
       const documents=results.slice(0,pageSize),last=documents.at(-1);
       return {documents,nextPageToken:results.length>pageSize?last.data.createdAtMs+':'+last.path.split('/').at(-1):''};
+    },
+    async recentWithdrawals(pageSize,cursor) {
+      return this.recentCollection('secureWithdrawals',pageSize,cursor);
     },
     async orderChatMessages(orderId,cursor) {
       const parent='/orders/'+orderId;
@@ -113,16 +120,21 @@ export function firestoreService(env, fetcher = fetch) {
         path:doc.name.split('/documents/')[1],data:firestoreDecode({mapValue:{fields:doc.fields}})
       }));
     },
-    async manualIdentityQueue(now,expired=false) {
+    async manualIdentityQueue(now,expired=false,cursor='') {
       const bound={fieldFilter:{field:{fieldPath:'expiresAtMs'},op:expired?'LESS_THAN_OR_EQUAL':'GREATER_THAN',value:firestoreValue(now)}};
       const positive={fieldFilter:{field:{fieldPath:'expiresAtMs'},op:'GREATER_THAN',value:firestoreValue(0)}};
-      const rows=await call(':runQuery',{method:'POST',body:{structuredQuery:{
+      const query={
         from:[{collectionId:'identityManual'}],
-        select:{fields:['requestId','createdAtMs','noticeVersion'].map(fieldPath=>({fieldPath}))},
+        select:{fields:['requestId','createdAtMs','noticeVersion','expiresAtMs','status'].map(fieldPath=>({fieldPath}))},
         where:expired?{compositeFilter:{op:'AND',filters:[positive,bound]}}:bound,
-        orderBy:[{field:{fieldPath:'expiresAtMs'},direction:'ASCENDING'}],
+        orderBy:[{field:{fieldPath:'expiresAtMs'},direction:'ASCENDING'},{field:{fieldPath:'__name__'},direction:'ASCENDING'}],
         limit:40
-      }}});
+      };
+      if(cursor){
+        const [time,id]=cursor.split(':');
+        query.startAt={values:[firestoreValue(Number(time)),{referenceValue:root+'/identityManual/'+id}],before:false};
+      }
+      const rows=await call(':runQuery',{method:'POST',body:{structuredQuery:query}});
       return rows.filter(row=>row.document).map(({document:doc})=>({
         path:doc.name.split('/documents/')[1],data:firestoreDecode({mapValue:{fields:doc.fields}})
       }));

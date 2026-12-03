@@ -79,6 +79,7 @@
           <button class="action" type="button" data-owner-tab="orders">Pedidos</button>
           <button class="action" type="button" data-owner-tab="withdrawals">Saques</button>
           <button class="action" type="button" data-owner-tab="ads">Anúncios</button>
+          <button class="action" type="button" data-owner-tab="decisions">Histórico de decisões</button>
         </nav>
         <div class="owner-toolbar">
           <label for="ownerSearch" id="ownerSearchLabel">Pesquisar pedidos</label>
@@ -104,10 +105,11 @@
           </label>
         </div>
         <div id="ownerRecords"></div>
-        <button id="ownerMoreWithdrawals" class="action" type="button" hidden>Carregar mais saques</button>
+        <button id="ownerMoreWithdrawals" class="action" type="button" hidden>Carregar mais</button>
       </section>
       <section id="staffSupport" class="info-card" hidden>
         <h2>Solicitações de suporte</h2>
+        <div class="moderation-toolbar"><h3>Minha fila</h3><button id="staffRefreshTickets" class="action" type="button">Atualizar fila</button></div>
         <div id="staffTickets"></div>
         <button id="staffMoreTickets" class="action" type="button" hidden>Carregar mais solicitações</button>
       </section>
@@ -119,8 +121,7 @@
         <p id="staffAdsStatus" role="status"></p>
         <div class="moderation-workspace">
           <aside class="moderation-queue" aria-label="Fila de anúncios">
-            <label for="staffAdsScope" id="staffAdsScopeLabel" hidden>Exibir fila</label>
-            <select id="staffAdsScope" hidden><option value="mine">Minha fila</option><option value="all">Equipe toda</option></select>
+            <h3 id="staffAdsQueueTitle">Minha fila</h3>
             <div id="staffAds"></div>
           </aside>
           <div id="staffAdDetail" class="moderation-detail"></div>
@@ -129,13 +130,14 @@
       <section id="staffIdentity" class="info-card" hidden>
         <h2>Verificação de identidade</h2>
         <p>Revise as fotos pela Central. A abertura das imagens e a decisão ficam registradas.</p>
-        <button id="staffRefreshIdentity" class="action" type="button">Atualizar fila</button>
+        <div class="moderation-toolbar"><h3>Minha fila</h3><button id="staffRefreshIdentity" class="action" type="button">Atualizar fila</button></div>
         <div id="staffIdentityQueue"></div>
+        <button id="staffMoreIdentity" class="action" type="button" hidden>Carregar mais verificações</button>
       </section>
       <section id="staffChatReview" class="info-card" hidden>
         <h2>Moderação de chat</h2>
         <p>Participe das conversas com mediação aberta e registre pareceres internos.</p>
-        <button id="staffRefreshChatReports" class="action" type="button">Atualizar fila</button>
+        <div class="moderation-toolbar"><h3>Minha fila</h3><button id="staffRefreshChatReports" class="action" type="button">Atualizar fila</button></div>
         <div id="staffChatReports"></div>
         <button id="staffMoreChatReports" class="action" type="button" hidden>Carregar mais denúncias</button>
       </section>
@@ -166,8 +168,8 @@
   <script src="/js/content-policy.js?v=moderation-queue-3"></script>
   <script src="/js/ad-catalog.js?v=moderation-queue-3"></script>
   <script src="/js/staff-decision-dialog.js?v=1"></script>
-  <script src="/js/owner-panel.js?v=saques-1"></script>
-  <script src="/js/equipe.js?v=decisoes-1"></script>
+  <script src="/js/owner-panel.js?v=historico-1"></script>
+  <script src="/js/equipe.js?v=filas-1"></script>
   <script src="/js/cart.js?v=cabecalho-1"></script>
   <script src="/js/notificacoes.js?v=painel-3"></script>
   <script src="/js/staff-access-link.js?v=4"></script>

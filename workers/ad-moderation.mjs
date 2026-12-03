@@ -1,6 +1,7 @@
 // JavaScript / ad-moderation.mjs / Cloudflare Workers / análise visual e recibos privados de moderação.
 import {maxUser} from './max-core.mjs';
 import {firestoreService} from './firestore-service.mjs';
+import {staffDecisionEvent} from './staff-case-queue.mjs';
 import '../js/ad-catalog.js';
 import '../js/content-policy.js';
 import {MODERATION_MODELS,moderationRequest,modelJSON} from './moderation-ai.mjs';
@@ -101,7 +102,9 @@ export async function processSavedModeration(db,adId,revision,reviewId,ai,fetche
     if(!current.data||current.data.status!=='pendente'||current.data.moderationRevision!==revision||current.data.moderationReviewId!==reviewId||receipt.data?.decision!=='review')return;
     const stock=current.data.model==='dinamico'?(current.data.items||[]).some(item=>Number(item.stock)>0):Number(current.data.stock)>0;
     const status=result.decision==='approved'?(stock?'ativo':'pausado'):result.decision==='rejected'?'reprovado':'pendente';
-    await db.commit([{doc:receipt,patch:{decision:result.decision,results:result.results,reason:result.message,reviewedAtMs:Date.now()}},{doc:current,patch:{status,moderationReason:result.message,moderationCheckedAtMs:Date.now(),moderationAutoProgress:null}}]);
+    const reviewedAtMs=Date.now();
+    await db.commit([{doc:receipt,patch:{decision:result.decision,results:result.results,reason:result.message,reviewedAtMs}},{doc:current,patch:{status,moderationReason:result.message,moderationCheckedAtMs:reviewedAtMs,moderationAutoProgress:null}},
+      ...(result.decision==='review'?[]:[staffDecisionEvent({uid:'automatic'},'ads',adId,result.decision,reviewedAtMs)])]);
     return {status,message:result.message};
   }catch(error){console.error('moderation_background_failed',{status:error.status||503,conflict:!!error.conflict});}
 }

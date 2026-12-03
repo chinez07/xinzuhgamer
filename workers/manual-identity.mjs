@@ -1,5 +1,6 @@
 import {identityCrypt} from './private-encryption.mjs';
 import {prepareAccountReview,completeAccountReview,readAccountReview} from './account-data.mjs';
+import {distributeStaffCases,staffCasePath,staffCaseAssignment,staffDecisionEvent} from './staff-case-queue.mjs';
 
 export const identityReviewerUid='cQaqR7WBJVZGodL23p6Csi7vrEn2';
 export const identityReviewerRole='identity';
@@ -65,7 +66,7 @@ async function manualAudit(db,uid,actorUid,action,requestId) {
   };
 }
 
-async function finishManualReview(db,review,decision,reason,actorUid) {
+async function finishManualReview(db,review,decision,reason,actorUid,actorName='') {
   const uid=review.path.split('/').at(-1);
   const state=await db.get('identityVerifications/'+uid);
   const matches=state.data?.requestId===review.data.requestId&&state.data.status==='in_review';
@@ -76,7 +77,8 @@ async function finishManualReview(db,review,decision,reason,actorUid) {
     ...(matches?[{doc:state,patch:{status:decision,reason,updatedAtMs}}]:[]),
     ...(matches&&review.data.noticeVersion===manualNoticeVersion?
       await completeAccountReview(db,uid,review.data.requestId,decision):[]),
-    await manualAudit(db,uid,actorUid,decision,review.data.requestId)
+    await manualAudit(db,uid,actorUid,decision,review.data.requestId),
+    ...(['approved','rejected'].includes(decision)?[staffDecisionEvent({uid:actorUid,name:actorName},'identity',review.data.requestId,decision,updatedAtMs)]:[])
   ]);
 }
 
@@ -136,9 +138,18 @@ export async function manualIdentity(db,user,env,request,path) {
     if(!Array.isArray(data?.roles)||!data.roles.includes(identityReviewerRole))manualError('Este acesso é reservado à equipe de verificação de identidade.',403);
   }
   if(path==='/market/identity/queue'&&method==='GET') {
-    const rows=await db.manualIdentityQueue(Date.now());
-    return {reviews:rows.filter(({path,data})=>(owner||[2,3,4].includes(data.noticeVersion))&&path!=='identityManual/'+user.uid)
-      .map(({path,data})=>({uid:path.split('/').at(-1),requestId:data.requestId,createdAtMs:data.createdAtMs}))};
+    const cursor=new URL(request.url).searchParams.get('page')||'';
+    if(cursor&&!/^\d{1,16}:[A-Za-z0-9_-]{1,128}$/.test(cursor))manualError('Página inválida.');
+    const rows=await db.manualIdentityQueue(Date.now(),false,cursor);
+    const cases=rows.filter(({data})=>data.status==='in_review').map(({path,data})=>{
+      const id=path.split('/').at(-1);
+      return {id,revision:data.requestId,createdAtMs:Number(data.createdAtMs)||0,excluded:[id],ownerOnly:![2,3,4].includes(data.noticeVersion)};
+    });
+    const scoped=(await distributeStaffCases(db,identityReviewerRole,cases,identityReviewerUid))
+      .filter(row=>row.id!==user.uid&&row.assignment?.uid===user.uid);
+    const last=rows.at(-1);
+    return {nextPageToken:rows.length===40?last.data.expiresAtMs+':'+last.path.split('/').at(-1):'',
+      reviews:scoped.map(({id,revision,createdAtMs})=>({uid:id,requestId:revision,createdAtMs}))};
   }
   if(!['/market/identity/photos','/market/identity/decision'].includes(path)||method!=='POST')manualError('Rota não encontrada.',404);
   const body=await manualBody(request,2048);
@@ -148,6 +159,8 @@ export async function manualIdentity(db,user,env,request,path) {
   if(review.data?.status!=='in_review'||review.data.expiresAtMs<=Date.now()||
      review.data.requestId!==body.requestId)manualError('A solicitação está indisponível.',409);
   if(!owner&&![2,3,4].includes(review.data.noticeVersion))manualError('Esta solicitação só pode ser revisada pelo proprietário.',403);
+  const saved=staffCaseAssignment({revision:review.data.requestId},await db.get(staffCasePath(identityReviewerRole,uid)));
+  if(saved?saved.uid!==user.uid:!owner)manualError('Esta solicitação não está na sua fila.',403);
   if(path==='/market/identity/photos') {
     const key=await manualKey(env);
     const fields=[3,4].includes(review.data.noticeVersion)?manualPhotoFields:['document','selfie'];
@@ -165,6 +178,6 @@ export async function manualIdentity(db,user,env,request,path) {
   if(review.data.viewedBy!==user.uid)manualError('Abra as fotos antes de decidir.',409);
   if(!['approved','rejected'].includes(body.decision)||reason.length>300||
      (body.decision==='rejected'&&!reason))manualError('Informe uma decisão válida e justifique a reprovação.');
-  await finishManualReview(db,review,body.decision,reason,user.uid);
+  await finishManualReview(db,review,body.decision,reason,user.uid,user.name);
   return {saved:true};
 }

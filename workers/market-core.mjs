@@ -7,6 +7,7 @@ import {accountData,accountLookupCep} from './account-data.mjs';
 import {getOrCreateAccountCode} from './account-code.mjs';
 import {chatSystemEvent,closeChatMediation,mediationNotifications,publicStaffRoles,staffOperations} from './staff-operations.mjs';
 import {staffWithdrawals} from './staff-withdrawals.mjs';
+import {staffDecisionEvent} from './staff-case-queue.mjs';
 import '../js/order-report-policy.js';
 const MARKET_RELEASE = 10*86400000;
 function marketAccountNotice(ad) {
@@ -509,7 +510,9 @@ export async function marketResolveHelp(db,user,input) {
   const resolution=String(input.resolution||'').trim();if(resolution.length<10||resolution.length>2000||input.releaseHold!==true)marketError('Registre a solução e confirme que a análise foi concluída.');
   return marketAtomic(db,async()=>{
     const ticket=await db.get('supportTickets/'+marketId(input.ticketId));if(!ticket.data)marketError('Solicitação não encontrada.',404);if(ticket.data.status==='resolvido')return {ok:true};
-    const changes=[{doc:ticket,patch:{status:'resolvido',resolution,resolvedAtMs:Date.now(),resolvedBy:user.uid}}];
+    const resolvedAtMs=Date.now();
+    const changes=[{doc:ticket,patch:{status:'resolvido',resolution,resolvedAtMs,resolvedBy:user.uid}},
+      staffDecisionEvent(user,'support',input.ticketId,'finished',resolvedAtMs)];
     if(ticket.data.orderId){const order=await db.get('orders/'+marketId(ticket.data.orderId));
       if(order.data?.supportOpenId===input.ticketId){
         const now=Date.now();

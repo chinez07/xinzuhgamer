@@ -46,8 +46,14 @@
         container.replaceChildren();
       }
       try {
-        const data = await api(path + (cursor ? '?page=' + encodeURIComponent(cursor) : ''));
-        if (!current()) return;
+        let data;
+        // Páginas com casos de outras pessoas podem estar vazias para esta conta.
+        for (let attempt=0;attempt<4;attempt++) {
+          data = await api(path + (cursor ? '?page=' + encodeURIComponent(cursor) : ''));
+          if (!current()) return;
+          cursor = data.nextPageToken;
+          if (path==='roles'||data[field].length||!cursor) break;
+        }
         cursor = data.nextPageToken;
         button.hidden = !cursor;
         data[field].forEach(item => container.append(render(item)));
@@ -66,6 +72,22 @@
       button.hidden = true;
     };
     return reload;
+  }
+
+  function advanceStaffQueue(card,containerId,moreId,message) {
+    const container=el(containerId);
+    card.remove();
+    status.textContent=message;
+    const next=container.querySelector('article button, article summary');
+    if(next){
+      next.focus();
+      if(containerId==='staffChatReports'&&next.getAttribute('aria-expanded')!=='true')next.click();
+      if(containerId==='staffTickets'&&next.matches('summary')&&!next.parentElement.open)next.click();
+      return;
+    }
+    const more=moreId&&el(moreId);
+    if(more&&!more.hidden){more.focus();more.click();return;}
+    container.textContent='Nenhuma solicitação aguardando na sua fila.';
   }
 
   const loadMembers = bindPage('roles','staffMembers','staffMoreMembers','members', member => {
@@ -172,6 +194,7 @@
     const state = node('p',ticketStatus[ticket.status] || 'Em análise');
     const reasonPreview = node('p',ticket.reason);
     card.append(node('h3',ticket.id),state,reasonPreview);
+    if (ticket.forwarded) card.append(node('p','Encaminhada pelo suporte. '+ticket.note));
     if (ticket.orderId) card.append(node('p','Pedido ' + ticket.orderId));
     if (ticket.createdAtMs) card.append(node('time',new Date(ticket.createdAtMs).toLocaleString('pt-BR')));
     if (ownerAccess) {
@@ -214,8 +237,7 @@
             try {
               await api('help-resolve',{ticketId:ticket.id,resolution:reason.value,releaseHold:check.checked},'');
               if (card.isConnected) {
-                state.textContent = 'Resolvida';
-                form.replaceWith(node('p','Análise concluída.'));
+                advanceStaffQueue(card,'staffTickets','staffMoreTickets','Solicitação resolvida.');
               }
             } catch (error) { result.textContent = publicErrorMessage(error); }
             finally { submit.disabled = false; }
@@ -224,9 +246,28 @@
         } catch (error) { content.textContent = publicErrorMessage(error); }
       });
       card.append(details);
+    } else {
+      const forward=node('button','Encaminhar à administração');
+      forward.type='button';
+      forward.className='action';
+      const feedback=node('p','');
+      feedback.setAttribute('role','status');
+      forward.onclick=async ()=>{
+        const note=await ZuhStaffDecision.open({heading:'Encaminhar à administração',
+          description:'Registre o que você conferiu para o responsável dar continuidade.',
+          action:'Confirmar encaminhamento',input:'Parecer de suporte'});
+        if(note===null||!card.isConnected)return;
+        forward.disabled=true;
+        try{
+          await api('support/forward',{id:ticket.id,note});
+          if(card.isConnected)advanceStaffQueue(card,'staffTickets','staffMoreTickets','Solicitação encaminhada.');
+        }catch(error){feedback.textContent=publicErrorMessage(error);forward.disabled=false;}
+      };
+      card.append(forward,feedback);
     }
     return card;
   },'Nenhuma solicitação.');
+  el('staffRefreshTickets').onclick=loadTickets;
 
   roleForm.onsubmit = async event => {
     event.preventDefault();
@@ -250,7 +291,6 @@
     }
   };
 
-  const adScope = el('staffAdsScope');
   const adStatus = el('staffAdsStatus');
   const adQueue = el('staffAds');
   const adDetail = el('staffAdDetail');
@@ -259,13 +299,12 @@
   let moderationAds = [], selectedAd = '';
 
   function visibleAds() {
-    return ownerAccess && adScope.value === 'all' ? moderationAds : moderationAds.filter(ad => ad.canDecide);
+    return moderationAds.filter(ad => ad.canDecide);
   }
 
   function renderAdQueue() {
     const ads = visibleAds();
-    adScope.options[0].textContent = 'Minha fila (' + moderationAds.filter(ad => ad.canDecide).length + ')';
-    adScope.options[1].textContent = 'Equipe toda (' + moderationAds.length + ')';
+    el('staffAdsQueueTitle').textContent = 'Minha fila (' + visibleAds().length + ')';
     adQueue.replaceChildren();
     if (!ads.length) {
       adQueue.append(node('p','Nenhum anúncio nesta fila.'));
@@ -277,7 +316,6 @@
       button.className = 'moderation-row';
       button.setAttribute('aria-pressed',String(ad.id === selectedAd));
       button.append(node('strong',ad.title),node('small',[ad.sellerName,ad.category].filter(Boolean).join(' · ')));
-      if (ownerAccess && adScope.value === 'all') button.append(node('small',ad.assignee));
       button.onclick = () => openModerationAd(ad.id);
       adQueue.append(button);
     }
@@ -436,9 +474,7 @@
     const version = revision;
     const request = ++adQueueRevision;
     adDetailRevision++;
-    adScope.value = ownerAccess ? adScope.value : 'mine';
-    adScope.hidden = el('staffAdsScopeLabel').hidden = !ownerAccess;
-    adScope.disabled = adRefresh.disabled = true;
+    adRefresh.disabled = true;
     adQueue.replaceChildren();
     adDetail.replaceChildren();
     adStatus.textContent = 'Carregando fila…';
@@ -454,21 +490,31 @@
     } catch (error) {
       if (current()) adStatus.textContent = publicErrorMessage(error);
     } finally {
-      if (current()) adScope.disabled = adRefresh.disabled = false;
+      if (current()) adRefresh.disabled = false;
     }
   }
   adRefresh.onclick = () => loadAds();
-  adScope.onchange = () => openModerationAd(visibleAds()[0]?.id || '');
 
   let identityRevision = 0;
-  async function loadIdentityQueue() {
-    const version = ++identityRevision;
+  let identityPage = '';
+  async function loadIdentityQueue(append=false) {
+    const version = append ? identityRevision : ++identityRevision;
     const queue = el('staffIdentityQueue');
-    queue.textContent = 'Consultando solicitações…';
+    const more = el('staffMoreIdentity');
+    more.disabled=true;
+    if(!append){identityPage='';queue.textContent = 'Consultando solicitações…';}
     try {
-      const {reviews} = await api('queue',undefined,'identity');
-      if (version !== identityRevision) return;
-      queue.textContent = reviews.length ? '' : 'Nenhuma solicitação aguardando revisão.';
+      let reviews;
+      for(let attempt=0;attempt<4;attempt++){
+        const page=await api('queue'+(identityPage?'?page='+encodeURIComponent(identityPage):''),undefined,'identity');
+        if(version!==identityRevision)return;
+        identityPage=page.nextPageToken;
+        reviews=page.reviews;
+        if(reviews.length||!identityPage)break;
+      }
+      if(!append||!queue.firstElementChild)queue.textContent='';
+      if(!queue.firstElementChild&&!reviews.length)queue.textContent='Nenhuma solicitação aguardando revisão.';
+      more.hidden=!identityPage;
       for (const {uid,requestId,createdAtMs} of reviews) {
         const card = node('article','');
         const files = node('div','');
@@ -558,7 +604,7 @@
           buttons.forEach(button => button.disabled = true);
           try {
             await api('decision',{uid,requestId,decision,reason},'identity');
-            card.replaceChildren(node('p','Decisão registrada. As fotos foram descartadas.'));
+            if(card.isConnected)advanceStaffQueue(card,'staffIdentityQueue','staffMoreIdentity','Decisão registrada. As fotos foram descartadas.');
           } catch (error) {
             notice.textContent = publicErrorMessage(error);
             buttons.forEach(button => button.disabled = false);
@@ -569,13 +615,16 @@
       }
     } catch (error) {
       if (version === identityRevision) queue.textContent = publicErrorMessage(error);
+    } finally {
+      if(version===identityRevision)more.disabled=false;
     }
   }
-  el('staffRefreshIdentity').onclick = loadIdentityQueue;
+  el('staffRefreshIdentity').onclick = () => loadIdentityQueue();
+  el('staffMoreIdentity').onclick = () => loadIdentityQueue(true);
 
   const loadChatReports = bindPage('chat-reports','staffChatReports','staffMoreChatReports','reports', report => {
     const card = node('article','');
-    const open = node('button','Entrar no chat');
+    const open = node('button','Abrir conversa');
     open.className = 'action';
     open.type = 'button';
     open.setAttribute('aria-expanded','false');
@@ -592,7 +641,7 @@
         thread.replaceChildren();
         result.textContent = '';
         open.setAttribute('aria-expanded','false');
-        open.textContent = 'Entrar no chat';
+        open.textContent = 'Abrir conversa';
         return;
       }
       open.disabled = true;
@@ -600,8 +649,6 @@
       try {
         const path = 'chat-thread?ticketId=' + encodeURIComponent(report.id);
         const firstPage = await api(path);
-        if (!card.isConnected) return;
-        if (firstPage.canParticipate) await api('chat-thread',{ticketId:report.id,action:'join'});
         if (!card.isConnected) return;
         const messages = document.createElement('ol');
         const older = node('button','Carregar mensagens anteriores');
@@ -641,14 +688,10 @@
           }
         };
         async function refreshMessages() {
-          let page = await api(path);
+          const page = await api(path);
           if (!messages.isConnected) return;
-          if (page.canParticipate && reply.hidden) {
-            await api('chat-thread',{ticketId:report.id,action:'join'});
-            page = await api(path);
-            if (!messages.isConnected) return;
-          }
-          reply.hidden = !page.canParticipate;
+          join.hidden = joined || !page.canParticipate;
+          reply.hidden = !joined || !page.canParticipate;
           messages.replaceChildren();
           appendPage(page);
         }
@@ -661,8 +704,23 @@
           catch (error) { result.textContent = publicErrorMessage(error); }
           finally { refresh.disabled = false; }
         };
+        let joined=false;
+        const join=node('button','Participar do chat');
+        join.type='button';
+        join.className='action';
+        join.hidden=!firstPage.canParticipate;
+        join.onclick=async ()=>{
+          join.disabled=true;
+          try{
+            await api('chat-thread',{ticketId:report.id,action:'join'});
+            joined=true;
+            await refreshMessages();
+            if(!reply.hidden)replyText.focus();
+          }catch(error){result.textContent=publicErrorMessage(error);}
+          finally{join.disabled=false;}
+        };
         const reply = document.createElement('form');
-        reply.hidden = !firstPage.canParticipate;
+        reply.hidden = true;
         const replyLabel = node('label','Mensagem pública da moderação');
         const replyText = document.createElement('textarea');
         replyText.required = true;
@@ -714,8 +772,9 @@
           }
         };
         appendPage(firstPage);
-        thread.append(node('h4','Mensagens mais recentes primeiro'),refresh,messages,older,reply,form);
-        for (const [action,label] of [['finish','Encerrar mediação'],['cancel','Cancelar mediação']]) {
+        thread.append(node('h4','Mensagens mais recentes primeiro'),refresh,messages,older);
+        if(firstPage.canDecide)thread.append(join,reply,form);
+        for (const [action,label] of firstPage.canDecide?[['finish','Encerrar mediação'],['cancel','Cancelar mediação']]:[]) {
           const close = node('button',label);
           close.type = 'button';
           close.className = 'action';
@@ -725,7 +784,8 @@
             close.disabled = true;
             try {
               await api('chat-thread',{ticketId:report.id,action});
-              if (card.isConnected) card.replaceChildren(node('p',action === 'finish' ? 'Mediação encerrada.' : 'Mediação cancelada.'));
+              if (card.isConnected) advanceStaffQueue(card,'staffChatReports','staffMoreChatReports',
+                action==='finish'?'Mediação encerrada.':'Mediação cancelada.');
             } catch (error) {
               result.textContent = publicErrorMessage(error);
               close.disabled = false;
@@ -737,7 +797,6 @@
         result.textContent = '';
         open.textContent = 'Fechar conversa';
         open.setAttribute('aria-expanded','true');
-        if (firstPage.canParticipate) await refreshMessages();
       } catch (error) {
         if (card.isConnected) result.textContent = publicErrorMessage(error);
       } finally {
@@ -756,6 +815,10 @@
 
   function selectArea(area) {
     if (area?.hidden) return;
+    if (activeArea === 'support' && area?.dataset.staffArea !== 'support') {
+      loadTickets.clear();
+      loadedAreas.delete('support');
+    }
     if (activeArea === 'ownerPanel' && area?.dataset.staffArea !== 'ownerPanel') {
       window.ZuhStoreOwnerPanel.clear();
       loadedAreas.delete('ownerPanel');
@@ -765,7 +828,6 @@
       adDetailRevision++;
       moderationAds = [];
       selectedAd = '';
-      adScope.value = 'mine';
       adDetail.replaceChildren();
       el('staffAds').replaceChildren();
       loadedAreas.delete('moderation');

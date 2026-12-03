@@ -25,6 +25,8 @@ function dataStore(initial={}) {
     entries,
     get:async path=>({path,data:entries.get(path)||null}),
     getMany:async paths=>paths.map(path=>({path,data:entries.get(path)||null})),
+    staffCaseReviewers:async role=>[...entries].filter(([path,data])=>path.startsWith('staffAccess/')&&data.roles.includes(role)).map(([path])=>path.split('/')[1]),
+    recentCollection:async name=>({documents:[...entries].filter(([path])=>path.startsWith(name+'/')).map(([path,data])=>({path,data})),nextPageToken:''}),
     adModerators:async ()=>[...entries].filter(([path,data])=>path.startsWith('staffAccess/')&&data.roles.includes('moderation')).map(([path])=>path.split('/')[1]),
     reviewQueue:async ()=>[...entries].filter(([path,data])=>path.startsWith('ads/')&&data.status==='pendente').map(([path,data])=>({path,data})),
     commit:async changes=>{
@@ -117,7 +119,7 @@ test('chat reviewers can only review open, notified purchase reports and leave p
   }
   await assert.rejects(staff(db,moderator,'support'),{status:403});
   const report=await staff(db,moderator,'chat-thread?ticketId=open');
-  assert.deepEqual(report,{next:'legacy:0',messages:[{author:'Comprador',text:message.text,image,createdAtMs:200}],note:'',canParticipate:false});
+  assert.deepEqual(report,{next:'legacy:0',messages:[{author:'Comprador',text:message.text,image,createdAtMs:200}],note:'',canDecide:true,canParticipate:false});
   assert.equal((await staff(db,moderator,'chat-thread?ticketId=open&before=legacy%3A0')).messages[0].author,'Vendedor');
   await staff(db,moderator,'chat-reports',{ticketId:'open',note:'Conversa revisada.'});
   assert.equal(db.entries.get('chatReportReviews/open').note,'Conversa revisada.');
@@ -134,13 +136,40 @@ test('owner assigns and revokes isolated roles with a record of each change',asy
   await assert.rejects(staff(db,support,'roles',grant),{status:403});
   await staff(db,owner,'roles',grant);
   const {tickets}=await staff(db,support,'support');
-  assert.deepEqual(tickets,[{id:'ticket',orderId:'',status:'aberto',reason:'Preciso de ajuda.',createdAtMs:0}]);
+  assert.deepEqual(tickets,[{id:'ticket',orderId:'',status:'aberto',reason:'Preciso de ajuda.',createdAtMs:0,forwarded:false,note:''}]);
   await assert.rejects(staff(db,support,'moderation'),{status:403});
   await assert.rejects(staff(db,{...support,emailVerified:false},'support'),{status:403});
   await assert.rejects(identity(db,support,'queue'),{status:403});
   await staff(db,owner,'roles',{uid:support.uid,roles:[]});
   await assert.rejects(staff(db,support,'support'),{status:403});
   assert.equal([...db.entries.keys()].filter(path=>path.startsWith('staffAudit/')).length,2);
+});
+
+test('support distributes separate queues and records who forwarded a case for the owner',async()=>{
+  const first={uid:'helper-a',name:'Aline',emailVerified:true};
+  const second={uid:'helper-b',name:'Bruno',emailVerified:true};
+  const db=dataStore({
+    'profiles/helper-a':{accountCode:'ZS-ALINE'},
+    'staffAccess/helper-a':{roles:['support']},
+    'staffAccess/helper-b':{roles:['support']},
+    'supportTickets/first':{status:'aberto',userId:'buyer',createdAtMs:1},
+    'supportTickets/second':{status:'aberto',userId:'buyer',createdAtMs:2}
+  });
+  assert.deepEqual((await staff(db,first,'support')).tickets.map(row=>row.id),['first']);
+  assert.deepEqual((await staff(db,second,'support')).tickets.map(row=>row.id),['second']);
+  assert.deepEqual((await staff(db,owner,'support')).tickets,[]);
+  const note='Confirme os dados deste pedido.';
+  await assert.rejects(staff(db,second,'support/forward',{id:'first',note}),{status:403});
+  await staff(db,first,'support/forward',{id:'first',note});
+  await assert.rejects(staff(db,first,'support/forward',{id:'first',note}),{status:403});
+  assert.deepEqual((await staff(db,first,'support')).tickets,[]);
+  assert.equal((await staff(db,owner,'support')).tickets[0].note,note);
+  await assert.rejects(staff(db,first,'decisions'),{status:403});
+  const {decisions}=await staff(db,owner,'decisions');
+  assert.equal(decisions.length,1);
+  assert.deepEqual({area:decisions[0].area,caseId:decisions[0].caseId,decision:decisions[0].decision,
+    actor:decisions[0].actor,actorCode:decisions[0].actorCode,note:decisions[0].note},
+    {area:'support',caseId:'first',decision:'forwarded',actor:'Aline',actorCode:'ZS-ALINE',note:undefined});
 });
 
 test('Joining and sending require an open, paid mediation and preserve the financial hold on closure',async()=>{
@@ -153,6 +182,7 @@ test('Joining and sending require an open, paid mediation and preserve the finan
     'financialWallets/seller':{supportHoldTickets:['report']}
   });
   const action=(action,details={})=>staff(db,reviewer,'chat-thread',{ticketId:'report',action,...details});
+  await staff(db,reviewer,'chat-reports');
   const send={requestId:'moderator-message-1',text:'Posso ajudar com a entrega?'};
   await assert.rejects(action('send',send),{status:409});
   await action('join');
@@ -170,9 +200,10 @@ test('Joining and sending require an open, paid mediation and preserve the finan
 });
 
 test('only a linked pending advertisement can be decided by a moderator',async () => {
-  const moderator={uid:'mod',emailVerified:true};
+  const moderator={uid:'mod',name:'Moderadora Azul',emailVerified:true};
   const db=dataStore({
     'staffAccess/mod':{roles:['moderation']},
+    'profiles/mod':{displayName:'Moderadora Azul'},
     'ads/ad':{status:'pendente',sellerUid:seller.uid,moderationRevision:'rev',moderationReviewId:'review',category:'Jogos',subcategory:'Free Fire',productType:'Conta',title:'Conta Free Fire',desc:'Produto digital enviado através da plataforma.',model:'dinamico',items:[{stock:1}]},
     'imageReviews/review':{decision:'review',adId:'ad',sellerUid:seller.uid,revision:'rev'}
   });
@@ -183,6 +214,12 @@ test('only a linked pending advertisement can be decided by a moderator',async (
   assert.equal(db.entries.get('ads/ad').status,'ativo');
   assert.deepEqual((await staff(db,moderator,'moderation')).ads,[]);
   assert.equal(db.entries.get('imageReviews/review').reviewedBy,moderator.uid);
+  const {decisions}=await staff(db,owner,'decisions');
+  assert.equal(decisions[0].actor,moderator.name);
+  assert.equal(decisions[0].decision,'approved');
+  await assert.rejects(staff(db,moderator,'decisions/ad?id=ad'),{status:403});
+  assert.deepEqual((await staff(db,owner,'decisions/ad?id=ad')).decision,{decision:'approved',actor:moderator.name,
+    actorCode:moderator.uid,createdAtMs:db.entries.get('ads/ad').moderationCheckedAtMs});
   await assert.rejects(staff(db,moderator,'moderation',input),{status:409});
 });
 
@@ -197,6 +234,7 @@ test('the queue distributes reviews, hides other queues and reassigns revoked ro
   assert.deepEqual((await staff(db,first,'moderation/queue',{})).ads.map(ad=>ad.id),['first']);
   assert.deepEqual((await staff(db,second,'moderation')).ads.map(ad=>ad.id),['second','own']);
   assert.equal((await staff(db,owner,'moderation')).ads.length,3);
+  assert.deepEqual((await staff(db,owner,'moderation/queue',{})).ads,[]);
   await assert.rejects(staff(db,first,'moderation/detail?id=second'),{status:403});
   const {ad}=await staff(db,second,'moderation/detail?id=second');
   assert.equal(ad.details.sellerName,'Loja Azul');
