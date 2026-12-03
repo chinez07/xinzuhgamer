@@ -187,10 +187,12 @@
  };
  $('reviewForm').onsubmit=async e=>{e.preventDefault();const vote=new FormData(e.currentTarget).get('reviewVote');if(vote!=='positive'&&vote!=='negative')return;e.submitter.disabled=true;try{await api('/market/review',{orderId:state.id,stars:vote==='positive'?5:1,comment:$('reviewComment').value});$('reviewResult').textContent='Avaliação registrada.';}catch(error){toast(error.message);}finally{e.submitter.disabled=false;}};
  firebase.auth().onAuthStateChanged(async user=>{
-  if(!user){location.href='login.html?redirect='+encodeURIComponent('pedido.html?id='+state.id);return;}state.user=user;try{const profile=await fsGetProfile(user.uid);state.photos.set(user.uid,profile?.photo||profile?.photoURL||user.photoURL||'');}catch(e){}
+  if(!user){location.replace('/login?redirect='+encodeURIComponent(location.pathname+location.search));return;}
+  if(window.zuhstoreMessageCenter&&!state.id)return;
+  state.user=user;try{const profile=await fsGetProfile(user.uid);state.photos.set(user.uid,profile?.photo||profile?.photoURL||user.photoURL||'');}catch(e){}
   if(!/^[A-Za-z0-9_-]{1,128}$/.test(state.id)){$('orderLoading').textContent='Pedido não encontrado.';return;}
   try{const ref=firebase.firestore().collection('orders').doc(state.id),snapshot=await ref.get();if(!snapshot.exists)throw Error('Pedido não encontrado.');const o=snapshot.data();if(![o.buyerUid,o.sellerUid].includes(user.uid))throw Error('Você não tem acesso a este pedido.');
-   if(matchMedia('(max-width:760px)').matches)$('summaryDetails').open=false;
+   if(matchMedia(window.zuhstoreMessageCenter?'(max-width:1050px)':'(max-width:760px)').matches)$('summaryDetails').open=false;
    state.unsubOrder?.();state.unsubOrder=ref.onSnapshot(doc=>{if(doc.exists)updateOrder({id:doc.id,...doc.data()});},e=>toast(publicErrorMessage(e)));
    const partnerUid=user.uid===o.buyerUid?o.sellerUid:o.buyerUid;
    async function presence(){
@@ -221,4 +223,5 @@
   }catch(e){$('orderLoading').textContent=publicErrorMessage(e);}
  });
  window.addEventListener('pagehide',()=>{state.unsubOrder?.();state.unsubMessages?.();clearInterval(state.presence);clearTimeout(reportExpiryTimer);});
+ window.addEventListener('pageshow',event=>{if(event.persisted)location.reload();});
 })();

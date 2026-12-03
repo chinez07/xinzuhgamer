@@ -127,6 +127,7 @@
       </a>
       <a href="/compras" class="user-menu-item"><i class="fas fa-shopping-bag" aria-hidden="true"></i> Minhas compras</a>
       <a href="/vendas" class="user-menu-item"><i class="fas fa-store" aria-hidden="true"></i> Minhas vendas</a>
+      <a href="/mensagens" class="user-menu-item"><i class="fas fa-comments" aria-hidden="true"></i> Central de mensagens</a>
       <a href="/painel" class="user-menu-item"><i class="fas fa-chart-line" aria-hidden="true"></i> Painel do Vendedor</a>
       <a href="/conta" class="user-menu-item"><i class="fas fa-user-cog" aria-hidden="true"></i> Minha conta</a>
       <div data-staff-entry hidden><a href="/equipe" class="user-menu-item"><i class="fas fa-users-cog" aria-hidden="true"></i> Central da equipe</a></div>
