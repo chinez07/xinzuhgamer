@@ -24,6 +24,9 @@ function dataStore(initial={}) {
   return {
     entries,
     get:async path=>({path,data:entries.get(path)||null}),
+    getMany:async paths=>paths.map(path=>({path,data:entries.get(path)||null})),
+    adModerators:async ()=>[...entries].filter(([path,data])=>path.startsWith('staffAccess/')&&data.roles.includes('moderation')).map(([path])=>path.split('/')[1]),
+    reviewQueue:async ()=>[...entries].filter(([path,data])=>path.startsWith('ads/')&&data.status==='pendente').map(([path,data])=>({path,data})),
     commit:async changes=>{
       for(const {doc,patch} of changes)entries.set(doc.path,{...entries.get(doc.path),...patch});
     },
@@ -174,11 +177,33 @@ test('only a linked pending advertisement can be decided by a moderator',async (
     'imageReviews/review':{decision:'review',adId:'ad',sellerUid:seller.uid,revision:'rev'}
   });
   const input={id:'ad',revision:'rev',reviewId:'review',decision:'approved',reason:''};
+  await staff(db,moderator,'moderation/queue',{});
   await assert.rejects(staff(db,moderator,'moderation',{...input,revision:'old'}),{status:409});
   await staff(db,moderator,'moderation',input);
   assert.equal(db.entries.get('ads/ad').status,'ativo');
+  assert.deepEqual((await staff(db,moderator,'moderation')).ads,[]);
   assert.equal(db.entries.get('imageReviews/review').reviewedBy,moderator.uid);
   await assert.rejects(staff(db,moderator,'moderation',input),{status:409});
+});
+
+test('the queue distributes reviews, hides other queues and reassigns revoked roles',async()=>{
+  const first={uid:'mod-a',emailVerified:true},second={uid:'mod-b',emailVerified:true};
+  const listing={status:'pendente',sellerUid:seller.uid,moderationRevision:'rev',title:'Conta Roblox',sellerName:'Loja Azul',category:'Jogos',subcategory:'Roblox',price:20};
+  const db=dataStore({
+    'staffAccess/mod-a':{roles:['moderation','support']},'staffAccess/mod-b':{roles:['moderation']},
+    'ads/first':{...listing,createdAtMs:1},'ads/second':{...listing,createdAtMs:2},
+    'ads/own':{...listing,createdAtMs:3,sellerUid:first.uid}
+  });
+  assert.deepEqual((await staff(db,first,'moderation/queue',{})).ads.map(ad=>ad.id),['first']);
+  assert.deepEqual((await staff(db,second,'moderation')).ads.map(ad=>ad.id),['second','own']);
+  assert.equal((await staff(db,owner,'moderation')).ads.length,3);
+  await assert.rejects(staff(db,first,'moderation/detail?id=second'),{status:403});
+  const {ad}=await staff(db,second,'moderation/detail?id=second');
+  assert.equal(ad.details.sellerName,'Loja Azul');
+  assert.equal(ad.details.price,20);
+  db.entries.set('staffAccess/mod-b',{roles:[]});
+  assert.deepEqual((await staff(db,first,'moderation/queue',{})).ads.map(ad=>ad.id),['first','second']);
+  assert.deepEqual((await staff(db,owner,'moderation')).ads.filter(ad=>ad.canDecide).map(ad=>ad.id),['own']);
 });
 
 test('identity reviewers can decide only notified sellers’ submissions while their role is active',async () => {

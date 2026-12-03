@@ -52,6 +52,21 @@ export function firestoreService(env, fetcher = fetch) {
       if (!/^[A-Za-z][A-Za-z0-9]*\/[A-Za-z0-9_-]{1,128}(?:\/[A-Za-z][A-Za-z0-9]*\/[A-Za-z0-9_-]{1,128})?$/.test(path)) throw Error('Documento inválido.');
       try {const data = await call('/'+path); return {path,version:data.updateTime,data:firestoreDecode({mapValue:{fields:data.fields}})};} catch(error) {if(error.status===404) return {path,version:null,data:null}; throw error;}
     },
+    async getMany(paths,fields) {
+      if (!paths.length) return [];
+      if (paths.some(path=>!/^[A-Za-z][A-Za-z0-9]*\/[A-Za-z0-9_-]{1,128}$/.test(path))) throw Error('Documento inválido.');
+      const rows=await call(':batchGet',{method:'POST',body:{documents:paths.map(path=>root+'/'+path),...(fields?{mask:{fieldPaths:fields}}:{})}});
+      return rows.map(row=>row.found
+        ? {path:row.found.name.split('/documents/')[1],version:row.found.updateTime,data:firestoreDecode({mapValue:{fields:row.found.fields}})}
+        : {path:row.missing.split('/documents/')[1],version:null,data:null});
+    },
+    async adModerators() {
+      const rows=await call(':runQuery',{method:'POST',body:{structuredQuery:{
+        from:[{collectionId:'staffAccess'}],
+        where:{fieldFilter:{field:{fieldPath:'roles'},op:'ARRAY_CONTAINS',value:firestoreValue('moderation')}}
+      }}});
+      return rows.filter(row=>row.document).map(row=>row.document.name.split('/').at(-1));
+    },
     async list(collection,pageSize=40,pageToken='') {
       if(!/^[A-Za-z][A-Za-z0-9]*$/.test(collection))throw Error('Coleção inválida.');
       const data=await call('/'+collection+'?'+new URLSearchParams({pageSize:String(Math.min(80,pageSize)),...(pageToken?{pageToken}:{})}));

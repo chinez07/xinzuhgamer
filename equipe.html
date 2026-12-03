@@ -7,7 +7,7 @@
   <title>Central da equipe | ZuhStore</title>
   <link rel="stylesheet" href="/css/community.css?v=graphite-2">
   <link rel="stylesheet" href="/css/info-pages.css">
-  <link rel="stylesheet" href="/css/equipe.css?v=busca-global-1">
+  <link rel="stylesheet" href="/css/equipe.css?v=fila-automatica-1">
 <link rel="stylesheet" href="/css/storefront-spacing.css?v=feedback-1">
   <link rel="icon" href="/assets/zuhstore-favicon.png" type="image/png">
   <link rel="stylesheet" href="/css/search-fields.css?v=1">
@@ -93,11 +93,20 @@
         <div id="staffTickets"></div>
         <button id="staffMoreTickets" class="action" type="button" hidden>Carregar mais solicitações</button>
       </section>
-      <section id="staffModeration" class="info-card" hidden>
-        <h2>Moderação de anúncios</h2>
-        <p>Confira o anúncio e suas imagens antes de registrar a decisão.</p>
-        <button id="staffRefreshAds" class="action" type="button">Atualizar fila</button>
-        <div id="staffAds"></div>
+      <section id="staffModeration" class="info-card" aria-labelledby="staffModerationTitle" hidden>
+        <div class="moderation-toolbar">
+          <h2 id="staffModerationTitle">Moderação de anúncios</h2>
+          <button id="staffRefreshAds" class="action" type="button">Atualizar fila</button>
+        </div>
+        <p id="staffAdsStatus" role="status"></p>
+        <div class="moderation-workspace">
+          <aside class="moderation-queue" aria-label="Fila de anúncios">
+            <label for="staffAdsScope" id="staffAdsScopeLabel" hidden>Exibir fila</label>
+            <select id="staffAdsScope" hidden><option value="mine">Minha fila</option><option value="all">Equipe toda</option></select>
+            <div id="staffAds"></div>
+          </aside>
+          <div id="staffAdDetail" class="moderation-detail"></div>
+        </div>
       </section>
       <section id="staffIdentity" class="info-card" hidden>
         <h2>Verificação de identidade</h2>
@@ -121,9 +130,8 @@
   <script src="/js/firebase-config.js?v=1"></script><script src="/js/firebase-auth.js?v=busca-global-1"></script>
   <script src="/js/content-policy.js?v=moderation-queue-3"></script>
   <script src="/js/ad-catalog.js?v=moderation-queue-3"></script>
-  <script src="/js/image-review-admin.js?v=owner-1"></script>
   <script src="/js/owner-panel.js?v=1"></script>
-  <script src="/js/equipe.js?v=account-card-1"></script>
+  <script src="/js/equipe.js?v=fila-automatica-1"></script>
   <script src="/js/cart.js?v=cabecalho-1"></script>
   <script src="/js/notificacoes.js?v=painel-3"></script>
   <script src="/js/staff-access-link.js?v=4"></script>

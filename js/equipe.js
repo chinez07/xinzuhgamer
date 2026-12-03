@@ -7,7 +7,7 @@
   const roleNames = {support:'Suporte',moderation:'Moderação de anúncios',identity:'Verificação de identidade',chatReview:'Moderação de chat'};
   let revision = 0;
   let ownerAccess = false;
-  let ownerReviewRevision = 0;
+  let adQueueRevision = 0, adDetailRevision = 0;
   const roleInput = el('staffUid');
   const saveRoles = el('staffSaveRoles');
   let roleTarget, roleLookupTimer, roleLookupRevision = 0;
@@ -249,67 +249,210 @@
     }
   };
 
-  async function loadAds() {
-    const version = revision;
-    const container = el('staffAds');
-    if (ownerAccess) {
-      const request = ++ownerReviewRevision;
-      return window.loadOwnerAdReview(container, () => version === revision && request === ownerReviewRevision &&
-        ownerAccess && activeArea === 'moderation');
+  const adScope = el('staffAdsScope');
+  const adStatus = el('staffAdsStatus');
+  const adQueue = el('staffAds');
+  const adDetail = el('staffAdDetail');
+  const adRefresh = el('staffRefreshAds');
+  const adMoney = new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
+  let moderationAds = [], selectedAd = '';
+
+  function visibleAds() {
+    return ownerAccess && adScope.value === 'all' ? moderationAds : moderationAds.filter(ad => ad.canDecide);
+  }
+
+  function renderAdQueue() {
+    const ads = visibleAds();
+    adScope.options[0].textContent = 'Minha fila (' + moderationAds.filter(ad => ad.canDecide).length + ')';
+    adScope.options[1].textContent = 'Equipe toda (' + moderationAds.length + ')';
+    adQueue.replaceChildren();
+    if (!ads.length) {
+      adQueue.append(node('p','Nenhum anúncio nesta fila.'));
+      return;
     }
-    container.textContent = 'Carregando anúncios…';
-    try {
-      const {ads} = await api('moderation');
-      if (version !== revision) return;
-      container.textContent = ads.length ? '' : 'Nenhum anúncio disponível para revisão.';
-      ads.forEach(ad => {
-        const card = node('article','');
-        const images = node('div','');
-        images.className = 'review-images';
-        ad.images.forEach(src => {
-          if (typeof src !== 'string') return;
-          let asset;
-          try { asset = new URL(src); } catch { return; }
-          const privateFrame = src.length <= 700000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(src);
-          const uploadedImage = asset.origin === 'https://i.ibb.co' && !asset.username && !asset.password;
-          if (!privateFrame && !uploadedImage) return;
-          const image = document.createElement('img');
-          image.src = src;
-          image.referrerPolicy = 'no-referrer';
-          image.loading = 'lazy';
-          image.alt = 'Imagem do anúncio';
-          images.append(image);
-        });
-        const label = node('label','Motivo da decisão');
-        const reason = document.createElement('textarea');
-        reason.maxLength = 500;
-        label.append(reason);
-        const result = node('p','');
-        result.setAttribute('role','status');
-        card.append(node('h3',ad.title),node('p',ad.desc),node('p',[ad.subcategory,ad.section,ad.productType].filter(Boolean).join(' · ')),images,label,result);
-        for (const [decision,text] of [['approved','Aprovar anúncio'],['rejected','Reprovar anúncio']]) {
-          const button = node('button',text);
-          button.className = 'action';
-          button.onclick = async () => {
-            const buttons = [...card.querySelectorAll('button')];
-            buttons.forEach(control => control.disabled = true);
-            try {
-              await api('moderation',{id:ad.id,revision:ad.revision,reviewId:ad.reviewId,decision,reason:reason.value});
-              card.replaceChildren(node('p',decision === 'approved' ? 'Anúncio aprovado.' : 'Anúncio reprovado.'));
-            } catch (error) {
-              result.textContent = publicErrorMessage(error);
-              buttons.forEach(control => control.disabled = false);
-            }
-          };
-          card.append(button);
-        }
-        container.append(card);
-      });
-    } catch (error) {
-      if (version === revision) container.textContent = publicErrorMessage(error);
+    for (const ad of ads) {
+      const button = node('button','');
+      button.type = 'button';
+      button.className = 'moderation-row';
+      button.setAttribute('aria-pressed',String(ad.id === selectedAd));
+      button.append(node('strong',ad.title),node('small',[ad.sellerName,ad.category].filter(Boolean).join(' · ')));
+      if (ownerAccess && adScope.value === 'all') button.append(node('small',ad.assignee));
+      button.onclick = () => openModerationAd(ad.id);
+      adQueue.append(button);
     }
   }
-  el('staffRefreshAds').onclick = loadAds;
+
+  function renderModerationPhotos(sources) {
+    const section = node('div','');
+    const images = sources.filter(src => {
+      if (typeof src !== 'string') return false;
+      if (src.length <= 700000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(src)) return true;
+      try { const url = new URL(src); return url.origin === 'https://i.ibb.co' && !url.username && !url.password; } catch { return false; }
+    });
+    if (!images.length) return section;
+    const photo = document.createElement('img');
+    photo.className = 'moderation-photo';
+    photo.referrerPolicy = 'no-referrer';
+    const thumbnails = node('div','');
+    thumbnails.className = 'moderation-thumbnails';
+    function selectPhoto(index) {
+      photo.src = images[index];
+      photo.alt = 'Imagem ' + (index + 1) + ' de ' + images.length;
+      for (const [i,button] of Array.from(thumbnails.children).entries()) {
+        button.setAttribute('aria-pressed',String(i === index));
+      }
+    }
+    images.forEach((src,index) => {
+      const button = node('button','');
+      button.type = 'button';
+      button.setAttribute('aria-label','Mostrar imagem ' + (index + 1));
+      const thumb = document.createElement('img');
+      thumb.alt = '';
+      thumb.src = src;
+      thumb.loading = 'lazy';
+      thumb.referrerPolicy = 'no-referrer';
+      button.append(thumb);
+      button.onclick = () => selectPhoto(index);
+      thumbnails.append(button);
+    });
+    selectPhoto(0);
+    section.append(node('h4','Fotos do anúncio'),photo,thumbnails);
+    return section;
+  }
+
+  function renderModerationAd(ad, current) {
+    const data = ad.details;
+    const summary = node('dl','');
+    summary.className = 'moderation-facts';
+    const seller = node('a',data.sellerName || 'Vendedor');
+    if (data.sellerUid) seller.href = '/perfil?' + new URLSearchParams({uid:data.sellerUid});
+    const formatAmount = value => value === '' ? '' : adMoney.format(Number(value));
+    const facts = [
+      ['Vendedor',seller],['Código do anúncio',ad.id],['Categoria',data.category],['Subcategoria',data.subcategory],
+      ['Jogo',data.gameName],['Experiência',data.experienceName],['Seção',data.section],['Produto',data.productType],
+      ['Procedência',data.origin],['Informações da conta',data.accountInfo],['Modelo',data.model],
+      ['Preço',formatAmount(data.price)],['Estoque',data.stock],['Visibilidade',data.visibility],
+      ['Moldura',data.frameStyle === 'none' ? '' : data.frameStyle === 'image' ? 'Personalizada' : data.frameStyle || ''],
+      ['Fundo',data.backgroundStyle === 'none' ? '' : data.backgroundStyle === 'image' ? 'Personalizado' : data.backgroundStyle || ''],
+      ['Enviado em',data.createdAtMs ? new Date(Number(data.createdAtMs)).toLocaleString('pt-BR') : '']
+    ];
+    for (const [label,value] of facts) {
+      if (value === '') continue;
+      const fact = node('div','');
+      const description = node('dd','');
+      description.append(value instanceof Node ? value : String(value));
+      fact.append(node('dt',label),description);
+      summary.append(fact);
+    }
+    const title = node('h3',ad.title);
+    title.tabIndex = -1;
+    const description = node('p',ad.desc || 'Sem descrição informada.');
+    description.className = 'moderation-description';
+    adDetail.replaceChildren(title,summary,node('h4','Descrição'),description,renderModerationPhotos(ad.images));
+    if (ad.items.length) {
+      const items = node('ul','');
+      for (const item of ad.items) items.append(node('li',item.name + ' · ' + formatAmount(item.price) + ' · Estoque: ' + item.stock));
+      adDetail.append(node('h4','Itens do anúncio'),items);
+    }
+    if (ad.faq.length) {
+      const faq = node('dl','');
+      faq.className = 'moderation-faq';
+      for (const entry of ad.faq) faq.append(node('dt',entry.q),node('dd',entry.a));
+      adDetail.append(node('h4','Perguntas frequentes'),faq);
+    }
+    if (!ad.canDecide) return title;
+    const label = node('label','Motivo da decisão');
+    label.className = 'moderation-reason';
+    const reason = node('textarea','');
+    reason.maxLength = 500;
+    reason.rows = 3;
+    label.append(reason);
+    const feedback = node('p','');
+    feedback.setAttribute('role','status');
+    const actions = node('div','');
+    actions.className = 'moderation-actions';
+    for (const [decision,text] of [['approved','Aprovar anúncio'],['rejected','Reprovar anúncio']]) {
+      const button = node('button',text);
+      button.type = 'button';
+      button.className = 'action moderation-' + decision;
+      button.onclick = async () => {
+        if (decision === 'rejected' && !reason.value.trim()) {
+          feedback.textContent = 'Informe o motivo da reprovação.';
+          reason.focus();
+          return;
+        }
+        const controls = [reason,...actions.querySelectorAll('button')];
+        controls.forEach(control => control.disabled = true);
+        feedback.textContent = 'Registrando decisão…';
+        try {
+          await api('moderation',{id:ad.id,revision:ad.revision,reviewId:ad.reviewId,decision,reason:reason.value});
+          if (!current()) return;
+          const myQueue = moderationAds.filter(item => item.canDecide);
+          const index = myQueue.findIndex(item => item.id === ad.id);
+          moderationAds = moderationAds.filter(item => item.id !== ad.id);
+          const next = myQueue[index + 1] || myQueue[index - 1];
+          const message = decision === 'approved' ? 'Anúncio aprovado.' : 'Anúncio reprovado.';
+          if (next) {
+            adStatus.textContent = message + ' Próximo anúncio aberto.';
+            await openModerationAd(next.id,true);
+          } else await loadAds(message);
+        } catch (error) {
+          if (!current()) return;
+          feedback.textContent = publicErrorMessage(error);
+          controls.forEach(control => control.disabled = false);
+        }
+      };
+      actions.append(button);
+    }
+    adDetail.append(label,actions,feedback);
+    return title;
+  }
+
+  async function openModerationAd(id,focus=false) {
+    const version = revision;
+    const request = ++adDetailRevision;
+    selectedAd = id;
+    renderAdQueue();
+    adDetail.textContent = id ? 'Carregando anúncio…' : 'Nenhum anúncio selecionado.';
+    if (!id) return;
+    const current = () => version === revision && request === adDetailRevision;
+    try {
+      const {ad} = await api('moderation/detail?' + new URLSearchParams({id}));
+      if (!current()) return;
+      const title = renderModerationAd(ad,current);
+      if (focus) title.focus();
+    } catch (error) {
+      if (current()) adDetail.textContent = publicErrorMessage(error);
+    }
+  }
+
+  async function loadAds(message='') {
+    const version = revision;
+    const request = ++adQueueRevision;
+    adDetailRevision++;
+    adScope.value = ownerAccess ? adScope.value : 'mine';
+    adScope.hidden = el('staffAdsScopeLabel').hidden = !ownerAccess;
+    adScope.disabled = adRefresh.disabled = true;
+    adQueue.replaceChildren();
+    adDetail.replaceChildren();
+    adStatus.textContent = 'Carregando fila…';
+    const current = () => version === revision && request === adQueueRevision;
+    try {
+      const {ads} = await api('moderation/queue',{});
+      if (!current()) return;
+      moderationAds = ads;
+      adStatus.textContent = message;
+      const rows = visibleAds();
+      const selected = rows.find(ad => ad.id === selectedAd) || rows[0];
+      await openModerationAd(selected?.id || '',Boolean(message));
+    } catch (error) {
+      if (current()) adStatus.textContent = publicErrorMessage(error);
+    } finally {
+      if (current()) adScope.disabled = adRefresh.disabled = false;
+    }
+  }
+  adRefresh.onclick = () => loadAds();
+  adScope.onchange = () => openModerationAd(visibleAds()[0]?.id || '');
 
   let identityRevision = 0;
   async function loadIdentityQueue() {
@@ -615,8 +758,13 @@
       window.ZuhStoreOwnerPanel.clear();
       loadedAreas.delete('ownerPanel');
     }
-    if (ownerAccess && activeArea === 'moderation' && area?.dataset.staffArea !== 'moderation') {
-      ownerReviewRevision++;
+    if (activeArea === 'moderation' && area?.dataset.staffArea !== 'moderation') {
+      adQueueRevision++;
+      adDetailRevision++;
+      moderationAds = [];
+      selectedAd = '';
+      adScope.value = 'mine';
+      adDetail.replaceChildren();
       el('staffAds').replaceChildren();
       loadedAreas.delete('moderation');
     }

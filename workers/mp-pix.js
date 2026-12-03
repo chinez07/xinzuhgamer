@@ -528,6 +528,21 @@ function firestoreService(env, fetcher = fetch) {
       if (!/^[A-Za-z][A-Za-z0-9]*\/[A-Za-z0-9_-]{1,128}(?:\/[A-Za-z][A-Za-z0-9]*\/[A-Za-z0-9_-]{1,128})?$/.test(path)) throw Error('Documento inválido.');
       try {const data = await call('/'+path); return {path,version:data.updateTime,data:firestoreDecode({mapValue:{fields:data.fields}})};} catch(error) {if(error.status===404) return {path,version:null,data:null}; throw error;}
     },
+    async getMany(paths,fields) {
+      if (!paths.length) return [];
+      if (paths.some(path=>!/^[A-Za-z][A-Za-z0-9]*\/[A-Za-z0-9_-]{1,128}$/.test(path))) throw Error('Documento inválido.');
+      const rows=await call(':batchGet',{method:'POST',body:{documents:paths.map(path=>root+'/'+path),...(fields?{mask:{fieldPaths:fields}}:{})}});
+      return rows.map(row=>row.found
+        ? {path:row.found.name.split('/documents/')[1],version:row.found.updateTime,data:firestoreDecode({mapValue:{fields:row.found.fields}})}
+        : {path:row.missing.split('/documents/')[1],version:null,data:null});
+    },
+    async adModerators() {
+      const rows=await call(':runQuery',{method:'POST',body:{structuredQuery:{
+        from:[{collectionId:'staffAccess'}],
+        where:{fieldFilter:{field:{fieldPath:'roles'},op:'ARRAY_CONTAINS',value:firestoreValue('moderation')}}
+      }}});
+      return rows.filter(row=>row.document).map(row=>row.document.name.split('/').at(-1));
+    },
     async list(collection,pageSize=40,pageToken='') {
       if(!/^[A-Za-z][A-Za-z0-9]*$/.test(collection))throw Error('Coleção inválida.');
       const data=await call('/'+collection+'?'+new URLSearchParams({pageSize:String(Math.min(80,pageSize)),...(pageToken?{pageToken}:{})}));
@@ -1012,6 +1027,82 @@ function staffError(message,status=403) {
   throw Object.assign(new Error(message),{status});
 }
 
+function moderationAssignmentPath(id) {
+  return 'adModerationAssignments/'+id;
+}
+
+function moderationAssignee(ad, assignment) {
+  return assignment?.revision===(ad.moderationRevision||'') ? assignment.uid : '';
+}
+
+function moderationImages(ad) {
+  return [...new Set([ad.cover,...(ad.gallery||[]),ad.imageFrame?.image,ad.imageFrame?.backgroundImage].filter(Boolean))];
+}
+
+async function moderationQueue(db,user,owner,dispatch) {
+  const queue=(await db.reviewQueue()).map(({path,data})=>({id:path.split('/').at(-1),ad:data}))
+    .sort((a,b)=>(Number(a.ad.createdAtMs)||0)-(Number(b.ad.createdAtMs)||0)||a.id.localeCompare(b.id));
+  const candidates=[...new Set(await db.adModerators())].filter(uid=>uid!==staffOwnerUid).sort();
+  const paths=queue.map(({id})=>moderationAssignmentPath(id));
+  const loadAssignments=async()=>new Map((await db.getMany(paths)).map(doc=>[doc.path,doc]));
+  let assignments=await loadAssignments();
+  const eligible=(uid,ad)=>candidates.includes(uid)&&uid!==ad.sellerUid;
+  if(dispatch&&queue.length){
+    for(let attempt=0;attempt<3;attempt++){
+      const counts=new Map(candidates.map(uid=>[uid,0]));
+      for(const {id,ad} of queue){
+        const uid=moderationAssignee(ad,assignments.get(moderationAssignmentPath(id))?.data);
+        if(eligible(uid,ad))counts.set(uid,counts.get(uid)+1);
+      }
+      const changes=[];
+      for(const {id,ad} of queue){
+        const doc=assignments.get(moderationAssignmentPath(id));
+        const assigned=moderationAssignee(ad,doc?.data);
+        if(eligible(assigned,ad))continue;
+        const uid=candidates.reduce((best,candidate)=>eligible(candidate,ad)&&
+          (!best||counts.get(candidate)<counts.get(best))?candidate:best,'') || staffOwnerUid;
+        if(assigned===uid)continue;
+        if(counts.has(uid))counts.set(uid,counts.get(uid)+1);
+        const patch={uid,revision:ad.moderationRevision||'',assignedAtMs:Date.now()};
+        changes.push({doc,patch});
+      }
+      if(!changes.length)break;
+      try {
+        await db.commit(changes);
+        for(const {doc,patch} of changes)assignments.set(doc.path,{...doc,data:patch});
+        break;
+      }catch(error){
+        if(!error.conflict)throw error;
+        assignments=await loadAssignments();
+      }
+    }
+  }
+  const assignedQueue=queue.map(({id,ad})=>({id,ad,uid:moderationAssignee(ad,assignments.get(moderationAssignmentPath(id))?.data)}));
+  const names=new Map();
+  if(owner){
+    const uids=[...new Set(assignedQueue.map(row=>row.uid).filter(uid=>uid&&uid!==staffOwnerUid))];
+    for(const doc of await db.getMany(uids.map(uid=>'profiles/'+uid),['displayName','name'])){
+      const name=doc.data?.displayName||doc.data?.name;
+      if(typeof name==='string')names.set(doc.path.split('/').at(-1),name.trim().slice(0,100));
+    }
+  }
+  return {ads:assignedQueue.filter(({ad,uid})=>owner||(uid===user.uid&&ad.sellerUid!==user.uid)).map(({id,ad,uid})=>({
+    id,title:ad.title,sellerName:ad.sellerName||'Vendedor',category:[ad.subcategory,ad.section,ad.productType].filter(Boolean).join(' · '),
+    imageCount:moderationImages(ad).length,createdAtMs:Number(ad.createdAtMs)||0,
+    canDecide:uid===user.uid,
+    assignee:uid===user.uid?'Minha fila':uid===staffOwnerUid?'Administração':uid?(names.get(uid)||'Moderador '+uid.slice(-5)):'Aguardando distribuição'
+  }))};
+}
+
+async function moderationCase(db,id,user,owner) {
+  if(typeof id!=='string'||!staffIdentifier.test(id))staffError('Anúncio inválido.',400);
+  const [ad,assignment]=await Promise.all([db.get('ads/'+id),db.get(moderationAssignmentPath(id))]);
+  if(!ad.data||ad.data.status!=='pendente')staffError('O anúncio mudou. Atualize a fila.',409);
+  const isAssigned=moderationAssignee(ad.data,assignment.data)===user.uid;
+  if(!owner&&(!isAssigned||ad.data.sellerUid===user.uid))staffError('Este anúncio não está na sua fila.');
+  return {ad,assignment,isAssigned};
+}
+
 async function staffBody(request) {
   const raw=await request.text();
   if(raw.length>14000)staffError('Requisição muito grande.',413);
@@ -1178,31 +1269,50 @@ async function staffOperations(db,user,request,path,env={}) {
   }
   if(path==='/market/staff/moderation'&&request.method==='GET') {
     if(!can('moderation'))staffError('Este acesso é reservado à moderação.');
-    const ads=await db.reviewQueue();
-    return {ads:ads.filter(({data})=>data.sellerUid!==user.uid&&data.moderationReviewId).map(({path,data})=>({
-      id:path.split('/').at(-1),revision:data.moderationRevision,reviewId:data.moderationReviewId,
-      title:data.title,desc:data.desc,subcategory:data.subcategory,productType:data.productType,section:data.section,
-      images:[data.cover,...(data.gallery||[]),data.imageFrame?.image,data.imageFrame?.backgroundImage].filter(Boolean)
-    }))};
+    return moderationQueue(db,user,owner,false);
+  }
+  if(path==='/market/staff/moderation/queue'&&request.method==='POST') {
+    if(!can('moderation'))staffError('Este acesso é reservado à moderação.');
+    return moderationQueue(db,user,owner,true);
+  }
+  if(path==='/market/staff/moderation/detail'&&request.method==='GET') {
+    if(!can('moderation'))staffError('Este acesso é reservado à moderação.');
+    const id=new URL(request.url).searchParams.get('id');
+    const {ad,isAssigned}=await moderationCase(db,id,user,owner);
+    const data=ad.data;
+    const details=Object.fromEntries(['sellerUid','sellerName','category','subcategory','gameName','experienceName','section',
+      'productType','origin','accountInfo','model','price','stock','visibility','createdAtMs'].map(key=>[key,data[key]??'']));
+    details.frameStyle=data.imageFrame?.style||'';
+    details.backgroundStyle=data.imageFrame?.backgroundStyle||'';
+    const items=(Array.isArray(data.items)?data.items:[]).slice(0,100).map(item=>({
+      name:String(item?.name||'').slice(0,120),price:Number(item?.price)||0,stock:Number(item?.stock)||0
+    }));
+    const faq=(Array.isArray(data.faq)?data.faq:[]).slice(0,5).map(item=>({
+      q:String(item?.q||'').slice(0,200),a:String(item?.a||'').slice(0,2000)
+    }));
+    return {ad:{id,revision:data.moderationRevision||'',reviewId:data.moderationReviewId||'',
+      title:data.title,desc:data.desc,images:moderationImages(data),canDecide:isAssigned,details,items,faq}};
   }
   if(path==='/market/staff/moderation'&&request.method==='POST') {
     if(!can('moderation'))staffError('Este acesso é reservado à moderação.');
     const {id,revision,reviewId,decision,reason}=await staffBody(request)||{};
     if(typeof id!=='string'||!/^[\w-]{1,128}$/.test(id)||!['approved','rejected'].includes(decision)||
        typeof reason!=='string'||reason.length>500||(decision==='rejected'&&!reason.trim()))staffError('Informe uma decisão válida.',400);
-    const ad=await db.get('ads/'+id),current=ad.data;
-    if(!current||current.sellerUid===user.uid||current.status!=='pendente'||!current.moderationReviewId||
-       current.moderationReviewId!==reviewId||current.moderationRevision!==revision)staffError('O anúncio mudou. Atualize a lista.',409);
-    const receipt=await db.get('imageReviews/'+current.moderationReviewId);
-    if(receipt.data?.decision!=='review'||receipt.data.adId!==id||receipt.data.sellerUid!==current.sellerUid||
-       receipt.data.revision!==revision)staffError('Revisão inválida ou já concluída.',409);
+    const {ad,assignment,isAssigned}=await moderationCase(db,id,user,owner),current=ad.data;
+    if(!isAssigned)staffError('Este anúncio não está na sua fila.');
+    if((current.moderationReviewId||'')!==reviewId||(current.moderationRevision||'')!==revision)staffError('O anúncio mudou. Atualize a lista.',409);
+    const receipt=reviewId?await db.get('imageReviews/'+reviewId):null;
+    if(receipt&&(receipt.data?.decision!=='review'||receipt.data.adId!==id||receipt.data.sellerUid!==current.sellerUid||
+       receipt.data.revision!==revision))staffError('Revisão inválida ou já concluída.',409);
     const textCheck=globalThis.BloxzuhAdCatalog.reviewText(current);
     if(decision==='approved'&&textCheck.decision==='rejected')staffError(textCheck.reason,400);
     const stock=current.model==='dinamico'?(current.items||[]).some(item=>Number(item.stock)>0):Number(current.stock)>0;
     try {
+      const reviewedAtMs=Date.now();
       await db.commit([
-        {doc:receipt,patch:{decision,reviewedBy:user.uid,reviewedAtMs:Date.now(),reason:reason.trim()}},
-        {doc:ad,patch:{status:decision==='approved'?(stock?'ativo':'pausado'):'reprovado',moderationReason:reason.trim()}}
+        ...(receipt?[{doc:receipt,patch:{decision,reviewedBy:user.uid,reviewedAtMs,reason:reason.trim()}}]:[]),
+        {doc:assignment,patch:{decision,reviewedAtMs}},
+        {doc:ad,patch:{status:decision==='approved'?(stock?'ativo':'pausado'):'reprovado',moderationReason:reason.trim(),moderationCheckedAtMs:reviewedAtMs}}
       ]);
     }catch(error){if(error.conflict)staffError('O anúncio mudou. Atualize a lista.',409);throw error;}
     return {saved:true};
