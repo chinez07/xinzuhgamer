@@ -7,7 +7,7 @@
   <title>Central da equipe | ZuhStore</title>
   <link rel="stylesheet" href="/css/community.css?v=graphite-2">
   <link rel="stylesheet" href="/css/info-pages.css">
-  <link rel="stylesheet" href="/css/equipe.css?v=fila-automatica-1">
+  <link rel="stylesheet" href="/css/equipe.css?v=saques-1">
 <link rel="stylesheet" href="/css/storefront-spacing.css?v=feedback-1">
   <link rel="icon" href="/assets/zuhstore-favicon.png" type="image/png">
   <link rel="stylesheet" href="/css/search-fields.css?v=1">
@@ -86,7 +86,25 @@
           <button id="ownerRefresh" class="action" type="button">Atualizar lista</button>
         </div>
         <p id="ownerListStatus" role="status"></p>
+        <div id="ownerWithdrawalControls" class="owner-navigation" hidden>
+          <label>Registros
+            <select id="ownerWithdrawalSource">
+              <option value="secure">Solicitações atuais</option>
+              <option value="legacy">Registros antigos</option>
+            </select>
+          </label>
+          <label>Status
+            <select id="ownerWithdrawalState">
+              <option value="">Todos</option>
+              <option value="processando">Aguardando análise</option>
+              <option value="aprovado">Aprovado</option>
+              <option value="recusado">Recusado</option>
+              <option value="pago">Pago</option>
+            </select>
+          </label>
+        </div>
         <div id="ownerRecords"></div>
+        <button id="ownerMoreWithdrawals" class="action" type="button" hidden>Carregar mais saques</button>
       </section>
       <section id="staffSupport" class="info-card" hidden>
         <h2>Solicitações de suporte</h2>
@@ -124,14 +142,32 @@
       </div>
     </div>
   </main>
+  <dialog id="staffDecisionDialog" class="staff-dialog" aria-labelledby="staffDecisionTitle" aria-describedby="staffDecisionSummary">
+    <form>
+      <h2 id="staffDecisionTitle"></h2>
+      <p id="staffDecisionSummary"></p>
+      <label id="staffDecisionField" hidden><span id="staffDecisionLabel"></span><textarea id="staffDecisionNote" rows="3"></textarea></label>
+      <p id="staffDecisionError" role="alert"></p>
+      <div class="staff-dialog-actions">
+        <button type="button" class="action" id="staffDecisionCancel">Voltar</button>
+        <button type="submit" class="action" id="staffDecisionConfirm">Confirmar</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="ownerWithdrawalDialog" class="staff-dialog withdrawal-dialog" aria-labelledby="ownerWithdrawalTitle">
+    <header><h2 id="ownerWithdrawalTitle">Detalhes do saque</h2><button class="action" type="button" id="ownerWithdrawalClose">Fechar</button></header>
+    <p id="ownerWithdrawalFeedback" role="status"></p>
+    <div id="ownerWithdrawalDetail"></div>
+  </dialog>
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
   <script src="/js/firebase-config.js?v=1"></script><script src="/js/firebase-auth.js?v=busca-global-1"></script>
   <script src="/js/content-policy.js?v=moderation-queue-3"></script>
   <script src="/js/ad-catalog.js?v=moderation-queue-3"></script>
-  <script src="/js/owner-panel.js?v=1"></script>
-  <script src="/js/equipe.js?v=status-revisao-1"></script>
+  <script src="/js/staff-decision-dialog.js?v=1"></script>
+  <script src="/js/owner-panel.js?v=saques-1"></script>
+  <script src="/js/equipe.js?v=decisoes-1"></script>
   <script src="/js/cart.js?v=cabecalho-1"></script>
   <script src="/js/notificacoes.js?v=painel-3"></script>
   <script src="/js/staff-access-link.js?v=4"></script>

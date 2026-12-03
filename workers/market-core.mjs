@@ -6,6 +6,7 @@ import {manualIdentity,manualIdentityRequestLimit} from './manual-identity.mjs';
 import {accountData,accountLookupCep} from './account-data.mjs';
 import {getOrCreateAccountCode} from './account-code.mjs';
 import {chatSystemEvent,closeChatMediation,mediationNotifications,publicStaffRoles,staffOperations} from './staff-operations.mjs';
+import {staffWithdrawals} from './staff-withdrawals.mjs';
 import '../js/order-report-policy.js';
 const MARKET_RELEASE = 10*86400000;
 function marketAccountNotice(ad) {
@@ -384,6 +385,7 @@ export async function marketHandle(request,env,dependencies={}) {
     await rate(env,user.uid+':'+path,path==='/market/help'||path==='/market/identity/submit'?3:path==='/create-pix'||path==='/market/orders'||path==='/market/identity/status'?10:60);
     if(path==='/market/identity/submit'&&request.method==='POST'&&user.emailVerified)await rate(env,'identity:submit',40,86400000);
     if(path.startsWith('/market/identity/'))return reply(await manualIdentity(db,user,env,request,path));
+    if(path.startsWith('/market/staff/withdrawals'))return reply(await staffWithdrawals(db,user,request,path));
     if(path.startsWith('/market/staff/'))return reply(await staffOperations(db,user,request,path,env));
     if(path==='/market/account-code'&&request.method==='POST')return reply(await getOrCreateAccountCode(db,user.uid));
     if(path==='/market/account-data'&&request.method==='GET')return reply(await accountData(db,env,user,'read'));

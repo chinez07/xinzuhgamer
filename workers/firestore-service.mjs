@@ -80,6 +80,18 @@ export function firestoreService(env, fetcher = fetch) {
       }}});
       return rows.filter(row=>row.document).map(({document:doc})=>firestoreDecode({mapValue:{fields:doc.fields}}));
     },
+    async recentWithdrawals(pageSize,cursor) {
+      const query={from:[{collectionId:'secureWithdrawals'}],limit:pageSize+1,
+        orderBy:[{field:{fieldPath:'createdAtMs'},direction:'DESCENDING'},{field:{fieldPath:'__name__'},direction:'DESCENDING'}]};
+      if(cursor) {
+        const [time,id]=cursor.split(':');
+        query.startAt={values:[firestoreValue(Number(time)),{referenceValue:root+'/secureWithdrawals/'+id}],before:false};
+      }
+      const rows=await call(':runQuery',{method:'POST',body:{structuredQuery:query}});
+      const results=rows.filter(row=>row.document).map(({document:doc})=>({path:doc.name.split('/documents/')[1],data:firestoreDecode({mapValue:{fields:doc.fields}})}));
+      const documents=results.slice(0,pageSize),last=documents.at(-1);
+      return {documents,nextPageToken:results.length>pageSize?last.data.createdAtMs+':'+last.path.split('/').at(-1):''};
+    },
     async orderChatMessages(orderId,cursor) {
       const parent='/orders/'+orderId;
       const query={from:[{collectionId:'messages'}],

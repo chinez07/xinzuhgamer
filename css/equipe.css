@@ -211,3 +211,78 @@
   color: var(--accent);
   font-size: .85rem;
 }
+
+#ownerWithdrawalControls {
+  padding:12px 0 16px;
+  gap:10px 16px;
+}
+#ownerWithdrawalControls label {display:grid;gap:5px;color:#c8d3e1;font-size:.82rem}
+#ownerWithdrawalControls select {
+  padding:8px 12px;
+  border:1px solid #444854;
+  border-radius:9px;
+  color:#f0f2f7;
+  background:#1b1c21;
+  font:inherit;
+}
+#ownerMoreWithdrawals {margin-top:14px}
+[data-withdrawal-status=pago] .owner-record-status {color:#a6edc0;background:#163c2b}
+[data-withdrawal-status=recusado] .owner-record-status {color:#ffb2b6;background:#482a32}
+[data-withdrawal-status=processando] .owner-record-status {color:#ffdda4;background:#48391f}
+.staff-dialog {
+  box-sizing:border-box;
+  width:min(100% - 24px,510px);
+  max-width:none;
+  max-height:calc(100dvh - 28px);
+  padding:20px;
+  border:1px solid #474b59;
+  border-radius:15px;
+  background:#22232b;
+  color:#eff3fc;
+  box-shadow:0 20px 60px #0009;
+  overflow:auto;
+}
+.staff-dialog::backdrop {background:#0b0d17bd}
+.staff-dialog h2 {margin:0 0 8px;font-size:1.25rem}
+.staff-dialog p {color:#c8d3e1;line-height:1.55}
+.staff-dialog [role=alert]:empty,.staff-dialog [role=status]:empty {display:none}
+.staff-dialog label:not([hidden]) {display:grid;gap:6px;margin-top:15px}
+.staff-dialog textarea {
+  box-sizing:border-box;
+  width:100%;
+  padding:10px;
+  border:1px solid #535968;
+  border-radius:9px;
+  background:#191a22;
+  color:inherit;
+  font:inherit;
+}
+.staff-dialog-actions {display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:16px}
+.staff-dialog .action {
+  min-height:42px;
+  padding:8px 12px;
+  border:1px solid #51596b;
+  border-radius:9px;
+  background:#292e3a;
+  color:#eff3fc;
+  font:inherit;
+  cursor:pointer;
+}
+.staff-dialog .action:disabled {opacity:.55;cursor:wait}
+#staffDecisionConfirm {background:#67491f;border-color:#a47840}
+#staffDecisionConfirm.staff-decision-danger {background:#542532;border-color:#a75262}
+.withdrawal-dialog {width:min(100% - 24px,690px)}
+.withdrawal-dialog header {display:flex;justify-content:space-between;align-items:center;gap:8px}
+.withdrawal-profile {display:flex;align-items:center;gap:12px;margin:12px 0 16px}
+.withdrawal-profile div {display:grid;gap:2px;min-width:0;overflow-wrap:anywhere}
+.withdrawal-profile a {color:#a9dcff;font-size:.85rem}
+.withdrawal-avatar {display:grid;place-items:center;width:48px;height:48px;flex:none;overflow:hidden;border-radius:50%;background:#3b3227;color:#ffe0ac}
+.withdrawal-avatar img {width:100%;height:100%;object-fit:cover}
+.withdrawal-facts {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0}
+.withdrawal-facts div {padding:9px 11px;border-radius:8px;background:#191b22;overflow-wrap:anywhere}
+.withdrawal-facts dt {color:#bbc7da;font-size:.78rem}
+.withdrawal-facts dd {margin:4px 0 0;font-size:.91rem;white-space:pre-wrap}
+@media(max-width:470px){
+  .staff-dialog {padding:14px}
+  .withdrawal-facts {grid-template-columns:1fr}
+}

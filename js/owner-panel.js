@@ -4,15 +4,32 @@
   const records = el('ownerRecords');
   const status = el('ownerListStatus');
   const search = el('ownerSearch');
+  const withdrawalControls=el('ownerWithdrawalControls');
+  const withdrawalSource=el('ownerWithdrawalSource');
+  const withdrawalState=el('ownerWithdrawalState');
+  const more=el('ownerMoreWithdrawals');
+  const withdrawalDialog=el('ownerWithdrawalDialog');
+  const withdrawalDetail=el('ownerWithdrawalDetail');
+  const withdrawalFeedback=el('ownerWithdrawalFeedback');
   const money = new Intl.NumberFormat('pt-BR', {style:'currency',currency:'BRL'});
+  const date = new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Fortaleza'});
+  const withdrawalStates={processando:'Aguardando análise',aprovado:'Aprovado',recusado:'Recusado',pago:'Pago',legacy:'Registro antigo'};
+  const identityStates={approved:'Identidade verificada',in_review:'Verificação em análise',rejected:'Identidade reprovada',expired:'Verificação expirada',not_started:'Identidade não verificada'};
   const tabs = {
     orders:{label:'pedidos',collections:['orders'],fields:['id','code','adTitle','buyerName','buyerUid','sellerName','sellerUid','status'],render:renderOrder},
-    withdrawals:{label:'saques',collections:['secureWithdrawals','withdrawals'],fields:['id','userId','userName','userEmail','pixKey','nome','cpf','status','mode'],render:renderWithdrawal},
+    withdrawals:{label:'saques',fields:['id','userId','userName','status','mode'],render:renderWithdrawal},
     ads:{label:'anúncios',collections:['ads'],fields:['id','title','sellerName','sellerUid','status','category','subcategory'],render:renderAd}
   };
   let requestNumber = 0;
   let activeTab;
   let rows = [];
+  let nextWithdrawal = '';
+  let loading = false;
+  let loadedMore = false;
+  let unsubscribe;
+  let timer;
+  let detailVersion = 0;
+  let deciding = false;
 
   function node(tag,text,className) {
     const element = document.createElement(tag);
@@ -45,18 +62,112 @@
   }
 
   function renderWithdrawal(record) {
-    const state = record.status || 'processando';
     const mode = record.mode === 'turbo' ? 'Turbo' : 'Normal';
-    const canMarkPaid = !record.legacyRecord && record.secureVersion === 1 &&
-      state === 'processando' && Number(record.availableAtMs) <= Date.now();
-    const actions = canMarkPaid ? [button('Marcar como pago', event => {
-      if (!confirm('Confirme que a transferência já foi realizada e que você conferiu o comprovante.')) return;
-      update(event.currentTarget, 'secureWithdrawals', record.id, {status:'pago',paidAtMs:Date.now()});
-    })] : [];
-    const details = [record.userName || record.userEmail || record.userId,record.pixKey && 'Pix ' + record.pixKey,
-      record.nome,record.fee && 'Taxa ' + money.format(record.fee)].filter(Boolean).join(' · ');
-    return row(record.id + ' · ' + money.format(Number(record.amount) || 0),details,
-      (record.legacyRecord ? 'Registro antigo · conferência necessária' : state) + ' · ' + mode,actions);
+    const details = [record.userName,mode,record.createdAtMs&&date.format(record.createdAtMs)].filter(Boolean).join(' · ');
+    const card=row(money.format(record.amount)+' · #'+record.id,details,withdrawalStates[record.status]||'Em conferência',
+      [button('Ver detalhes',()=>openWithdrawal(record))]);
+    card.dataset.withdrawalStatus=record.status;
+    return card;
+  }
+
+  async function withdrawalsApi(suffix='',body) {
+    const user=firebase.auth().currentUser;
+    if(!user) throw Error('Entre novamente para continuar.');
+    const response=await fetch('https://bloxzuh-pix.hskkaj48.workers.dev/market/staff/withdrawals'+suffix,{
+      method:body?'POST':'GET',
+      headers:{Authorization:'Bearer '+await user.getIdToken(),...(body?{'Content-Type':'application/json'}:{})},
+      body:body?JSON.stringify(body):undefined
+    });
+    const data=await response.json();
+    if(!response.ok) throw Error(data.error||'Não foi possível consultar os saques.');
+    return data;
+  }
+
+  function withdrawalFacts(record) {
+    const facts=node('dl','','withdrawal-facts');
+    const total=Math.round(record.amount*100+record.fee*100)/100;
+    const description=[
+      ['Solicitação','#'+record.id],
+      ['Status',withdrawalStates[record.status]||'Em conferência'],
+      ['Valor a transferir',money.format(record.amount)],
+      ['Taxa',money.format(record.fee)],
+      ['Total do pedido',money.format(total)],
+      ['Saldo disponível agora',record.available===null?'Indisponível':money.format(record.available)],
+      ['Identidade',identityStates[record.identityStatus]||'Em conferência'],
+      ['Bloqueios',[record.securityHold?'Bloqueio de segurança':'',record.supportHolds?record.supportHolds+' de mediação':''].filter(Boolean).join(' · ')||'Nenhum identificado'],
+      ['Pix', [record.pixType,record.pixMasked].filter(Boolean).join(' · ')||'Indisponível'],
+      ['Solicitado em',record.createdAtMs?date.format(record.createdAtMs):'Indisponível'],
+      ['Disponível para registrar pagamento',record.availableAtMs?date.format(record.availableAtMs):'Indisponível']
+    ];
+    if(record.approvedAtMs) description.push(['Aprovação',date.format(record.approvedAtMs)+' · '+record.approvedBy]);
+    if(record.rejectedAtMs) description.push(['Recusa',date.format(record.rejectedAtMs)+' · '+record.rejectedBy],['Motivo',record.decisionReason]);
+    if(record.paidAtMs) description.push(['Registro de pagamento',date.format(record.paidAtMs)+(record.paidBy?' · '+record.paidBy:'')]);
+    if(record.paymentReferenceSuffix) description.push(['Final da referência',record.paymentReferenceSuffix]);
+    for(const [label,value] of description) {
+      const group=node('div');
+      group.append(node('dt',label),node('dd',value));
+      facts.append(group);
+    }
+    return facts;
+  }
+
+  async function openWithdrawal(row) {
+    const version=++detailVersion;
+    withdrawalDetail.replaceChildren();
+    withdrawalFeedback.textContent='Consultando a solicitação…';
+    if(!withdrawalDialog.open) withdrawalDialog.showModal();
+    try {
+      const params=new URLSearchParams({id:row.id,legacy:row.legacyRecord?'1':'0'});
+      const {record}=await withdrawalsApi('/detail?'+params);
+      if(version!==detailVersion||!withdrawalDialog.open)return;
+      const profile=node('div','','withdrawal-profile');
+      const avatar=node('span',record.userName.charAt(0).toUpperCase(),'withdrawal-avatar');
+      if(record.photo) {
+        const image=node('img');
+        image.alt='';
+        image.onload=()=>avatar.replaceChildren(image);
+        image.src=record.photo;
+      }
+      const identity=node('div');
+      identity.append(node('strong',record.userName));
+      if(record.userId){
+        const link=node('a','Ver perfil');
+        link.href='/perfil?'+new URLSearchParams({uid:record.userId});
+        identity.append(link);
+      }
+      profile.append(avatar,identity);
+      const actions=node('div','','staff-dialog-actions');
+      if(record.canApprove) actions.append(button('Aprovar saque',()=>decideWithdrawal(record,'approve',actions)));
+      if(record.canReject) actions.append(button('Recusar saque',()=>decideWithdrawal(record,'reject',actions)));
+      if(record.canRecordPaid) actions.append(button('Registrar pagamento',()=>decideWithdrawal(record,'paid',actions)));
+      withdrawalDetail.append(profile,withdrawalFacts(record),actions);
+      withdrawalFeedback.textContent=record.legacyRecord?'Registro antigo. Use o histórico para conferência.':'';
+    } catch(error) {
+      if(version===detailVersion) withdrawalFeedback.textContent=publicErrorMessage(error);
+    }
+  }
+
+  async function decideWithdrawal(record,action,actions) {
+    if(deciding)return;
+    const options={
+      approve:{heading:'Aprovar saque',description:'A aprovação libera a etapa de pagamento. A transferência Pix é feita separadamente.',action:'Confirmar aprovação'},
+      reject:{heading:'Recusar saque',description:'O valor reservado e a taxa voltam ao saldo da conta. O solicitante poderá ler o motivo.',action:'Confirmar recusa',reject:true},
+      paid:{heading:'Registrar transferência conferida',description:'Confira o comprovante e o titular antes de registrar uma transferência já realizada.',action:'Confirmar pagamento registrado',input:'Referência da transferência',min:12,max:80}
+    };
+    const item=options[action],caseLabel='#'+record.id+' · '+money.format(record.amount)+'. ';
+    const answer=await ZuhStaffDecision.open({...item,description:caseLabel+item.description});
+    if(answer===null||!withdrawalDialog.open)return;
+    deciding=true;
+    actions.querySelectorAll('button').forEach(control=>{control.disabled=true;});
+    withdrawalFeedback.textContent='Registrando a decisão…';
+    try {
+      await withdrawalsApi('/decision',{id:record.id,action,confirmed:true,reason:action==='reject'?answer:'',reference:action==='paid'?answer:''});
+      await openWithdrawal(record);
+      await loadWithdrawals(false,true);
+    } catch(error) {
+      withdrawalFeedback.textContent=publicErrorMessage(error);
+      actions.querySelectorAll('button').forEach(control=>{control.disabled=false;});
+    } finally {deciding=false;}
   }
 
   function renderAd(ad) {
@@ -100,10 +211,38 @@
     const tab = tabs[activeTab];
     if (!tab || search.disabled) return;
     const query = search.value.trim().toLocaleLowerCase('pt-BR');
-    const matches = rows.filter(record => tab.fields.some(field =>
+    const filter=activeTab==='withdrawals'&&!withdrawalState.disabled?withdrawalState.value:'';
+    const matches = rows.filter(record => (!filter||record.status===filter) && tab.fields.some(field =>
       String(record[field] ?? '').toLocaleLowerCase('pt-BR').includes(query)));
     records.replaceChildren(...matches.map(tab.render));
-    status.textContent = matches.length ? matches.length + ' de ' + rows.length + ' registros' : 'Nenhum registro encontrado.';
+    status.textContent = matches.length ? matches.length + ' de ' + rows.length + ' registros carregados' : 'Nenhum registro encontrado.';
+    more.hidden=activeTab!=='withdrawals'||!nextWithdrawal;
+  }
+
+  async function loadWithdrawals(append=false,quiet=false) {
+    if(loading||activeTab!=='withdrawals')return;
+    const version=requestNumber;
+    const legacy=withdrawalSource.value==='legacy';
+    const params=new URLSearchParams({legacy:legacy?'1':'0'});
+    if(append&&nextWithdrawal)params.set('cursor',nextWithdrawal);
+    loading=true;
+    more.disabled=true;
+    if(!quiet)status.textContent='Carregando saques…';
+    try {
+      const response=await withdrawalsApi('?'+params);
+      if(version!==requestNumber)return;
+      const merged=new Map(append?rows.map(item=>[item.id,item]):[]);
+      response.records.forEach(item=>merged.set(item.id,item));
+      rows=[...merged.values()];
+      nextWithdrawal=response.next;
+      loadedMore=append;
+      search.disabled=false;
+      if(!quiet||!withdrawalDialog.open)render();
+    }catch(error){
+      if(version===requestNumber)status.textContent=publicErrorMessage(error);
+    }finally{
+      if(version===requestNumber){loading=false;more.disabled=false;}
+    }
   }
 
   async function load(key) {
@@ -111,6 +250,15 @@
     const tab = tabs[key];
     if (activeTab !== key) search.value = '';
     activeTab = key;
+    unsubscribe?.();
+    clearInterval(timer);
+    loading=false;
+    loadedMore=false;
+    nextWithdrawal='';
+    rows=[];
+    more.hidden=true;
+    withdrawalControls.hidden=key!=='withdrawals';
+    withdrawalState.disabled=withdrawalSource.value==='legacy';
     navigation.querySelectorAll('button').forEach(control => {
       if (control.dataset.ownerTab === key) control.setAttribute('aria-current','true');
       else control.removeAttribute('aria-current');
@@ -119,21 +267,36 @@
     records.replaceChildren();
     status.textContent = 'Carregando ' + tab.label + '…';
     search.disabled = true;
+    if(key==='withdrawals'){
+      timer=setInterval(()=>{
+        if(!document.hidden&&!loadedMore&&!withdrawalDialog.open)loadWithdrawals(false,true);
+      },20_000);
+      return loadWithdrawals();
+    }
     try {
       const db = firebase.firestore();
-      const snapshots = await Promise.all(tab.collections.map(name => db.collection(name).limit(120).get({source:'server'})));
-      if (version !== requestNumber) return;
-      rows = snapshots.flatMap((snapshot,index) => snapshot.docs.map(doc =>
-        ({...doc.data(),id:doc.id,legacyRecord:tab.collections[index] === 'withdrawals'})));
-      rows.sort((a,b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
-      search.disabled = false;
-      render();
+      unsubscribe=db.collection(tab.collections[0]).orderBy('createdAtMs','desc').limit(120).onSnapshot(snapshot=>{
+        if(version!==requestNumber)return;
+        rows=snapshot.docs.map(doc=>({...doc.data(),id:doc.id}));
+        search.disabled=false;
+        render();
+      },error=>{if(version===requestNumber)status.textContent=publicErrorMessage(error);});
     } catch (error) {
       if (version === requestNumber) status.textContent = publicErrorMessage(error);
     }
   }
 
   search.oninput = render;
+  withdrawalSource.onchange=()=>load('withdrawals');
+  withdrawalState.onchange=render;
+  more.onclick=()=>loadWithdrawals(true);
+  el('ownerWithdrawalClose').onclick=()=>{if(!deciding)withdrawalDialog.close();};
+  withdrawalDialog.addEventListener('cancel',event=>{if(deciding)event.preventDefault();});
+  withdrawalDialog.addEventListener('close',()=>{
+    detailVersion++;
+    withdrawalDetail.replaceChildren();
+    if(activeTab==='withdrawals')render();
+  });
   navigation.onclick = event => {
     const key = event.target.closest('button[data-owner-tab]')?.dataset.ownerTab;
     if (activeTab && Object.hasOwn(tabs,key)) load(key);
@@ -143,6 +306,9 @@
     open:() => load('orders'),
     clear() {
       requestNumber++;
+      unsubscribe?.();
+      clearInterval(timer);
+      if(withdrawalDialog.open)withdrawalDialog.close();
       activeTab = null;
       rows = [];
       search.value = '';

@@ -1716,6 +1716,7 @@ img { max-width: 100%; display: block; }
       if (window.BloxzuhSellerSettings) BloxzuhSellerSettings.open(id);
       if (id === 'reviews' && typeof loadReviews === 'function') loadReviews();
       if (id === 'mensagens') ZuhAccountMessages.open();
+      if (id === 'wallet' && firebase.auth().currentUser) renderSaqueHistorico();
     }
 
     function openHashPanel() {var id = location.hash.slice(1); showPanel(document.getElementById('panel-' + id) ? id : 'dash', false);}
@@ -1927,7 +1928,6 @@ img { max-width: 100%; display: block; }
       if (elS) elS.textContent = walletUnavailable ? '—' : money(cacheWallet.saldo);
       if (elP) elP.textContent = walletUnavailable ? '—' : money(cacheWallet.pending);
       renderWithdrawalControls();
-      try { renderSaqueHistorico(); } catch (e) {}
       renderPendingWallet();
       ensureWalletCountdown();
     }
@@ -2103,21 +2103,22 @@ img { max-width: 100%; display: block; }
         }
         el.innerHTML = list.map(function(w){
           var st = w.status || 'processando';
-          var stLabel = st === 'pago' ? 'Pago' : (st === 'aprovado' ? 'Aprovado' : (st === 'processando' ? 'Processando' : st));
+          var stLabel = ({pago:'Pago',aprovado:'Aprovado',recusado:'Recusado',processando:'Aguardando análise'})[st] || st;
           var stClass = (st === 'aprovado' || st === 'pago') ? 'st-ok' : 'st-wait';
           var when = w.createdAtMs ? new Date(w.createdAtMs).toLocaleString('pt-BR') : '';
           var left = '';
           if (st === 'processando' && w.availableAtMs) {
             var ms = Math.max(0, w.availableAtMs - Date.now());
             var s = Math.ceil(ms/1000);
-            left = s === 0 ? 'Aguardando confirmação da transferência' : s > 60 ? Math.ceil(s/60) + ' min restantes' : s + 's restantes';
+            left = s === 0 ? 'Aguardando decisão da equipe' : s > 60 ? Math.ceil(s/60) + ' min até o prazo de processamento' : s + 's até o prazo de processamento';
           }
           return '<div class="wd-item"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">' +
             '<strong>#' + escapeHtml(w.id||'') + '</strong> <span class="st ' + stClass + '">' + escapeHtml(stLabel) + '</span></div>' +
             '<div style="margin-top:6px;font-size:0.9rem">Retirada Pix (' + (w.mode==='turbo'?'Turbo':'Normal') + ')</div>' +
             '<div style="font-size:0.85rem;color:var(--text-muted);margin-top:4px">Para: ' + escapeHtml(w.pixKey||'') + ' · Valor: R$ ' + (Number(w.amount)||0).toFixed(2).replace('.',',') +
             (w.fee ? (' · Taxa: R$ ' + Number(w.fee).toFixed(2).replace('.',',')) : '') + '</div>' +
-            '<div style="font-size:0.8rem;color:var(--text-muted);margin-top:4px">Solicitado em ' + when + (left ? (' · ' + left) : '') + '</div></div>';
+            '<div style="font-size:0.8rem;color:var(--text-muted);margin-top:4px">Solicitado em ' + when + (left ? (' · ' + left) : '') + '</div>' +
+            (st === 'recusado' && w.decisionReason ? '<p style="white-space:pre-wrap;margin-top:8px">Motivo da recusa<br>' + escapeHtml(w.decisionReason) + '</p>' : '') + '</div>';
         }).join('');
       } catch (e) {
         el.innerHTML = '<p class="sub">Nao foi possivel carregar o historico.</p>';
@@ -2244,24 +2245,31 @@ img { max-width: 100%; display: block; }
         if (current && current.uid === user.uid) renderSellerAvatar(current, photo);
       }).catch(function () {});
       loadAll();
+      if (document.getElementById('panel-wallet').classList.contains('active')) renderSaqueHistorico();
+      let adsStreamAvailable=false;
       if (window.__adsStatusStream) window.__adsStatusStream();
       window.__adsStatusStream = firebase.firestore().collection('ads').where('sellerUid','==',user.uid)
         .onSnapshot(function (snapshot) {
           if (firebase.auth().currentUser?.uid !== user.uid) return;
+          adsStreamAvailable=true;
           cacheAds = snapshot.docs.map(doc => ({...doc.data(),id:doc.id}))
             .sort((a,b) => (b.createdAt?.toMillis?.() || b.createdAtMs || 0) - (a.createdAt?.toMillis?.() || a.createdAtMs || 0));
           renderAds();
           renderDash();
-        }, function () { /* A consulta periódica continua disponível. */ });
+        }, function () { adsStreamAvailable=false; });
       if (window.__walletPoll) clearInterval(window.__walletPoll);
       window.__walletPoll = setInterval(function () {
-        if (walletLoad) return;
+        if (document.hidden) return;
+        if (!adsStreamAvailable) loadAdsOnly();
+        const viewingWallet=document.getElementById('panel-wallet').classList.contains('active');
+        const viewingDashboard=document.getElementById('panel-dash').classList.contains('active');
+        if (walletLoad || (!viewingDashboard && !viewingWallet)) return;
         refreshWallet().then(function () {
-          loadAdsOnly();
           renderDash();
           renderWallet();
+          if (viewingWallet) renderSaqueHistorico();
         });
-      }, 8000);
+      }, 20_000);
     });
   })();
   </script>

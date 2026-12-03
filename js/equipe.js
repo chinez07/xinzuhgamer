@@ -362,12 +362,6 @@
       adDetail.append(node('h4','Perguntas frequentes'),faq);
     }
     if (!ad.canDecide) return title;
-    const label = node('label','Motivo da decisão');
-    label.className = 'moderation-reason';
-    const reason = node('textarea','');
-    reason.maxLength = 500;
-    reason.rows = 3;
-    label.append(reason);
     const feedback = node('p','');
     feedback.setAttribute('role','status');
     const actions = node('div','');
@@ -377,16 +371,14 @@
       button.type = 'button';
       button.className = 'action moderation-' + decision;
       button.onclick = async () => {
-        if (decision === 'rejected' && !reason.value.trim()) {
-          feedback.textContent = 'Informe o motivo da reprovação.';
-          reason.focus();
-          return;
-        }
-        const controls = [reason,...actions.querySelectorAll('button')];
+        const rejected=decision==='rejected';
+        const reason=await ZuhStaffDecision.open({heading:text,description:ad.title,action:rejected?'Confirmar reprovação':'Confirmar aprovação',reject:rejected});
+        if(reason===null||!current())return;
+        const controls = [...actions.querySelectorAll('button')];
         controls.forEach(control => control.disabled = true);
         feedback.textContent = 'Registrando decisão…';
         try {
-          await api('moderation',{id:ad.id,revision:ad.revision,reviewId:ad.reviewId,decision,reason:reason.value});
+          await api('moderation',{id:ad.id,revision:ad.revision,reviewId:ad.reviewId,decision,reason});
           if (!current()) return;
           const myQueue = moderationAds.filter(item => item.canDecide);
           const index = myQueue.findIndex(item => item.id === ad.id);
@@ -405,7 +397,7 @@
       };
       actions.append(button);
     }
-    adDetail.append(label,actions,feedback);
+    adDetail.append(actions,feedback);
     return title;
   }
 
@@ -489,11 +481,6 @@
         toggle.className = 'action';
         const decisionForm = document.createElement('form');
         decisionForm.hidden = true;
-        const reasonLabel = node('label','Motivo para o vendedor em caso de reprovação');
-        const reason = document.createElement('textarea');
-        reason.maxLength = 300;
-        reasonLabel.append(reason);
-        decisionForm.append(reasonLabel);
         for (const [value,label] of [['approved','Aprovar identidade'],['rejected','Reprovar envio']]) {
           const button = node('button',label);
           button.className = 'action';
@@ -562,15 +549,15 @@
         decisionForm.onsubmit = async event => {
           event.preventDefault();
           const decision = event.submitter.value;
-          if (decision === 'rejected' && !reason.value.trim()) {
-            notice.textContent = 'Informe o motivo da reprovação.';
-            reason.focus();
-            return;
-          }
+          const rejected=decision==='rejected';
+          const reason=await ZuhStaffDecision.open({heading:rejected?'Reprovar identidade':'Aprovar identidade',
+            description:rejected?'O solicitante verá o motivo no painel.':'Confirme que os dados e as fotos correspondem ao solicitante.',
+            action:rejected?'Confirmar reprovação':'Confirmar aprovação',reject:rejected,max:300});
+          if(reason===null||version!==identityRevision||!card.isConnected||decisionForm.hidden)return;
           const buttons = [...card.querySelectorAll('button:not(:disabled)')];
           buttons.forEach(button => button.disabled = true);
           try {
-            await api('decision',{uid,requestId,decision,reason:reason.value},'identity');
+            await api('decision',{uid,requestId,decision,reason},'identity');
             card.replaceChildren(node('p','Decisão registrada. As fotos foram descartadas.'));
           } catch (error) {
             notice.textContent = publicErrorMessage(error);
@@ -733,7 +720,8 @@
           close.type = 'button';
           close.className = 'action';
           close.onclick = async () => {
-            if (!window.confirm(label + '? A análise do bloqueio de saque fica com o proprietário.')) return;
+            const choice=await ZuhStaffDecision.open({heading:label,description:'A análise do bloqueio de saque fica com o proprietário.',action:label});
+            if(choice===null||!card.isConnected)return;
             close.disabled = true;
             try {
               await api('chat-thread',{ticketId:report.id,action});

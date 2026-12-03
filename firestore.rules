@@ -94,14 +94,11 @@ service cloud.firestore {
     }
     match /secureWithdrawals/{id} {
       allow read: if admin() || own(resource.data.userId);
-      allow create, delete: if false;
-      // Pagamento manual somente pelo administrador; valores e destinatário são imutáveis.
-      allow update: if admin() && resource.data.get('secureVersion',0) == 1
-        && get(/databases/$(database)/documents/financialWallets/$(resource.data.userId)).data.get('securityHold',false) == false
-        && get(/databases/$(database)/documents/financialWallets/$(resource.data.userId)).data.get('supportHoldTickets',[]).size() == 0
-        && resource.data.status == 'processando' && request.resource.data.status == 'pago'
-        && request.time.toMillis() >= resource.data.availableAtMs
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','paidAtMs','updatedAtMs']);
+      // Decisões, carteira e comprovante são registrados juntos pelo Worker.
+      allow write: if false;
+    }
+    match /withdrawalPaymentRefs/{id} {
+      allow read, write: if false;
     }
     match /reviews/{id} {
       allow read: if true;
