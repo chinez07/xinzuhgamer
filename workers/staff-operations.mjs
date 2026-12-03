@@ -284,6 +284,20 @@ export async function staffOperations(db,user,request,path,env={}) {
     return {ad:{id,revision:data.moderationRevision||'',reviewId:data.moderationReviewId||'',
       title:data.title,desc:data.desc,images:moderationImages(data),canDecide:isAssigned,details,items,faq}};
   }
+  if(path==='/market/staff/moderation/start'&&request.method==='POST') {
+    if(!can('moderation'))staffError('Este acesso é reservado à moderação.');
+    const {id,revision,reviewId}=await staffBody(request)||{};
+    const {ad,isAssigned}=await moderationCase(db,id,user,owner),current=ad.data;
+    if(!isAssigned)staffError('Este anúncio não está na sua fila.');
+    if((current.moderationReviewId||'')!==reviewId||(current.moderationRevision||'')!==revision)staffError('O anúncio mudou. Atualize a lista.',409);
+    const now=Date.now(),automatic=current.moderationAutoProgress,manual=current.moderationManualProgress;
+    if(automatic?.revision===revision&&automatic.untilMs>now) return {started:false};
+    if(manual?.revision===revision&&manual.untilMs>now+35_000) return {started:true};
+    try {
+      await db.commit([{doc:ad,patch:{moderationManualProgress:{revision,untilMs:now+65_000}}}]);
+    }catch(error){if(error.conflict)staffError('O anúncio mudou. Atualize a lista.',409);throw error;}
+    return {started:true};
+  }
   if(path==='/market/staff/moderation'&&request.method==='POST') {
     if(!can('moderation'))staffError('Este acesso é reservado à moderação.');
     const {id,revision,reviewId,decision,reason}=await staffBody(request)||{};
@@ -303,7 +317,7 @@ export async function staffOperations(db,user,request,path,env={}) {
       await db.commit([
         ...(receipt?[{doc:receipt,patch:{decision,reviewedBy:user.uid,reviewedAtMs,reason:reason.trim()}}]:[]),
         {doc:assignment,patch:{decision,reviewedAtMs}},
-        {doc:ad,patch:{status:decision==='approved'?(stock?'ativo':'pausado'):'reprovado',moderationReason:reason.trim(),moderationCheckedAtMs:reviewedAtMs}}
+        {doc:ad,patch:{status:decision==='approved'?(stock?'ativo':'pausado'):'reprovado',moderationReason:reason.trim(),moderationCheckedAtMs:reviewedAtMs,moderationManualProgress:null,moderationAutoProgress:null}}
       ]);
     }catch(error){if(error.conflict)staffError('O anúncio mudou. Atualize a lista.',409);throw error;}
     return {saved:true};

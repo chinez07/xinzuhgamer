@@ -8,6 +8,7 @@
   let revision = 0;
   let ownerAccess = false;
   let adQueueRevision = 0, adDetailRevision = 0;
+  let moderationPresenceTimer;
   const roleInput = el('staffUid');
   const saveRoles = el('staffSaveRoles');
   let roleTarget, roleLookupTimer, roleLookupRevision = 0;
@@ -409,6 +410,7 @@
   }
 
   async function openModerationAd(id,focus=false) {
+    clearTimeout(moderationPresenceTimer);
     const version = revision;
     const request = ++adDetailRevision;
     selectedAd = id;
@@ -421,6 +423,18 @@
       if (!current()) return;
       const title = renderModerationAd(ad,current);
       if (focus) title.focus();
+      if (ad.canDecide) {
+        const announceReview = async () => {
+          if (!current()) return;
+          if (document.visibilityState === 'visible') {
+            try {
+              await api('moderation/start',{id:ad.id,revision:ad.revision,reviewId:ad.reviewId});
+            } catch (_) {}
+          }
+          if (current()) moderationPresenceTimer = setTimeout(announceReview,25_000);
+        };
+        announceReview();
+      }
     } catch (error) {
       if (current()) adDetail.textContent = publicErrorMessage(error);
     }

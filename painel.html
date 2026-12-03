@@ -1450,7 +1450,7 @@ img { max-width: 100%; display: block; }
         </div>
         <div class="account-records-filters">
           <label>Buscar anúncio<input id="adsSearch" type="search" placeholder="Título ou código"></label>
-          <label>Status<select id="adsStatus"><option value="">Todos os status</option><option value="ativo">Ativos</option><option value="pendente">Em revisão</option><option value="reprovado">Reprovados</option><option value="pausado">Pausados</option><option value="esgotado">Esgotados</option></select></label>
+          <label>Status<select id="adsStatus"><option value="">Todos os status</option><option value="ativo">Ativos</option><option value="pendente">Em fila ou em revisão</option><option value="reprovado">Reprovados</option><option value="pausado">Pausados</option><option value="esgotado">Esgotados</option></select></label>
         </div>
         <p class="account-records-result" id="adsResult" role="status"></p>
         <div class="account-records-list" id="adsList"></div>
@@ -1659,6 +1659,7 @@ img { max-width: 100%; display: block; }
   <script src="/js/account-data.js?v=review-1"></script>
   <script src="js/painel-settings.js?v=account-code-1"></script>
   <script src="/js/account-messages.js?v=1"></script>
+  <script src="/js/ad-review-status.js?v=1"></script>
   <script>
   (function () {
     function msg(text, type) {
@@ -1743,13 +1744,14 @@ img { max-width: 100%; display: block; }
       }
       const rows = cacheAds.slice(0, 8).map(function (a) {
         const badge = a.status === 'ativo' ? 'badge-ativo' : (a.status === 'pausado' ? 'badge-pausado' : a.status === 'reprovado' ? 'badge-reprovado' : 'badge-vendido');
-        const label = ({ativo:'Ativo',pausado:'Pausado',pendente:'Em revisão',reprovado:'Reprovado'})[a.status] || 'Esgotado';
+        const label = a.status === 'pendente' ? ZuhAdReviewStatus.pendingLabel(a) :
+          ({ativo:'Ativo',pausado:'Pausado',reprovado:'Reprovado'})[a.status] || 'Esgotado';
         return '<tr><td>' + escapeHtml(a.title) + '</td><td>' + money(a.price) + '</td><td><span class="badge-status ' + badge + '">' + label + '</span></td><td>' + (a.sales || 0) + '</td></tr>';
       }).join('');
       wrap.innerHTML = '<table class="painel-table"><thead><tr><th>Anúncio</th><th>Preço</th><th>Status</th><th>Vendas</th></tr></thead><tbody>' + rows + '</tbody></table>';
     }
 
-    const adStatuses = {ativo:'Ativo',pausado:'Pausado',pendente:'Em revisão',reprovado:'Reprovado',esgotado:'Esgotado'};
+    const adStatuses = {ativo:'Ativo',pausado:'Pausado',pendente:'Em fila',reprovado:'Reprovado',esgotado:'Esgotado'};
     const reviewRequests = new Map();
     function adStatus(ad) {
       return Object.hasOwn(adStatuses, ad.status) ? ad.status : 'esgotado';
@@ -1759,7 +1761,7 @@ img { max-width: 100%; display: block; }
     }
     function canRequestReview(ad) {
       return ad?.status === 'pendente' && Boolean(ad.moderationRevision) &&
-        !ad.moderationReviewId && !reviewRequests.has(reviewKey(ad));
+        !ad.moderationReviewId && !reviewRequests.has(reviewKey(ad)) && ZuhAdReviewStatus.pendingLabel(ad) === 'Em fila';
     }
     async function retryAdReview(id) {
       const ad = cacheAds.find(item => item.id === id);
@@ -1817,7 +1819,7 @@ img { max-width: 100%; display: block; }
           ? '<details class="account-record-reason"><summary>' + (current === 'reprovado' ? 'Ver motivo da reprovação' : 'Detalhes da revisão') + '</summary><p>' + escapeHtml(ad.moderationReason) + '</p></details>'
           : '';
         return '<article class="account-record" data-record-status="' + current + '">' +
-          '<header class="account-record-top"><span class="account-record-status">' + adStatuses[current] + '</span><span class="account-record-code">#' + escapeHtml(ad.code || ad.id) + '</span></header>' +
+          '<header class="account-record-top"><span class="account-record-status">' + (current === 'pendente' ? ZuhAdReviewStatus.pendingLabel(ad) : adStatuses[current]) + '</span><span class="account-record-code">#' + escapeHtml(ad.code || ad.id) + '</span></header>' +
           '<div class="account-record-body">' + window.ZuhAccountRecords.cover(ad.cover) + '<div><h2>' + title + '</h2>' +
           '<p class="account-record-meta"><strong>' + money(ad.price) + '</strong>' +
           (Number.isFinite(stock) ? '<span>' + stock + ' em estoque</span>' : '') +
@@ -2242,6 +2244,15 @@ img { max-width: 100%; display: block; }
         if (current && current.uid === user.uid) renderSellerAvatar(current, photo);
       }).catch(function () {});
       loadAll();
+      if (window.__adsStatusStream) window.__adsStatusStream();
+      window.__adsStatusStream = firebase.firestore().collection('ads').where('sellerUid','==',user.uid)
+        .onSnapshot(function (snapshot) {
+          if (firebase.auth().currentUser?.uid !== user.uid) return;
+          cacheAds = snapshot.docs.map(doc => ({...doc.data(),id:doc.id}))
+            .sort((a,b) => (b.createdAt?.toMillis?.() || b.createdAtMs || 0) - (a.createdAt?.toMillis?.() || a.createdAtMs || 0));
+          renderAds();
+          renderDash();
+        }, function () { /* A consulta periódica continua disponível. */ });
       if (window.__walletPoll) clearInterval(window.__walletPoll);
       window.__walletPoll = setInterval(function () {
         if (walletLoad) return;

@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {moderationRetryReady,processSavedModeration} from '../workers/ad-moderation.mjs';
+import reviewStatus from '../js/ad-review-status.js';
 const listing={sellerUid:'seller',title:'Conta Roblox completa',desc:'Conta Roblox com inventário básico e entrega pelo chat da compra.',category:'Jogos',subcategory:'Roblox',section:'Roblox geral',productType:'Conta',cover:'https://i.ibb.co/test/cover.png',gallery:[],stock:1,status:'pendente',moderationRevision:'REV1',moderationReviewId:'IR1'};
 function fixture(patch={}){
  const rows=new Map([['ads/AD1',{...listing,...patch}],['imageReviews/IR1',{decision:'review'}]]);let committed=0;
@@ -10,6 +11,17 @@ function fixture(patch={}){
 const png=new Uint8Array([137,80,78,71,13,10,26,10,0,0,0,0]);
 const photo=async()=>new Response(png,{headers:{'Content-Type':'image/png'}});
 const goodAI={async run(_model,body){return {response:JSON.stringify(body.messages.some(m=>Array.isArray(m.content)&&m.content.some(c=>c.type==='image_url'))?{hasContact:false,gameMatch:'match',confidence:.99}:{compatible:true,clear:true,confidence:.99})};}};
+test('Waiting, active, expired and superseded reviews show the correct label',()=>{
+ const ad={moderationRevision:'rev'};
+ assert.equal(reviewStatus.pendingLabel(ad,100),'Em fila');
+ for(const key of ['moderationAutoProgress','moderationManualProgress']){
+  assert.equal(reviewStatus.pendingLabel({...ad,[key]:{revision:'rev',untilMs:101}},100),'Em revisão');
+  assert.equal(reviewStatus.pendingLabel({...ad,[key]:{revision:'rev',untilMs:100}},100),'Em fila');
+  assert.equal(reviewStatus.pendingLabel({...ad,[key]:{revision:'old',untilMs:101}},100),'Em fila');
+ }
+ const running={...ad,moderationAutoProgress:{revision:'rev',untilMs:500_000}};
+ assert.equal(moderationRetryReady(running,{decision:'review',createdAtMs:1},250_000),false);
+});
 test('A pending ad is activated only after approved text and images',async()=>{
  const db=fixture();await processSavedModeration(db,'AD1','REV1','IR1',goodAI,photo);assert.equal(db.rows.get('ads/AD1').status,'ativo');assert.equal(db.rows.get('imageReviews/IR1').decision,'approved');
 });

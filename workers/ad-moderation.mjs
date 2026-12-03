@@ -81,6 +81,8 @@ function moderationSnapshot(ad) {
   return Object.fromEntries(['title','desc','category','subcategory','section','gameName','experienceName','productType','cover','gallery','imageFrame'].map(key=>[key,ad[key]??(key==='gallery'?[]:key==='imageFrame'?{}:'')]));
 }
 export function moderationRetryReady(ad, receipt, now = Date.now()) {
+  const automatic=ad.moderationAutoProgress;
+  if(automatic&&automatic.revision===ad.moderationRevision&&automatic.untilMs>now) return false;
   if (!receipt) return true;
   if (receipt.decision !== 'review') return false;
   const finishedAt = Number(ad.moderationCheckedAtMs) || 0;
@@ -99,7 +101,7 @@ export async function processSavedModeration(db,adId,revision,reviewId,ai,fetche
     if(!current.data||current.data.status!=='pendente'||current.data.moderationRevision!==revision||current.data.moderationReviewId!==reviewId||receipt.data?.decision!=='review')return;
     const stock=current.data.model==='dinamico'?(current.data.items||[]).some(item=>Number(item.stock)>0):Number(current.data.stock)>0;
     const status=result.decision==='approved'?(stock?'ativo':'pausado'):result.decision==='rejected'?'reprovado':'pendente';
-    await db.commit([{doc:receipt,patch:{decision:result.decision,results:result.results,reason:result.message,reviewedAtMs:Date.now()}},{doc:current,patch:{status,moderationReason:result.message,moderationCheckedAtMs:Date.now()}}]);
+    await db.commit([{doc:receipt,patch:{decision:result.decision,results:result.results,reason:result.message,reviewedAtMs:Date.now()}},{doc:current,patch:{status,moderationReason:result.message,moderationCheckedAtMs:Date.now(),moderationAutoProgress:null}}]);
     return {status,message:result.message};
   }catch(error){console.error('moderation_background_failed',{status:error.status||503,conflict:!!error.conflict});}
 }
@@ -124,7 +126,8 @@ export async function handleModeration(request,env,ctx) {
       if (!moderationRetryReady(ad.data,previous.data)) return json({status:'pendente',message:'O anúncio já está em revisão.'},202);
     }
     stage='queue';const reviewId='IR'+crypto.randomUUID().replace(/-/g,''),receipt=await db.get('imageReviews/'+reviewId);
-    await db.commit([{doc:receipt,patch:{...moderationSnapshot(ad.data),sellerUid:user.uid,adId,revision,decision:'review',results:[],model:MODEL,createdAtMs:Date.now(),reviewedBy:'automatic'}},{doc:ad,patch:{moderationReviewId:reviewId,moderationCheckedAtMs:0,moderationReason:'Em revisão. As compras serão liberadas somente após a aprovação.'}}]);
+    const startedAt=Date.now();
+    await db.commit([{doc:receipt,patch:{...moderationSnapshot(ad.data),sellerUid:user.uid,adId,revision,decision:'review',results:[],model:MODEL,createdAtMs:startedAt,reviewedBy:'automatic'}},{doc:ad,patch:{moderationReviewId:reviewId,moderationCheckedAtMs:0,moderationReason:'As compras serão liberadas somente após a aprovação.',moderationAutoProgress:{revision,untilMs:startedAt+10*60_000}}}]);
     // Keep the HTTP request open so text and image analysis can outlive the
     // post-response waitUntil window. A disconnected client can retry later.
     const work=processSavedModeration(db,adId,revision,reviewId,moderationAI(env));

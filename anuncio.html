@@ -227,6 +227,7 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
   <script src="js/store-theme.js?v=ad-panels-1"></script>
   <script src="js/ad-frame.js?v=4"></script>
   <script src="js/content-policy.js?v=moderation-queue-3"></script><script src="js/ad-catalog.js?v=assinaturas-12-1"></script><script src="js/ad-moderation.js?v=moderation-queue-3"></script><script src="js/firestore-db.js?v=privacy-chat-1"></script>
+  <script src="/js/ad-review-status.js?v=1"></script>
   <script src="js/photos.js?v=graphite-2"></script>
   <script src="/js/cart.js?v=cabecalho-1"></script>
   <script src="js/favs.js"></script>
@@ -421,7 +422,8 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
           var anyItemStock = itemsArr.some(function(it){ return (Number(it.stock)||0) > 0; });
           var blocked = st !== 'ativo' || (model === 'dinamico' ? !anyItemStock : stock <= 0);
           if (blocked) {
-            return '<div role="status" style="padding:12px 0"><strong>'+ (st==='pendente'?'Em revisão':st==='reprovado'?'Reprovado — anúncio desativado':'Anúncio desativado') +'</strong><p>'+esc(raw.moderationReason || (st==='pendente'?'As compras serão liberadas somente após a aprovação.':'Este anúncio não pode receber compras.'))+'</p>'+(isOwner&&st==='reprovado'?'<a href="anunciar.html?edit='+encodeURIComponent(ad.id)+'">Corrigir e reenviar para revisão</a>':'')+'</div><button type="button" class="btn-buy" id="btnBuy" disabled style="opacity:.55;cursor:not-allowed;background:#4b5563">'+(st==='pendente'?'EM REVISÃO':'ANÚNCIO DESATIVADO')+'</button>';
+            const pendingLabel = ZuhAdReviewStatus.pendingLabel(raw);
+            return '<div role="status" style="padding:12px 0"><strong>'+ (st==='pendente'?pendingLabel:st==='reprovado'?'Reprovado — anúncio desativado':'Anúncio desativado') +'</strong><p>'+esc(raw.moderationReason || (st==='pendente'?'As compras serão liberadas somente após a aprovação.':'Este anúncio não pode receber compras.'))+'</p>'+(isOwner&&st==='reprovado'?'<a href="anunciar.html?edit='+encodeURIComponent(ad.id)+'">Corrigir e reenviar para revisão</a>':'')+'</div><button type="button" class="btn-buy" id="btnBuy" disabled style="opacity:.55;cursor:not-allowed;background:#4b5563">'+(st==='pendente'?pendingLabel.toUpperCase():'ANÚNCIO DESATIVADO')+'</button>';
           }
           return '<button type="button" class="btn-buy" id="btnBuy"' + (model === 'dinamico' ? ' disabled' : '') + '>COMPRAR · ' + money(ad.price) + '</button><button type="button" class="cart-add" id="btnAddCart">Adicionar ao carrinho</button><p class="cart-add-status" id="addCartStatus" role="status"></p>';
         })() +

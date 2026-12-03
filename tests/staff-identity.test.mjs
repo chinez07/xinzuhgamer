@@ -201,6 +201,11 @@ test('the queue distributes reviews, hides other queues and reassigns revoked ro
   const {ad}=await staff(db,second,'moderation/detail?id=second');
   assert.equal(ad.details.sellerName,'Loja Azul');
   assert.equal(ad.details.price,20);
+  const presence={id:'second',revision:'rev',reviewId:''};
+  await assert.rejects(staff(db,first,'moderation/start',presence),{status:403});
+  await assert.rejects(staff(db,second,'moderation/start',{...presence,revision:'stale'}),{status:409});
+  assert.deepEqual(await staff(db,second,'moderation/start',presence),{started:true});
+  assert.ok(db.entries.get('ads/second').moderationManualProgress.untilMs>Date.now());
   db.entries.set('staffAccess/mod-b',{roles:[]});
   assert.deepEqual((await staff(db,first,'moderation/queue',{})).ads.map(ad=>ad.id),['first','second']);
   assert.deepEqual((await staff(db,owner,'moderation')).ads.filter(ad=>ad.canDecide).map(ad=>ad.id),['own']);
