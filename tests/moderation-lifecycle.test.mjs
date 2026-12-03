@@ -1,7 +1,7 @@
 // JavaScript / moderation-lifecycle.test.mjs / Node.js / transições assíncronas de anúncios.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {processSavedModeration} from '../workers/ad-moderation.mjs';
+import {moderationRetryReady,processSavedModeration} from '../workers/ad-moderation.mjs';
 const listing={sellerUid:'seller',title:'Conta Roblox completa',desc:'Conta Roblox com inventário básico e entrega pelo chat da compra.',category:'Jogos',subcategory:'Roblox',section:'Roblox geral',productType:'Conta',cover:'https://i.ibb.co/test/cover.png',gallery:[],stock:1,status:'pendente',moderationRevision:'REV1',moderationReviewId:'IR1'};
 function fixture(patch={}){
  const rows=new Map([['ads/AD1',{...listing,...patch}],['imageReviews/IR1',{decision:'review'}]]);let committed=0;
@@ -23,10 +23,20 @@ test('An image fetch failure stays in manual review instead of losing the listin
  const db=fixture();await processSavedModeration(db,'AD1','REV1','IR1',goodAI,async()=>{throw Error('offline');});assert.equal(db.rows.get('ads/AD1').status,'pendente');assert.match(db.rows.get('ads/AD1').moderationReason,/indisponível/);
 });
 test('A late AI result cannot approve newer edits or override a manual decision',async()=>{
- for(const mutation of [()=>({moderationRevision:'REV2'}),()=>({status:'reprovado'})]){
- const db=fixture();let changed=false;const ai={async run(...args){if(!changed){changed=true;db.rows.set('ads/AD1',{...db.rows.get('ads/AD1'),...mutation()});}return goodAI.run(...args);}};
+ for(const mutation of [{moderationRevision:'REV2'},{moderationReviewId:'IR2'},{status:'reprovado'}]){
+ const db=fixture();let changed=false;const ai={async run(...args){if(!changed){changed=true;db.rows.set('ads/AD1',{...db.rows.get('ads/AD1'),...mutation});}return goodAI.run(...args);}};
  await processSavedModeration(db,'AD1','REV1','IR1',ai,photo);assert.equal(db.committed,0);
  }
+});
+
+test('Unfinished reviews can be retried after the lease expires',()=>{
+ const receipt={decision:'review',createdAtMs:1_000};
+ assert.equal(moderationRetryReady({moderationCheckedAtMs:0},receipt,120_999),false);
+ assert.equal(moderationRetryReady({moderationCheckedAtMs:0},receipt,121_000),true);
+ assert.equal(moderationRetryReady({moderationCheckedAtMs:120_000},receipt,179_999),false);
+ assert.equal(moderationRetryReady({moderationCheckedAtMs:120_000},receipt,180_000),true);
+ assert.equal(moderationRetryReady({}, {...receipt,decision:'approved'},200_000),false);
+ assert.equal(moderationRetryReady({},null,200_000),true);
 });
 test('Approved ads without stock remain paused',async()=>{
  const db=fixture({stock:0});await processSavedModeration(db,'AD1','REV1','IR1',goodAI,photo);assert.equal(db.rows.get('ads/AD1').status,'pausado');

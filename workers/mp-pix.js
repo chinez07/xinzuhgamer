@@ -1881,6 +1881,14 @@ async function reviewImages(data, ai, fetcher=fetch) {
 function moderationSnapshot(ad) {
   return Object.fromEntries(['title','desc','category','subcategory','section','gameName','experienceName','productType','cover','gallery','imageFrame'].map(key=>[key,ad[key]??(key==='gallery'?[]:key==='imageFrame'?{}:'')]));
 }
+function moderationRetryReady(ad, receipt, now = Date.now()) {
+  if (!receipt) return true;
+  if (receipt.decision !== 'review') return false;
+  const finishedAt = Number(ad.moderationCheckedAtMs) || 0;
+  if (finishedAt) return now - finishedAt >= 60_000;
+  return now - (Number(receipt.createdAtMs) || 0) >= 120_000;
+}
+
 async function processSavedModeration(db,adId,revision,reviewId,ai,fetcher=fetch) {
   try {
     const original=await db.get('ads/'+adId);
@@ -1891,7 +1899,9 @@ async function processSavedModeration(db,adId,revision,reviewId,ai,fetcher=fetch
     const current=await db.get('ads/'+adId),receipt=await db.get('imageReviews/'+reviewId);
     if(!current.data||current.data.status!=='pendente'||current.data.moderationRevision!==revision||current.data.moderationReviewId!==reviewId||receipt.data?.decision!=='review')return;
     const stock=current.data.model==='dinamico'?(current.data.items||[]).some(item=>Number(item.stock)>0):Number(current.data.stock)>0;
-    await db.commit([{doc:receipt,patch:{decision:result.decision,results:result.results,reason:result.message,reviewedAtMs:Date.now()}},{doc:current,patch:{status:result.decision==='approved'?(stock?'ativo':'pausado'):result.decision==='rejected'?'reprovado':'pendente',moderationReason:result.message,moderationCheckedAtMs:Date.now()}}]);
+    const status=result.decision==='approved'?(stock?'ativo':'pausado'):result.decision==='rejected'?'reprovado':'pendente';
+    await db.commit([{doc:receipt,patch:{decision:result.decision,results:result.results,reason:result.message,reviewedAtMs:Date.now()}},{doc:current,patch:{status,moderationReason:result.message,moderationCheckedAtMs:Date.now()}}]);
+    return {status,message:result.message};
   }catch(error){console.error('moderation_background_failed',{status:error.status||503,conflict:!!error.conflict});}
 }
 async function handleModeration(request,env,ctx) {
@@ -1912,13 +1922,18 @@ async function handleModeration(request,env,ctx) {
     const revision=ad.data.moderationRevision;if(!revision)failure('Reenvie o anúncio pelo editor.');
     if(ad.data.moderationReviewId){
       const previous=await db.get('imageReviews/'+ad.data.moderationReviewId);
-      if(!ad.data.moderationCheckedAtMs||Date.now()-ad.data.moderationCheckedAtMs<60000||previous.data?.decision!=='review')return json({status:'pendente',message:'O anúncio já está em revisão.'},202);
+      if (!moderationRetryReady(ad.data,previous.data)) return json({status:'pendente',message:'O anúncio já está em revisão.'},202);
     }
     stage='queue';const reviewId='IR'+crypto.randomUUID().replace(/-/g,''),receipt=await db.get('imageReviews/'+reviewId);
     await db.commit([{doc:receipt,patch:{...moderationSnapshot(ad.data),sellerUid:user.uid,adId,revision,decision:'review',results:[],model:MODEL,createdAtMs:Date.now(),reviewedBy:'automatic'}},{doc:ad,patch:{moderationReviewId:reviewId,moderationCheckedAtMs:0,moderationReason:'Em revisão. As compras serão liberadas somente após a aprovação.'}}]);
+    // Keep the HTTP request open so text and image analysis can outlive the
+    // post-response waitUntil window. A disconnected client can retry later.
     const work=processSavedModeration(db,adId,revision,reviewId,moderationAI(env));
-    if(ctx?.waitUntil)ctx.waitUntil(work);else await work;
-    return json({status:'pendente',reviewId,message:'Anúncio salvo em revisão.'},202);
+    ctx?.waitUntil?.(work);
+    const result=await work;
+    return result
+      ? json({...result,reviewId})
+      : json({status:'pendente',reviewId,message:'O anúncio continua salvo em revisão.'},202);
   }catch(error){console.error('moderation_request_failed',{stage,status:error.status||503,message:String(error.message).slice(0,250)});return json({error:error.status?error.message:'O anúncio continua salvo em revisão. A análise será concluída pela administração.'},error.status||503);}
 }
 
