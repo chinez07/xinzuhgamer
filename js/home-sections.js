@@ -62,12 +62,15 @@
   function cards(container,ads){container.innerHTML=ads.map(root.createProductCard).join('');if(typeof root.syncFavButtonsIn==='function')root.syncFavButtonsIn(container);}
   async function renderFavorites(){
     var version=++favoriteVersion,container=document.getElementById('homeFavorites');if(!container)return;
+    var section=container.closest('.home-favorites-section'),uid=root.getFavoriteAccount?.();
+    section.hidden=!uid;
+    if(!uid){favoriteExtra=[];container.replaceChildren();return;}
     var ids=typeof root.getFavIds==='function'?root.getFavIds():[],ads=root.adsDataLive||[];
     if(!ids.length){empty(container,'Seus próximos upgrades, salvos aqui','Toque no coração de um anúncio para encontrá-lo de novo.','/anuncios','Explorar anúncios');return;}
     var seen=new Set(ads.concat(favoriteExtra).map(function(ad){return String(ad.id);})),missing=ids.filter(function(id){return !seen.has(String(id));}).slice(0,12);
     if(typeof root.fsGetAdById==='function'){
       var rows=await Promise.all(missing.map(function(id){return root.fsGetAdById(id).catch(function(){return null;});}));
-      if(version!==favoriteVersion)return;favoriteExtra=favoriteExtra.concat(rows.filter(Boolean));
+      if(version!==favoriteVersion||uid!==root.getFavoriteAccount())return;favoriteExtra=favoriteExtra.concat(rows.filter(Boolean));
     }
     var selected=favorites(ads.concat(favoriteExtra.filter(function(ad){return !ads.some(function(a){return a.id===ad.id;});})),ids).slice(0,8);
     if(selected.length)cards(container,selected);
@@ -122,8 +125,20 @@
     refreshShortcuts();setInterval(function(){if(!document.hidden)refreshShortcuts();},300000);
     document.querySelectorAll('[data-home-scroll]').forEach(function(button){button.addEventListener('click',function(){var track=document.getElementById(button.dataset.homeScroll);if(track)track.scrollBy({left:Number(button.dataset.direction)*(track.clientWidth*.8),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});});});
     root.addEventListener('bloxzuh:home-ready',function(){renderFavorites();renderPopular();});
-    root.addEventListener('storage',function(event){if(event.key==='bloxzuh-favs')renderFavorites();});
-    document.addEventListener('click',function(event){if(event.target.closest('.fav'))setTimeout(renderFavorites,0);},true);
+    root.addEventListener('zuhstore:favorites-change',function(event){
+      if(event.detail?.accountChanged){
+        favoriteExtra=[];
+        document.getElementById('homeFavorites')?.replaceChildren();
+      }
+      renderFavorites();
+    });
+    root.addEventListener('pagehide',function(event){
+      if(!event.persisted)return;
+      favoriteVersion++;
+      favoriteExtra=[];
+      var container=document.getElementById('homeFavorites');
+      if(container){container.closest('.home-favorites-section').hidden=true;container.replaceChildren();}
+    });
     renderFavorites();if(root.bloxzuhHomeStatus&&root.bloxzuhHomeStatus!=='loading')renderPopular();renderReviews();
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();

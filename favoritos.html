@@ -113,7 +113,7 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
   <script src="js/max-client.js?v=crown-shine-1"></script>
   <script src="js/content-policy.js?v=moderation-queue-3"></script><script src="js/ad-catalog.js?v=moderation-queue-3"></script><script src="js/ad-moderation.js?v=moderation-queue-3"></script><script src="js/firestore-db.js?v=privacy-chat-1"></script>
   <script src="js/photos.js?v=graphite-2"></script>
-  <script src="js/favs.js"></script>
+  <script src="js/favs.js?v=conta-1"></script>
   <script src="/js/background-settings.js?v=2"></script>
   <script src="/js/experimental.js?v=logo-sem-flash-1"></script>
   <script>
@@ -176,58 +176,78 @@ function escapeHtmlHome(s) {
   });
 }
 
-  (async function () {
+  (function () {
     const grid = document.getElementById('favGrid');
     const countEl = document.getElementById('favCount');
-    const ids = getFavIds();
-    if (!ids.length) {
-      countEl.textContent = 'Nenhum favorito ainda.';
-      grid.innerHTML = '<div class="empty" style="grid-column:1/-1"><i class="far fa-heart"></i><p>Toque no coração nos anúncios para salvar aqui.</p><p style="margin-top:12px"><a href="anuncios.html">Ver anúncios</a></p></div>';
-      return;
-    }
-    countEl.textContent = ids.length + (ids.length === 1 ? ' anúncio salvo' : ' anúncios salvos');
-    grid.innerHTML = '<p style="color:var(--muted)">Carregando anúncios…</p>';
-    const ads = [];
-    for (const id of ids) {
-      try {
-        if (typeof fsGetAdById === 'function') {
-          const ad = await fsGetAdById(id);
-          if (ad) ads.push(ad);
-        }
-      } catch (e) { console.warn(e); }
-    }
-    // remove ids that no longer exist
-    const valid = ads.map(a => String(a.id));
-    setFavIds(getFavIds().filter(id => valid.indexOf(id) >= 0 || ads.length === 0));
-    if (!ads.length) {
-      countEl.textContent = 'Nenhum favorito disponível.';
-      grid.innerHTML = '<div class="empty" style="grid-column:1/-1"><i class="far fa-heart"></i><p>Os anúncios favoritados podem ter sido removidos.</p><p style="margin-top:12px"><a href="anuncios.html">Ver anúncios</a></p></div>';
-      return;
-    }
-    countEl.textContent = ads.length + (ads.length === 1 ? ' anúncio salvo' : ' anúncios salvos');
-    
-    try {
-      if (window.BloxzuhPhotos && BloxzuhPhotos.attachToAds) {
-        await BloxzuhPhotos.attachToAds(ads);
-      } else {
-        var uids = {};
-        ads.forEach(function(a){ var u=(a.raw&&a.raw.sellerUid)||a.sellerUid||''; if(u) uids[u]=1; });
-        var photos = {};
-        await Promise.all(Object.keys(uids).map(async function(uid){
-          try {
-            var pd=await window.bloxzuhPublicProfile(uid);
-            if(pd) {
-              var u = pd.photo || pd.photoURL || '';
-              if (u) photos[uid] = u;
-            }
-          } catch(e){}
-        }));
-        ads.forEach(function(a){ var u=(a.raw&&a.raw.sellerUid)||a.sellerUid||''; if(photos[u]) a.sellerPhoto=photos[u]; });
+    let version = 0;
+    async function renderSavedAds() {
+      const request = ++version;
+      const uid = getFavoriteAccount();
+      const current = () => request === version && uid === getFavoriteAccount();
+      grid.replaceChildren();
+      if (!favoriteSessionReady) return;
+      if (!uid) {
+        countEl.textContent = 'Entre na sua conta para ver seus favoritos.';
+        grid.innerHTML = '<div class="empty" style="grid-column:1/-1"><a href="/login?redirect=%2Ffavoritos">Entrar</a></div>';
+        return;
       }
-    } catch(e){ console.warn(e); }
-    grid.innerHTML = ads.map(function(a){ return (typeof favCard==='function'?favCard(a):createProductCard(a)); }).join('');
+      const ids = getFavIds();
+      if (!ids.length) {
+        countEl.textContent = 'Nenhum favorito ainda.';
+        grid.innerHTML = '<div class="empty" style="grid-column:1/-1"><i class="far fa-heart"></i><p>Toque no coração nos anúncios para salvar aqui.</p><p style="margin-top:12px"><a href="anuncios.html">Ver anúncios</a></p></div>';
+        return;
+      }
+      countEl.textContent = ids.length + (ids.length === 1 ? ' anúncio salvo' : ' anúncios salvos');
+      grid.innerHTML = '<p style="color:var(--muted)">Carregando anúncios…</p>';
+      const ads = [];
+      for (const id of ids) {
+        try {
+          if (typeof fsGetAdById === 'function') {
+            const ad = await fsGetAdById(id);
+            if (ad) ads.push(ad);
+          }
+        } catch (e) { console.warn(e); }
+        if (!current()) return;
+      }
+      if (!ads.length) {
+        countEl.textContent = 'Nenhum favorito disponível.';
+        grid.innerHTML = '<div class="empty" style="grid-column:1/-1"><i class="far fa-heart"></i><p>Os anúncios favoritados podem ter sido removidos.</p><p style="margin-top:12px"><a href="anuncios.html">Ver anúncios</a></p></div>';
+        return;
+      }
+      countEl.textContent = ads.length + (ads.length === 1 ? ' anúncio salvo' : ' anúncios salvos');
 
-    syncFavButtonsIn(grid);
+      try {
+        if (window.BloxzuhPhotos && BloxzuhPhotos.attachToAds) {
+          await BloxzuhPhotos.attachToAds(ads);
+        } else {
+          var uids = {};
+          ads.forEach(function(a){ var u=(a.raw&&a.raw.sellerUid)||a.sellerUid||''; if(u) uids[u]=1; });
+          var photos = {};
+          await Promise.all(Object.keys(uids).map(async function(uid){
+            try {
+              var pd=await window.bloxzuhPublicProfile(uid);
+              if(pd) {
+                var u = pd.photo || pd.photoURL || '';
+                if (u) photos[uid] = u;
+              }
+            } catch(e){}
+          }));
+          ads.forEach(function(a){ var u=(a.raw&&a.raw.sellerUid)||a.sellerUid||''; if(photos[u]) a.sellerPhoto=photos[u]; });
+        }
+      } catch(e){ console.warn(e); }
+      if (!current()) return;
+      grid.innerHTML = ads.map(function(a){ return (typeof favCard==='function'?favCard(a):createProductCard(a)); }).join('');
+
+      syncFavButtonsIn(grid);
+    }
+    window.addEventListener('zuhstore:favorites-change', renderSavedAds);
+    window.addEventListener('pagehide', function (event) {
+      if (!event.persisted) return;
+      version++;
+      countEl.textContent = 'Carregando…';
+      grid.replaceChildren();
+    });
+    renderSavedAds();
   })();
   </script>
   <script src="/js/cart.js?v=cabecalho-1"></script>
