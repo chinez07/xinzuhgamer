@@ -53,7 +53,7 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
   <link rel="preload" as="image" href="/assets/zuhstore-logo.png" fetchpriority="high">
   <link rel="icon" type="image/png" href="/assets/zuhstore-favicon.png">
   <link rel="stylesheet" href="css/brand.css">
-<style>[hidden]{display:none!important}.filters{flex-wrap:wrap}</style><link rel="stylesheet" href="/css/category-page.css?v=busca-global-1"><link rel="stylesheet" href="/css/storefront-spacing.css?v=feedback-1">
+<style>[hidden]{display:none!important}.filters{flex-wrap:wrap}</style><link rel="stylesheet" href="/css/category-page.css?v=comparacao-1"><link rel="stylesheet" href="/css/storefront-spacing.css?v=feedback-1">
   <link rel="stylesheet" href="/css/search-fields.css?v=1">
   <script defer src="/js/search-overlay.js?v=cabecalho-1"></script>
 <link rel="stylesheet" href="/css/site-header.css?v=2">
@@ -97,7 +97,11 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
           <option value="price_desc">Maior preço</option>
           <option value="sales">Mais vendidos</option>
         </select></label></div>
-        <div class="listing-result-heading"><h2 id="listingHeading">Ofertas disponíveis</h2><div class="meta" id="adsMeta" role="status" aria-live="polite">Carregando…</div></div>
+        <div class="listing-result-heading">
+          <div><h2 id="listingHeading">Ofertas disponíveis</h2><div class="meta" id="adsMeta" role="status" aria-live="polite">Carregando…</div></div>
+          <button type="button" class="listing-compare-open" id="openListingCompare" aria-haspopup="dialog" hidden>Comparar<span id="listingCompareCount"></span></button>
+        </div>
+        <p class="listing-compare-feedback" id="listingCompareFeedback" role="status"></p>
         <div id="activeListingFilters" class="active-listing-filters" aria-label="Filtros aplicados"></div>
         <div class="products-grid" id="adsList"></div>
         <p class="listing-scope" id="listingScope" hidden>Os filtros consideram os anúncios carregados nesta página.</p>
@@ -106,6 +110,13 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
     <section class="category-faq" aria-labelledby="categoryFaqTitle"><span class="category-eyebrow">ANTES DA PRÓXIMA CONQUISTA</span><h2 id="categoryFaqTitle">Perguntas frequentes</h2><details><summary>Como encontro o produto ou jogo que quero?</summary><p>Escolha o tipo de produto e use a busca para refinar as ofertas. No Roblox, você também pode selecionar um jogo específico. Ajuste o preço e a ordem dos resultados quando precisar.</p></details><details><summary>Como funciona a compra?</summary><p>Confira a descrição e as condições do anúncio antes de comprar. Após a confirmação do pagamento, acompanhe o pedido e combine a entrega pelo chat da compra.</p></details><details><summary>E se houver um problema na compra?</summary><p>Abra o pedido e use “Reportar problema”. Descreva o que aconteceu para que a administração possa analisar sua solicitação.</p></details><details><summary>Como faço para anunciar?</summary><p>Use o botão “Anunciar”, selecione a categoria correta e envie informações e imagens do produto. O anúncio passa por revisão antes de ser liberado para compra.</p><a href="/anunciar">Criar meu anúncio →</a></details></section>
   </main>
   <dialog id="listingFilterDialog" aria-labelledby="listingFilterTitle"><div class="filter-dialog-heading"><h2 id="listingFilterTitle">Refinar ofertas</h2><button type="button" id="closeListingFilters" aria-label="Fechar filtros">×</button></div><div id="mobileFilterSlot"></div><button type="button" id="applyListingFilters" class="filter-dialog-done">Ver resultados</button></dialog>
+  <dialog id="listingCompareDialog" aria-labelledby="listingCompareTitle">
+    <div class="filter-dialog-heading">
+      <h2 id="listingCompareTitle">Comparar ofertas</h2>
+      <button type="button" id="closeListingCompare" aria-label="Fechar comparação">×</button>
+    </div>
+    <div id="listingCompareResults" class="compare-offers" aria-live="polite"></div>
+  </dialog>
 
   <footer class="footer">
     <div class="container">© 2026 ZuhStore</div>
@@ -123,6 +134,7 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
   <script src="/js/experimental.js?v=logo-sem-flash-1"></script>
   <script src="/js/drag-scroll.js?v=1"></script>
   <script src="/js/category-page.js?v=arraste-compartilhado-1"></script>
+  <script src="/js/listing-compare.js?v=1"></script>
   <script>
   (function () {
     document.documentElement.setAttribute('data-mode', 'dark');
@@ -135,9 +147,10 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
     }
 
     function createProductCard(ad) {
-      var initial = (ad.seller || 'V').charAt(0).toUpperCase();
+      var initial = esc((ad.seller || 'V').charAt(0).toUpperCase());
       var price = (Number(ad.price) || 0).toFixed(2).replace('.', ',');
       var id = String(ad.id);
+      var href = '/anuncio?id=' + encodeURIComponent(id);
       var favOn = (typeof isFav === 'function') ? isFav(id) : false;
       var heart = favOn ? 'fas fa-heart' : 'far fa-heart';
       var favCls = favOn ? 'fav is-fav' : 'fav';
@@ -147,20 +160,21 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
         : '<i class="fas ' + esc(ad.icon || 'fa-gamepad') + '"></i>';
       var photo = ad.sellerPhoto || '';
       var avatar = photo
-        ? '<span class="avatar"><img src="' + esc(photo) + '" alt="" onerror="this.parentNode.textContent=\'' + initial + '\'"></span>'
+        ? '<span class="avatar"><img src="' + esc(photo) + '" alt="" onerror="this.remove()"></span>'
         : '<span class="avatar">' + initial + '</span>';
       return (
-        '<a href="anuncio.html?id=' + encodeURIComponent(id) + '" class="product-card">' +
-          '<div class="product-img">' + img +
-            '<button class="' + favCls + '" type="button" data-id="' + esc(id) + '" onclick="event.preventDefault();event.stopPropagation();if(typeof toggleFav===\'function\')toggleFav(this.getAttribute(\'data-id\'),this);">' +
+        '<article class="product-card">' +
+          '<div class="product-img"><a class="listing-card-photo" href="' + href + '" tabindex="-1" aria-hidden="true">' + img + '</a>' +
+            '<button class="' + favCls + '" type="button" aria-label="Salvar nos favoritos" data-id="' + esc(id) + '" onclick="if(typeof toggleFav===\'function\')toggleFav(this.getAttribute(\'data-id\'),this);">' +
               '<i class="' + heart + '"></i></button>' +
           '</div>' +
-          '<div class="product-body"><div class="product-caption">' + esc(ad.categoryLabel || ad.category || 'Produto digital') + (ad.productType ? ' · ' + esc(BloxzuhAdCatalog.productLabel(ad.category,ad.productType,(ad.raw||{}).section)) : '') + '</div>' +
+          '<a class="product-body listing-card-link" href="' + href + '"><div class="product-caption">' + esc(ad.categoryLabel || ad.category || 'Produto digital') + (ad.productType ? ' · ' + esc(BloxzuhAdCatalog.productLabel(ad.category,ad.productType,(ad.raw||{}).section)) : '') + '</div>' +
             '<h3>' + esc(ad.title || 'Anúncio') + '</h3>' +
             '<div class="product-price">R$ ' + price + '</div>' +
             '<div class="product-seller">' + avatar + '<span data-max-uid="' + esc(ad.sellerUid || '') + '" data-max-name>' + esc(ad.seller || 'Vendedor') + '</span></div>' +
-          '</div>' +
-        '</a>'
+          '</a>' +
+          '<button class="listing-compare-toggle" type="button" aria-pressed="false" data-compare-ad="' + esc(id) + '">Comparar oferta</button>' +
+        '</article>'
       );
     }
 
@@ -221,6 +235,7 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
       meta.textContent = list.length + (list.length === 1 ? ' anúncio nesta seleção' : ' anúncios nesta seleção');
       grid.innerHTML = list.map(createProductCard).join('');
       if (typeof syncFavButtonsIn === 'function') syncFavButtonsIn(document);
+      window.ZuhListingCompare?.sync();
     }
 
     async function loadAds() {

@@ -59,6 +59,13 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
     .hero h1 { font-size: 1.75rem; margin-bottom: 8px; }
     .hero p { color: var(--muted); font-size: 0.95rem; max-width: 420px; margin: 0 auto; line-height: 1.45; }
     .search-wrap { max-width: 420px; margin: 20px auto 28px; }
+    .category-discovery { margin: 0 0 20px; }
+    .category-discovery h2 { margin: 0 0 9px; font-size: 16px; }
+    .category-discovery-links { display: flex; flex-wrap: wrap; gap: 7px; }
+    .category-discovery-links a { display: inline-flex; align-items: center; gap: 7px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 9px; background: var(--card); }
+    .category-discovery-links a:hover { border-color: #54bfff; }
+    .category-discovery-links img { width: 24px; height: 24px; border-radius: 5px; object-fit: cover; }
+    .category-result-count { margin: 0 0 10px; color: var(--muted); font-size: 13px; }
     .grid {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
@@ -136,6 +143,11 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
       <span class="zuh-search-icon" aria-hidden="true"></span>
       <input type="search" id="catFilter" aria-label="Buscar categorias" placeholder="Buscar categorias" autocomplete="off">
     </div>
+    <section class="category-discovery" id="categoryDiscovery" aria-labelledby="categoryDiscoveryTitle" hidden>
+      <h2 id="categoryDiscoveryTitle">Explorar jogos</h2>
+      <div class="category-discovery-links" id="categoryDiscoveryLinks"></div>
+    </section>
+    <p class="category-result-count" id="categoryResultCount" role="status"></p>
     <div class="grid" id="catGrid"></div>
   </div>
 
@@ -159,6 +171,7 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
   function render(list) {
     var grid = document.getElementById('catGrid');
     if (!grid) return;
+    document.getElementById('categoryResultCount').textContent = list.length + (list.length === 1 ? ' categoria' : ' categorias');
     if (!list.length) {
       grid.innerHTML = '<div class="empty">Nenhuma categoria encontrada.</div>';
       return;
@@ -181,21 +194,39 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
 
   render(CATEGORIES);
 
-  document.getElementById('catFilter').addEventListener('input', function () {
-    var q = (this.value || '').trim().toLowerCase();
-    if (!q) {
-      render(CATEGORIES);
-      return;
+  const categorySearch = document.getElementById('catFilter');
+  const discovery = document.getElementById('categoryDiscovery');
+  const normalizeCategory = value => value.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'');
+  function showDiscovery(ids, ranked) {
+    const links = document.getElementById('categoryDiscoveryLinks');
+    links.replaceChildren();
+    for (const id of [...new Set(ids)].slice(0,5)) {
+      const category = CATEGORIES.find(item => item.id === id);
+      if (!category) continue;
+      const link = document.createElement('a');
+      link.href = '/anuncios?cat=' + encodeURIComponent(id);
+      const image = document.createElement('img');
+      image.src = category.img;
+      image.alt = '';
+      link.append(image,category.name);
+      links.append(link);
     }
-    var filtered = [];
-    for (var i = 0; i < CATEGORIES.length; i++) {
-      var c = CATEGORIES[i];
-      if (c.name.toLowerCase().indexOf(q) !== -1 || c.id.indexOf(q) !== -1) {
-        filtered.push(c);
-      }
-    }
-    render(filtered);
+    document.getElementById('categoryDiscoveryTitle').textContent = ranked ? 'Mais comprados nos últimos 7 dias' : 'Explorar jogos';
+    discovery.hidden = Boolean(categorySearch.value.trim()) || !links.children.length;
+  }
+  categorySearch.addEventListener('input', function () {
+    const query = normalizeCategory(this.value.trim());
+    discovery.hidden = Boolean(query);
+    render(CATEGORIES.filter(category => normalizeCategory(category.name).includes(query) || category.id.includes(query)));
   });
+  showDiscovery(['roblox','freefire','valorant','fortnite'],false);
+  fetch('https://bloxzuh-pix.hskkaj48.workers.dev/market/home-trends',{signal:AbortSignal.timeout(8000)})
+    .then(response => response.ok ? response.json() : null)
+    .then(data => {
+      if (data?.windowDays !== 7 || !Array.isArray(data.categories)) return;
+      const ids = data.categories.filter(id => CATEGORIES.some(category => category.id === id));
+      if (ids.length) showDiscovery(ids,true);
+    }).catch(() => {});
   </script>
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
