@@ -99,6 +99,19 @@ export function firestoreService(env, fetcher = fetch) {
     async recentWithdrawals(pageSize,cursor) {
       return this.recentCollection('secureWithdrawals',pageSize,cursor);
     },
+    async vipMediationPage(pageSize,cursor) {
+      const query={from:[{collectionId:'supportTickets'}],limit:pageSize+1,
+        where:{fieldFilter:{field:{fieldPath:'vipQueueAtMs'},op:'GREATER_THAN',value:firestoreValue(0)}},
+        orderBy:[{field:{fieldPath:'vipQueueAtMs'},direction:'ASCENDING'},{field:{fieldPath:'__name__'},direction:'ASCENDING'}]};
+      if(cursor) {
+        const [time,id]=cursor.split(':');
+        query.startAt={values:[firestoreValue(Number(time)),{referenceValue:root+'/supportTickets/'+id}],before:false};
+      }
+      const rows=await call(':runQuery',{method:'POST',body:{structuredQuery:query}});
+      const results=rows.filter(row=>row.document).map(({document:doc})=>({path:doc.name.split('/documents/')[1],data:firestoreDecode({mapValue:{fields:doc.fields}})}));
+      const documents=results.slice(0,pageSize),last=documents.at(-1);
+      return {documents,nextPageToken:results.length>pageSize?last.data.vipQueueAtMs+':'+last.path.split('/').at(-1):''};
+    },
     async marketPaidOrders(start,end,limit) {
       const fields=['code','adTitle','paidAtMs','total','feePercent','sellerNet','status','secureVersion','paymentVerified','sellerWalletApplied'];
       const dateFilter=(op,value)=>({fieldFilter:{field:{fieldPath:'paidAtMs'},op,value:firestoreValue(value)}});

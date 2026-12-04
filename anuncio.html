@@ -331,6 +331,7 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
 
       const chars = [
         ['Tipo do Anúncio', BloxzuhAdCatalog.productLabel(ad.category,ad.productType||raw.productType||'Conta',raw.section)],
+        ...(Object.hasOwn({1:1,24:1,72:1},raw.deliveryHours)?[['Prazo de entrega',{1:'Até 1 hora',24:'Até 24 horas',72:'Até 3 dias'}[raw.deliveryHours]+' após a confirmação do pagamento']]:[]),
         ['Procedência', [raw.origin, raw.accountInfo].filter(Boolean).join(' > ') || '—'],
         ['Categoria', [ad.categoryLabel, raw.section].filter(Boolean).join(' > ') || ad.category],
         ['Modelo', modelLabel],

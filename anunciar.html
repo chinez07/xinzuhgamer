@@ -311,6 +311,13 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
           <div class="warn">Não coloque WhatsApp, Discord ou contatos pessoais na descrição — o anúncio pode ser reprovado.</div>
           <label>Descreva o anúncio</label>
           <textarea id="desc" placeholder="Descrição obrigatória — detalhes do produto, entrega, o que está incluso…"></textarea>
+          <label for="deliveryHours">Prazo de entrega após a confirmação do pagamento</label>
+          <select id="deliveryHours" required>
+            <option value="">Selecione o prazo de entrega</option>
+            <option value="1">Até 1 hora</option>
+            <option value="24">Até 24 horas</option>
+            <option value="72">Até 3 dias</option>
+          </select>
           <button type="button" class="btn btn-primary" data-next-acc="faq">Continuar</button>
         </div>
       </div>
@@ -442,7 +449,7 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
   <script src="/js/firebase-config.js?v=1"></script><script src="/js/firebase-auth.js?v=busca-global-1"></script>
   <script src="js/max-client.js?v=crown-shine-1"></script>
-  <script src="js/content-policy.js?v=moderation-queue-3"></script><script src="js/ad-catalog.js?v=jogos-roblox-2"></script><script src="js/ad-moderation.js?v=moderation-queue-3"></script><script src="js/firestore-db.js?v=verificacao-anuncio-1"></script>
+  <script src="js/content-policy.js?v=moderation-queue-3"></script><script src="js/ad-catalog.js?v=jogos-roblox-2"></script><script src="js/ad-moderation.js?v=moderation-queue-3"></script><script src="js/firestore-db.js?v=entrega-vip-1"></script>
   <script src="js/photos.js?v=graphite-2"></script>
   <script src="js/cover-worker-patch.js?v=images-hq-1"></script>
   <script src="js/store-theme.js?v=ad-panels-1"></script>
@@ -586,6 +593,7 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
         var d = (document.getElementById('desc') && document.getElementById('desc').value || '').trim();
         if (!d) { showMsg('A descrição do anúncio é obrigatória.', 'err'); document.getElementById('desc').focus(); return false; }
         if (d.length < 10) { showMsg('Escreva uma descrição um pouco mais completa (mín. 10 caracteres).', 'err'); document.getElementById('desc').focus(); return false; }
+        if (!document.getElementById('deliveryHours').value) {showMsg('Selecione o prazo de entrega.', 'err'); document.getElementById('deliveryHours').focus(); return false;}
         return true;
       }
       return true;
@@ -897,6 +905,8 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
       if (!validateAcc('faq')) {goStep(2); openAcc('faq'); return;}
       var descVal = (document.getElementById('desc') && document.getElementById('desc').value || '').trim();
       if (!descVal) { showMsg('A descrição do anúncio é obrigatória.', 'err'); try { openAcc('desc'); } catch(e){} return; }
+      var deliveryHours = Number(document.getElementById('deliveryHours').value);
+      if (![1,24,72].includes(deliveryHours)) {openAcc('desc'); showMsg('Selecione o prazo de entrega.', 'err'); return;}
       if (!document.getElementById('terms').checked) { showMsg('Aceite os Termos de uso.', 'err'); return; }
       const btn = document.getElementById('btnPublish');
       btn.disabled = true;
@@ -970,6 +980,7 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
             price: parseFloat(document.getElementById('price').value),
             stock: stockVal,
             desc: document.getElementById('desc') ? document.getElementById('desc').value.trim() : '',
+            deliveryHours: deliveryHours,
             faq: BloxzuhAdFAQ.complete(state.faq),
             visibility: state.visibility || 'prata',
             plan: 'none',
@@ -1016,6 +1027,7 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
           price: parseFloat(document.getElementById('price').value),
           stock: parseInt(document.getElementById('stock').value, 10) || 1,
           desc: document.getElementById('desc').value.trim(),
+          deliveryHours: deliveryHours,
           faq: BloxzuhAdFAQ.complete(state.faq),
           visibility: state.visibility,
           plan: 'none',
@@ -1055,6 +1067,7 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
       document.getElementById('price').value = d.price != null ? d.price : '';
       document.getElementById('stock').value = d.stock != null ? d.stock : 1;
       if (document.getElementById('desc')) document.getElementById('desc').value = d.desc || '';
+      document.getElementById('deliveryHours').value = d.deliveryHours || '';
 
       // Modelo
       state.model = String(d.model || 'normal').toLowerCase();

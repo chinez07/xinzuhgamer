@@ -11,6 +11,19 @@
     return !!order && (end === null || now < end);
   }
 
-  root.ZuhStoreReportPolicy = {deadline,canReport};
+  function deliveryHours(value) {
+    return [1, 24, 72].includes(value) ? value : null;
+  }
+
+  function priorityFeeCents(subtotalCents) {
+    return Math.min(490, Math.max(1, Math.round(subtotalCents * 199 / 10000)));
+  }
+
+  function deliveryLate(order, now = Date.now()) {
+    return order?.paymentVerified === true && ['pago','em_entrega'].includes(order.status) &&
+      Number.isSafeInteger(order.deliveryDueAtMs) && order.deliveryDueAtMs > 0 && now >= order.deliveryDueAtMs;
+  }
+
+  root.ZuhStoreReportPolicy = {deadline,canReport,deliveryHours,priorityFeeCents,deliveryLate};
   if (typeof module === 'object' && module.exports) module.exports = root.ZuhStoreReportPolicy;
 })(globalThis);

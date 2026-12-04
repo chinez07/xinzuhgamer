@@ -49,7 +49,8 @@
         let data;
         // Páginas com casos de outras pessoas podem estar vazias para esta conta.
         for (let attempt=0;attempt<4;attempt++) {
-          data = await api(path + (cursor ? '?page=' + encodeURIComponent(cursor) : ''));
+          const endpoint=typeof path==='function'?path():path;
+          data = await api(endpoint + (cursor ? (endpoint.includes('?')?'&':'?')+'page='+encodeURIComponent(cursor) : ''));
           if (!current()) return;
           cursor = data.nextPageToken;
           if (path==='roles'||data[field].length||!cursor) break;
@@ -622,7 +623,8 @@
   el('staffRefreshIdentity').onclick = () => loadIdentityQueue();
   el('staffMoreIdentity').onclick = () => loadIdentityQueue(true);
 
-  const loadChatReports = bindPage('chat-reports','staffChatReports','staffMoreChatReports','reports', report => {
+  let chatQueue='vip';
+  const loadChatReports = bindPage(()=> 'chat-reports?queue='+chatQueue,'staffChatReports','staffMoreChatReports','reports', report => {
     const card = node('article','');
     const open = node('button','Abrir conversa');
     open.className = 'action';
@@ -803,10 +805,27 @@
         open.disabled = false;
       }
     };
-    card.append(node('h3','Pedido ' + report.orderId),reviewState,node('p',report.reason),open,thread,result);
+    card.append(node('h3','Pedido ' + report.orderId));
+    if(report.vipPriority)card.append(node('strong',report.firstResponseAtMs?'VIP · Primeira resposta enviada':'VIP · Aguardando primeira resposta'));
+    if(report.vipPriority&&!report.firstResponseAtMs&&report.vipResponseTargetAtMs){
+      const target=new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Fortaleza'}).format(report.vipResponseTargetAtMs);
+      card.append(node('p',(report.vipResponseTargetAtMs<Date.now()?'Meta interna vencida em ':'Meta interna de resposta até ')+target));
+    }
+    if(report.deliveryDelay)card.append(node('p','Prazo de entrega vencido'));
+    card.append(reviewState,node('p',report.reason),open,thread,result);
     return card;
   },'Nenhuma denúncia aberta.');
   el('staffRefreshChatReports').onclick = loadChatReports;
+  el('staffChatQueue').onclick=event=>{
+    const button=event.target.closest('button[data-queue]');
+    if(!button||button.dataset.queue===chatQueue)return;
+    chatQueue=button.dataset.queue;
+    el('staffChatQueue').querySelectorAll('button').forEach(control=>{
+      if(control===button)control.setAttribute('aria-current','true');
+      else control.removeAttribute('aria-current');
+    });
+    loadChatReports();
+  };
 
   const areas = [...document.querySelectorAll('[data-staff-area]')];
   const loadArea = {roles:loadMembers,ownerPanel:window.ZuhStoreOwnerPanel.open,support:loadTickets,moderation:loadAds,identity:loadIdentityQueue,chatReview:loadChatReports};

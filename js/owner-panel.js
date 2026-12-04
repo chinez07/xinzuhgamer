@@ -125,7 +125,7 @@
           link.href='/pedido?id='+encodeURIComponent(entry.code);
           header.append(title,link,node('small',date.format(entry.paidAtMs)));
           const breakdown=node('dl','','owner-finance-breakdown');
-          const columns=[['Pago pelo comprador',entry.totalCents],['Comissão original',entry.commissionCents],['Tarifa Mercado Pago',entry.processorFeeCents],['Líquido',entry.netCents]];
+          const columns=[['Pago pelo comprador',entry.totalCents],['Comissão original',entry.commissionCents],['Adicional VIP',entry.priorityFeeCents],['Tarifa Mercado Pago',entry.processorFeeCents],['Líquido',entry.netCents]];
           if(entry.refundedCents||entry.status!=='paid')columns.push(['Estornado',entry.refundedCents]);
           for(const [label,value] of columns) {
             const item=node('div'); item.append(node('dt',label),node('dd',financeMoney(value))); breakdown.append(item);

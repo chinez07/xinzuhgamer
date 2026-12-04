@@ -84,6 +84,7 @@ async function fsCreateAd(data) {
     price: Number(data.price),
     stock: Number(data.stock) || 1,
     desc: data.desc || '',
+    ...(data.deliveryHours?{deliveryHours:data.deliveryHours}:{}),
     faq: data.faq || [],
     visibility: data.visibility || 'prata',
     plan: data.plan || 'none',
@@ -452,7 +453,8 @@ function orderCode() {
 
 async function fsCreateOrder(ad, extra) {
   requireUser(); extra = extra || {};
-  return bloxzuhMarketApi('/market/orders', {adId:ad.id,quantity:extra.quantity || 1,itemIndex:extra.itemIndex == null ? window.__selectedItemIndex : extra.itemIndex});
+  return bloxzuhMarketApi('/market/orders', {adId:ad.id,quantity:extra.quantity || 1,itemIndex:extra.itemIndex == null ? window.__selectedItemIndex : extra.itemIndex,
+    vipPlan:extra.vipPlan,expectedTotal:extra.expectedTotal,expectedDeliveryHours:extra.expectedDeliveryHours});
 }
 
 async function fsGetMyPurchases() {

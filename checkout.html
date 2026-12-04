@@ -23,7 +23,8 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
     .row{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);font-size:0.9rem}
     .row:last-child{border-bottom:none}
     .thumb{width:100%;border-radius:10px;margin:12px 0;max-height:160px;object-fit:cover;background:#2a3040}
-    .vip{border:1px solid var(--border);border-radius:12px;padding:14px;margin:10px 0;cursor:pointer}
+    .vip{display:flex;align-items:center;gap:12px;border:1px solid var(--border);border-radius:12px;padding:14px;margin:10px 0;cursor:pointer}
+    .vip input[type=radio]{width:auto;flex:none;accent-color:var(--p);margin:0}
     .vip.sel{border-color:var(--p);background:rgba(132, 81, 11,.12)}
     .vip h3{font-size:1rem;margin-bottom:8px}
     .vip ul{margin:0;padding-left:18px;color:var(--muted);font-size:0.85rem;line-height:1.5}
@@ -79,7 +80,7 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
   <script src="/js/firebase-config.js?v=1"></script><script src="/js/firebase-auth.js?v=busca-global-1"></script>
   <script src="js/max-client.js?v=crown-shine-1"></script>
-  <script src="js/content-policy.js?v=moderation-queue-3"></script><script src="js/ad-catalog.js?v=moderation-queue-3"></script><script src="js/ad-moderation.js?v=moderation-queue-3"></script><script src="js/firestore-db.js?v=privacy-chat-1"></script>
+  <script src="js/content-policy.js?v=moderation-queue-3"></script><script src="js/ad-catalog.js?v=moderation-queue-3"></script><script src="js/ad-moderation.js?v=moderation-queue-3"></script><script src="js/firestore-db.js?v=entrega-vip-1"></script><script src="/js/order-report-policy.js?v=entrega-vip-1"></script>
   <script src="js/photos.js?v=graphite-2"></script>
   <script src="/js/cart.js?v=cabecalho-1"></script>
 <script>
@@ -127,14 +128,11 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
   }
 
 
-  function vipFee(total){
-    if(vip==='basico') return total*0.0299;
-    if(vip==='premium') return total*0.0499;
-    return 0;
-  }
+  function subtotalCents(){return Math.round(Number(ad.price)*100)*cartQuantity;}
+  function vipFeeCents(){return ZuhStoreReportPolicy.priorityFeeCents(subtotalCents());}
+  function deliveryHours(){return ZuhStoreReportPolicy.deliveryHours(ad.raw?.deliveryHours);}
   function finalTotal(){
-    var t=(Number(ad&&ad.price)||0)*cartQuantity;
-    return t + vipFee(t);
+    return (subtotalCents()+(vip==='priority'?vipFeeCents():0))/100;
   }
 
   function render(){
@@ -150,15 +148,19 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
           '<div class="row"><span>Produto</span><span>'+esc(ad.title)+'</span></div>'+(window.__selectedItemName ? ('<div class="row"><span>Item</span><strong>'+esc(window.__selectedItemName)+'</strong></div>') : '')+
           '<div class="row"><span>Vendedor</span><span>'+esc(ad.seller)+'</span></div>'+
           '<div class="row"><span>Categoria</span><span>'+esc(ad.categoryLabel||ad.category)+'</span></div>'+
-          '<div class="row"><span>Subtotal</span><span class="price">'+money(Number(ad.price)*cartQuantity)+'</span></div>'+
+          '<div class="row"><span>Prazo de entrega</span><span>'+({1:'Até 1 hora',24:'Até 24 horas',72:'Até 3 dias'}[deliveryHours()]||'Consulte o anúncio')+'</span></div>'+
+          '<div class="row"><span>Subtotal</span><span class="price">'+money(subtotalCents()/100)+'</span></div>'+
           '<div class="row"><span>Taxa de serviço</span><span>'+money(0)+'</span></div>'+
+          (vip==='priority'?'<div class="row"><span>Atendimento VIP</span><span>'+money(vipFeeCents()/100)+'</span></div>':'')+
+          '<div class="row"><strong>Total</strong><strong class="price">'+money(finalTotal())+'</strong></div>'+
           img+
           '<div class="muted">'+cartQuantity+' × '+money(ad.price)+'</div>'+
         '</div>'+
         '<div class="box">'+
-          '<h1>Plano adicional (opcional)</h1>'+
-          '<p class="muted" style="margin-bottom:10px">Planos adicionais ainda não estão disponíveis. Sua compra segue sem taxa de plano adicional.</p>'+
-          '<div class="vip'+(vip==='none'?' sel':'')+'" data-vip="none"><h3>Sem plano adicional</h3><ul><li>Fluxo padrão da ZuhStore</li></ul></div>'+
+          '<h1 id="checkoutVipTitle">Atendimento do pedido</h1>'+
+          '<div role="radiogroup" aria-labelledby="checkoutVipTitle">'+
+          '<label class="vip'+(vip==='none'?' sel':'')+'"><input type="radio" name="checkoutVip" value="none"'+(vip==='none'?' checked':'')+(order?' disabled':'')+'><span><strong>Atendimento padrão</strong><br><small>Incluído na compra</small></span></label>'+
+          '<label class="vip'+(vip==='priority'?' sel':'')+'"><input type="radio" name="checkoutVip" value="priority"'+(vip==='priority'?' checked':'')+(order?' disabled':'')+'><span><strong>Atendimento VIP · +'+money(vipFeeCents()/100)+'</strong><br><small>Prioridade na primeira resposta da mediação deste pedido.</small></span></label></div>'+
           '<button type="button" class="btn" id="btnToPay">Continuar · '+money(finalTotal())+'</button>'+
         '</div>'+
       '</div>'+
@@ -183,8 +185,8 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
         '</div>'+
       '</div>';
 
-    document.querySelectorAll('[data-vip]').forEach(function(el){
-      el.onclick=function(){ vip=el.getAttribute('data-vip'); render(); document.getElementById('step1').classList.add('on'); document.getElementById('step2').classList.remove('on'); };
+    document.querySelectorAll('[name=checkoutVip]').forEach(function(el){
+      el.onchange=function(){ vip=el.value; render(); document.querySelector('[name=checkoutVip]:checked').focus(); };
     });
     document.getElementById('btnToPay').onclick=function(){
       document.getElementById('step1').classList.remove('on');
@@ -205,7 +207,8 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
       var btn=document.getElementById('btnPix');
       btn.disabled=true; btn.textContent='Criando pedido…';
       try{
-        order = await createOrderLocal(ad, { quantity:cartQuantity, itemIndex: window.__selectedItemIndex, itemName: window.__selectedItemName });
+        if(!order)order = await createOrderLocal(ad, {quantity:cartQuantity,itemIndex:window.__selectedItemIndex,
+          vipPlan:vip,expectedTotal:finalTotal(),expectedDeliveryHours:deliveryHours()});
         await setPaymentLocal(order.id, {
           method:'pix',
           payerName:name,

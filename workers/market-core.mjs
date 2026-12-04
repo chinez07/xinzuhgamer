@@ -10,6 +10,7 @@ import {staffWithdrawals} from './staff-withdrawals.mjs';
 import {staffDecisionEvent} from './staff-case-queue.mjs';
 import '../js/order-report-policy.js';
 const MARKET_RELEASE = 10*86400000;
+const marketOrderFields=['code','adId','buyerUid','sellerUid','total','price','quantity','feePercent','itemIndex','subtotal','vipPlan','priorityFeeCents','deliveryHours'];
 function marketAccountNotice(ad) {
   const accountDeclared=ad?.productType==='Conta';
   return {accountDeclared,creatorDeclared:accountDeclared&&ad.origin==='Criador da Conta',
@@ -24,7 +25,11 @@ async function marketSecure(db,order) {
   if(order?.secureVersion!==1) marketError('Este pedido antigo precisa de conferência administrativa.',409);
   const proof=await db.get('marketOrderProofs/'+marketId(order.code));
   if(!proof.data) marketError('Este pedido não tem registro financeiro comprovado.',409);
-  for(const field of ['code','adId','buyerUid','sellerUid','total','price','quantity','feePercent','itemIndex']) if(proof.data[field]!==order[field]) marketError('Pedido divergente do registro financeiro.',409);
+  for(const field of marketOrderFields) {
+    // O checkout anterior gravava o plano padrão apenas no pedido.
+    if(field==='vipPlan'&&proof.data.vipPlan===undefined&&order.vipPlan==='none')continue;
+    if(proof.data[field]!==order[field])marketError('Pedido divergente do registro financeiro.',409);
+  }
   if(!!order.paymentVerified!==!!proof.data.paymentVerified) marketError('Pagamento divergente do registro financeiro.',409);
   return proof;
 }
@@ -45,7 +50,16 @@ export function marketQuote(ad, input, user) {
   if(cents*quantity>10000000) marketError('Pedido acima do limite.');
   const fees={prata:9.99,ouro:11.99,diamante:12.99};
   const feePercent=fees[String(ad.visibility||'prata').toLowerCase()] || fees.prata;
-  return {price:cents/100,quantity,total:cents*quantity/100,feePercent,itemIndex:index,itemName:item ? String(item.name||item.title||'Item').slice(0,120) : ''};
+  const subtotalCents=cents*quantity,vipPlan=input.vipPlan??'none';
+  if(!['none','priority'].includes(vipPlan))marketError('Plano adicional inválido.');
+  const policy=globalThis.ZuhStoreReportPolicy;
+  const priorityFeeCents=vipPlan==='priority'?policy.priorityFeeCents(subtotalCents):0;
+  const totalCents=subtotalCents+priorityFeeCents;
+  if(totalCents>10000000)marketError('Pedido acima do limite.');
+  if(input.expectedTotal!=null&&reportedCents(input.expectedTotal)!==totalCents)marketError('O preço mudou. Atualize o checkout e confira o total.',409);
+  const deliveryHours=policy.deliveryHours(ad.deliveryHours);
+  if(input.expectedDeliveryHours!==undefined&&input.expectedDeliveryHours!==deliveryHours)marketError('O prazo de entrega mudou. Atualize o checkout para conferir.',409);
+  return {price:cents/100,quantity,subtotal:subtotalCents/100,total:totalCents/100,feePercent,vipPlan,priorityFeeCents,deliveryHours,itemIndex:index,itemName:item ? String(item.name||item.title||'Item').slice(0,120) : ''};
 }
 async function marketAtomic(db, work) {
   for(let attempt=0;attempt<5;attempt++) {try {return await work();} catch(error) {if(!error.conflict||attempt===4) throw error;}}
@@ -137,14 +151,15 @@ function marketFinanceDate(value) {
 }
 function marketFinanceRow(order,proof) {
   const totalCents=marketCents(proof.total);
-  const commissionCents=totalCents-reportedCents(order.sellerNet);
+  const priorityFeeCents=proof.priorityFeeCents??0;
+  const commissionCents=totalCents-priorityFeeCents-reportedCents(order.sellerNet);
   const finance=proof.financePayment;
   const refundRecorded=order.status==='reembolsado'||finance?.refundedCents>0;
   const refundedCents=refundRecorded?(finance?.refundedCents??null):0;
   const needsReview=refundRecorded&&refundedCents!==totalCents;
-  const grossCents=needsReview?null:refundRecorded?0:commissionCents;
+  const grossCents=needsReview?null:refundRecorded?0:commissionCents+priorityFeeCents;
   const processorFeeCents=refundRecorded&&!finance?.refundedCents?null:(finance?.processorFeeCents??null);
-  return {code:order.code,title:order.adTitle,paidAtMs:order.paidAtMs,totalCents,commissionCents,refundedCents,grossCents,processorFeeCents,
+  return {code:order.code,title:order.adTitle,paidAtMs:order.paidAtMs,totalCents,commissionCents,priorityFeeCents,refundedCents,grossCents,processorFeeCents,
     netCents:grossCents===null||processorFeeCents===null?null:grossCents-processorFeeCents,
     status:refundRecorded?(needsReview?'review':'refunded'):'paid'};
 }
@@ -156,7 +171,7 @@ export async function marketFinanceReport(db,params) {
   const eligible=orders.filter(order=>order.secureVersion===1&&order.sellerWalletApplied===true&&reportedCents(order.sellerNet)!==null);
   const paths=eligible.map(order=>'marketOrderProofs/'+marketId(order.code));
   const references=[];
-  for(let index=0;index<paths.length;index+=100) references.push(...await db.getMany(paths.slice(index,index+100),['total','paymentVerified','financePayment']));
+  for(let index=0;index<paths.length;index+=100) references.push(...await db.getMany(paths.slice(index,index+100),['total','paymentVerified','financePayment','priorityFeeCents']));
   const proofs=new Map(references.map(record=>[record.path,record.data]));
   const rows=eligible.flatMap(order=>{
     const proof=proofs.get('marketOrderProofs/'+order.code);
@@ -210,7 +225,7 @@ export async function marketSettle(db,payment,orderId) {
     const wallet=await db.get('financialWallets/'+marketId(order.sellerUid));
     const state=marketWalletState(wallet.data);
     if(state.items.length>=400) marketError('Carteira exige consolidação administrativa.',409);
-    const cents=Math.round(marketCents(order.total)*(1-order.feePercent/100));
+    const cents=Math.round(marketCents(order.subtotal??order.total)*(1-order.feePercent/100));
     state.items.push({orderId:order.code,code:order.code,cents,releaseAtMs:paidAt+MARKET_RELEASE,released:false,deliveryConfirmed:false});
     const adDoc=await db.get('ads/'+marketId(order.adId)),ad=adDoc.data;
     const changes=[{doc:wallet,patch:marketWalletPatch(state)}];
@@ -229,6 +244,7 @@ export async function marketSettle(db,payment,orderId) {
     if(stockIssue) changes[0].patch={...changes[0].patch,securityHold:true,securityHoldReason:'Estoque em conferência: '+order.code};
     const accountNotice=typeof order.accountDeclared==='boolean'?{}:marketAccountNotice(ad);
     changes.push({doc,patch:{status:'pago',paymentVerified:true,paidAtMs:paidAt,releaseEarliestAtMs:paidAt+MARKET_RELEASE,
+      ...(order.deliveryHours?{deliveryDueAtMs:paidAt+order.deliveryHours*3600000}:{}),
       ...accountNotice,stockApplied:true,stockNeedsReview:stockIssue,sellerWalletApplied:true,sellerNet:cents/100,updatedAtMs:Date.now()}});
     changes.push({doc:proof,patch:{paymentVerified:true,financePayment}});
     changes.push(marketNotification(order.sellerUid,order,'Pagamento confirmado',order.adTitle));
@@ -366,7 +382,7 @@ async function marketCreate(db,user,input) {
   payload.discoveryCategory=trendCategory(ad);
   Object.assign(payload,marketAccountNotice(ad));
   const proof={path:'marketOrderProofs/'+code,version:null};
-  const immutable=Object.fromEntries(['code','adId','buyerUid','sellerUid','total','price','quantity','feePercent','itemIndex'].map(field=>[field,payload[field]]));
+  const immutable=Object.fromEntries(marketOrderFields.map(field=>[field,payload[field]]));
   await db.commit([{doc:order,patch:payload},{doc:proof,patch:{...immutable,paymentVerified:false}},marketNotification(ad.sellerUid,payload,'Novo pedido',payload.adTitle)]); return {id:code,...payload};
 }
 export async function marketMessage(db,user,input,read=false) {
@@ -530,9 +546,9 @@ export async function marketHandle(request,env,dependencies={}) {
       const doc=await db.get('orders/'+marketId(body.orderId)); marketParty(doc.data,user); await marketSecure(db,doc.data);
       if(doc.data.buyerUid!==user.uid||doc.data.status!=='aguardando_pagamento'||doc.data.mpPaymentId) marketError('Não é possível alterar os dados deste pagamento.',409);
       // Planos adicionais sem serviço configurado não são cobrados.
-      if(body.vipPlan&&body.vipPlan!=='none') marketError('Planos adicionais ainda não estão disponíveis. Selecione sem plano.');
+      if(body.vipPlan&&body.vipPlan!==(doc.data.vipPlan||'none')) marketError('O plano selecionado não corresponde ao pedido.',409);
       const cpf=String(body.payerCpf||'').replace(/\D/g,''); if(!maxValidCPF(cpf)) marketError('CPF inválido.');
-      await db.commit([{doc,patch:{paymentMethod:'pix',payerName:String(body.payerName||user.name).slice(0,120),payerCpf:cpf,vipPlan:'none',updatedAtMs:Date.now()}}]);
+      await db.commit([{doc,patch:{paymentMethod:'pix',payerName:String(body.payerName||user.name).slice(0,120),payerCpf:cpf,updatedAtMs:Date.now()}}]);
       return reply({ok:true});
     }
     if(path==='/create-pix') return reply(await marketCreatePix(db,env,user,body,request,fetcher));
@@ -570,6 +586,21 @@ export async function marketDeliveryWallet(db,data,now=Date.now()) {
   }
   return marketWalletState({...wallet,securePendingItems:items},now);
 }
+export function marketVipResponseTarget(openedAt) {
+  const hour=3600000,day=24*hour,timezoneOffset=3*hour;
+  let local=openedAt-timezoneOffset,remaining=4*hour;
+  while(remaining>0){
+    const midnight=Math.floor(local/day)*day;
+    const weekday=new Date(midnight).getUTCDay();
+    if(weekday>0&&weekday<6){
+      const start=Math.max(local,midnight+9*hour),end=midnight+18*hour;
+      const available=Math.max(0,end-start);
+      if(available>=remaining)return start+remaining+timezoneOffset;
+      remaining-=available;
+    }
+    local=midnight+day;
+  }
+}
 export async function marketHelp(db,user,input) {
   const reason=String(input.reason||'').trim();if(reason.length<10||reason.length>2000)marketError('Descreva o problema com 10 a 2000 caracteres.');
   return marketAtomic(db,async()=>{
@@ -577,10 +608,13 @@ export async function marketHelp(db,user,input) {
     if(input.orderId){orderDoc=await db.get('orders/'+marketId(input.orderId));order=orderDoc.data;marketParty(order,user);
       if(order.supportOpenId)return {ok:true,id:order.supportOpenId,existing:true};
       if(!globalThis.ZuhStoreReportPolicy.canReport(order))marketError('O prazo de 30 dias para reportar um problema deste pedido terminou.',409);
+      if(input.kind==='delivery_delay'&&(user.uid!==order.buyerUid||!globalThis.ZuhStoreReportPolicy.deliveryLate(order)))marketError('O prazo para pedir mediação por atraso ainda não foi atingido.',409);
       if(order.secureVersion===1){await marketSecure(db,order);if(order.paymentVerified)wallet=await db.get('financialWallets/'+marketId(order.sellerUid));}
     }
     const id='TK'+crypto.randomUUID().replace(/-/g,''),ticket=await db.get('supportTickets/'+id),now=Date.now();
-    const changes=[{doc:ticket,patch:{userId:user.uid,userName:user.name,orderId:orderDoc?.path.split('/').at(-1)||'',sellerUid:order?.sellerUid||'',buyerUid:order?.buyerUid||'',reason,status:'aberto',createdAtMs:now,...(order&&input.chatReviewNotice===1?{chatReviewNotice:1}:{})}}];
+    const changes=[{doc:ticket,patch:{userId:user.uid,userName:user.name,orderId:orderDoc?.path.split('/').at(-1)||'',sellerUid:order?.sellerUid||'',buyerUid:order?.buyerUid||'',reason,status:'aberto',createdAtMs:now,...(order&&input.chatReviewNotice===1?{chatReviewNotice:1}:{}),
+      ...(order?.paymentVerified===true&&order?.vipPlan==='priority'&&order?.secureVersion===1?{vipPriority:true,vipQueueAtMs:now,vipResponseTargetAtMs:marketVipResponseTarget(now)}:{}),
+      ...(order&&input.kind==='delivery_delay'?{kind:'delivery_delay'}:{})}}];
     if(orderDoc){
       const actor=user.uid===order.buyerUid?'pelo comprador':'pelo vendedor';
       const eventId='SOpen'+id;
@@ -609,7 +643,7 @@ export async function marketResolveHelp(db,user,input) {
   return marketAtomic(db,async()=>{
     const ticket=await db.get('supportTickets/'+marketId(input.ticketId));if(!ticket.data)marketError('Solicitação não encontrada.',404);if(ticket.data.status==='resolvido')return {ok:true};
     const resolvedAtMs=Date.now();
-    const changes=[{doc:ticket,patch:{status:'resolvido',resolution,resolvedAtMs,resolvedBy:user.uid}},
+    const changes=[{doc:ticket,patch:{status:'resolvido',resolution,resolvedAtMs,resolvedBy:user.uid,...(ticket.data.vipPriority?{vipQueueAtMs:0}:{})}},
       staffDecisionEvent(user,'support',input.ticketId,'finished',resolvedAtMs)];
     if(ticket.data.orderId){const order=await db.get('orders/'+marketId(ticket.data.orderId));
       if(order.data?.supportOpenId===input.ticketId){

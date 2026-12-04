@@ -139,8 +139,10 @@ async function assignedTicketPage(db,request,user,role) {
   const params=new URL(request.url).searchParams;
   const cursor=params.get('page')||'';
   if(cursor.length>1000)staffError('Página inválida.',400);
-  const page=await db.list('supportTickets',40,cursor);
-  const candidates=page.documents.filter(({data})=>role==='chatReview'?chatReviewAllowed(data,user,true):
+  const vip=role==='chatReview'&&params.get('queue')==='vip';
+  if(vip&&cursor&&!/^\d{1,15}:TK[A-Za-z0-9_-]{1,126}$/.test(cursor))staffError('Página inválida.',400);
+  const page=vip?await db.vipMediationPage(40,cursor):await db.list('supportTickets',40,cursor);
+  const candidates=page.documents.filter(({data})=>role==='chatReview'?chatReviewAllowed(data,user,true)&&(data.vipPriority===true)===vip:
     ['aberto','encerrado','cancelado'].includes(data.status));
   const assigned=await distributeStaffCases(db,role,candidates.map(({path,data})=>ticketQueueRow(path,data,role)),staffOwnerUid);
   const rows=assigned.filter(item=>(item.assignment?.forwardedAtMs?staffOwnerUid:item.assignment?.uid)===user.uid);
@@ -184,7 +186,7 @@ export async function closeChatMediation(db,ticket,orderDoc,action,actor,staff) 
   const eventId='SClose'+ticket.path.split('/').at(-1);
   const message=await chatSystemEvent(db,orderDoc,eventId,text,now);
   const notices=mediationNotifications(orderDoc,eventId,action==='finish'?'Mediação encerrada':'Mediação cancelada',now);
-  await db.commit([{doc:ticket,patch:{status,mediationClosedAtMs:now}},
+  await db.commit([{doc:ticket,patch:{status,mediationClosedAtMs:now,...(ticket.data?.vipPriority?{vipQueueAtMs:0}:{})}},
     {doc:orderDoc,patch:{supportMediationStatus:status,updatedAtMs:now}},message,...notices,
     ...(staff?[staffDecisionEvent(staff,'chat',ticket.path.split('/').at(-1),action==='finish'?'finished':'cancelled',now)]:[])]);
   return {ok:true};
@@ -258,7 +260,8 @@ export async function staffOperations(db,user,request,path,env={}) {
     if(!can('chatReview'))staffError('Este acesso é reservado à moderação de chat.');
     const page=await assignedTicketPage(db,request,user,'chatReview');
     return {nextPageToken:page.nextPageToken,reports:page.rows.map(({id,data})=>({
-      id,orderId:data.orderId,reason:String(data.reason||'').slice(0,2000),createdAtMs:Number(data.createdAtMs)||0,reviewed:!!data.chatReviewedAtMs
+      id,orderId:data.orderId,reason:String(data.reason||'').slice(0,2000),createdAtMs:Number(data.createdAtMs)||0,reviewed:!!data.chatReviewedAtMs,
+      vipPriority:data.vipPriority===true,firstResponseAtMs:data.firstResponseAtMs||0,vipResponseTargetAtMs:data.vipResponseTargetAtMs||0,deliveryDelay:data.kind==='delivery_delay'
     }))};
   }
   if(path==='/market/staff/chat-thread'&&request.method==='GET') {
@@ -296,7 +299,7 @@ export async function staffOperations(db,user,request,path,env={}) {
         if(message.data.senderUid!==user.uid||message.data.text!==text.trim())staffError('Reenvio divergente.',409);
         return {ok:true};
       }
-      await db.commit([{doc:ticket,patch:{chatActivityAtMs:now}},
+      await db.commit([{doc:ticket,patch:{chatActivityAtMs:now,...(!ticket.data.firstResponseAtMs?{firstResponseAtMs:now}:{})}},
         {doc:message,patch:{kind:'moderator',senderUid:user.uid,senderName:name,text:text.trim(),createdAtMs:now}}]);
       return {ok:true};
     }catch(error){if(error.conflict)staffError('A mediação foi atualizada. Atualize a conversa e tente novamente.',409);throw error;}

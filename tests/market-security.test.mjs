@@ -1,7 +1,7 @@
 // JavaScript / market-security.test.mjs / Node.js / invariantes financeiras sem pagamentos reais.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {marketFinanceReport,marketQuote,marketWalletState,marketCheckPayment,marketSettle,marketWithdraw,marketChangeStatus,marketReview,marketMessage,marketHandle} from '../workers/market-core.mjs';
+import {marketFinanceReport,marketHelp,marketVipResponseTarget,marketQuote,marketWalletState,marketCheckPayment,marketSettle,marketWithdraw,marketChangeStatus,marketReview,marketMessage,marketHandle} from '../workers/market-core.mjs';
 import {firestoreValue,firestoreDecode} from '../workers/firestore-service.mjs';
 const buyer={uid:'buyer',name:'Comprador',email:'buyer@example.test'},seller={uid:'seller',name:'Vendedor',email:'seller@example.test'};
 const ad={sellerUid:'seller',sellerName:'Vendedor',status:'ativo',price:20,stock:5,visibility:'prata',title:'Item'};
@@ -69,6 +69,43 @@ test('O comprador não consegue consultar o financeiro da Administração',async
   const response=await marketHandle(new Request('https://worker.test/market/staff/finance?from=2026-12-01&to=2026-12-03'),{},
     {db:{},auth:async()=>buyer,rate:async()=>{}});
   assert.equal(response.status,403);
+});
+test('VIP é opcional, calculado pelo servidor e limitado a R$ 4,90',()=>{
+  assert.equal(marketQuote({...ad,price:15},{vipPlan:'priority'},buyer).total,15.3);
+  assert.equal(marketQuote({...ad,price:200},{vipPlan:'priority'},buyer).priorityFeeCents,398);
+  assert.equal(marketQuote({...ad,price:1000},{vipPlan:'priority'},buyer).priorityFeeCents,490);
+  assert.equal(marketQuote(ad,{},buyer).priorityFeeCents,0);
+  assert.throws(()=>marketQuote(ad,{vipPlan:'priority',expectedTotal:20},buyer),/preço mudou/);
+  assert.throws(()=>marketQuote({...ad,deliveryHours:24},{expectedDeliveryHours:1},buyer),/prazo de entrega mudou/);
+});
+test('Pix VIP conserva o repasse e abre mediação prioritária por atraso só após o vencimento',async()=>{
+  const terms={subtotal:20,total:20.40,vipPlan:'priority',priorityFeeCents:40,deliveryHours:1};
+  const secured={...order,...terms};
+  const proof=Object.fromEntries(Object.keys({...terms,code:0,adId:0,buyerUid:0,sellerUid:0,price:0,quantity:0,feePercent:0,itemIndex:0}).map(key=>[key,secured[key]]));
+  const db=memory({'ads/ADTEST':ad,'orders/BZTEST':secured,'marketOrderProofs/BZTEST':proof});
+  const paidAt=Date.now()-5000;
+  await marketSettle(db,{...payment,transaction_amount:20.40,date_approved:new Date(paidAt).toISOString()},'BZTEST');
+  const doc=await db.get('orders/BZTEST');
+  assert.equal(doc.data.sellerNet,18);
+  assert.equal(doc.data.deliveryDueAtMs,paidAt+3600000);
+  const details={orderId:'BZTEST',kind:'delivery_delay',chatReviewNotice:1,reason:'Não recebi até o prazo informado.'};
+  await assert.rejects(marketHelp(db,buyer,details),/ainda não foi atingido/);
+  await db.commit([{doc,patch:{deliveryDueAtMs:Date.now()-1000}}]);
+  await assert.rejects(marketHelp(db,seller,details),/ainda não foi atingido/);
+  const result=await marketHelp(db,buyer,details);
+  const ticket=(await db.get('supportTickets/'+result.id)).data;
+  assert.equal(ticket.vipPriority,true);
+  assert.equal(ticket.kind,'delivery_delay');
+  assert.ok(ticket.vipResponseTargetAtMs>ticket.createdAtMs);
+  db.getMany=paths=>Promise.all(paths.map(path=>db.get(path)));
+  db.marketPaidOrders=async()=>[(await db.get('orders/BZTEST')).data];
+  const {rows}=await marketFinanceReport(db,new URLSearchParams({from:'2026-12-01',to:'2026-12-03'}));
+  assert.equal(rows[0].commissionCents,200);
+  assert.equal(rows[0].priorityFeeCents,40);
+  assert.equal(rows[0].grossCents,240);
+});
+test('A meta de primeira resposta VIP acumula quatro horas úteis sem contar o fim de semana',()=>{
+  assert.equal(new Date(marketVipResponseTarget(Date.parse('2026-12-04T19:00:00Z'))).toISOString(),'2026-12-07T14:00:00.000Z');
 });
 test('Saldo antigo gravável pelo cliente não vira saldo comprovado',()=>{
   const state=marketWalletState({saldo:999999,pending:999999,pendingItems:[{amount:50000,releaseAtMs:1}]});

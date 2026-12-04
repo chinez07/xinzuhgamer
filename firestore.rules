@@ -39,19 +39,24 @@ service cloud.firestore {
         || (exists(/databases/$(database)/documents/identityVerifications/$(request.auth.uid))
           && get(/databases/$(database)/documents/identityVerifications/$(request.auth.uid)).data.status == 'approved');
     }
+    function validDeliveryHours(data) {
+      let hours = data.get('deliveryHours', null);
+      return hours == null || (hours is int && hours in [1, 24, 72]);
+    }
     match /ads/{id} {
       allow read: if resource.data.status == 'ativo' || admin() || own(resource.data.sellerUid);
       allow create: if signed() && own(request.resource.data.sellerUid) && request.auth.token.get('email_verified', false) == true && sellerAllowed()
-        && queuedAd(request.resource.data)
+        && queuedAd(request.resource.data) && validDeliveryHours(request.resource.data)
         && request.resource.data.sales == 0 && request.resource.data.sold == 0
         && request.resource.data.get('moderationCheckedAtMs', 0) == 0
         && request.resource.data.keys().hasOnly([
           'sellerUid','sellerName','sellerPhoto','title','category','subcategory','gameName','experienceName','section',
-          'productType','origin','accountInfo','model','items','price','stock','desc','faq','visibility','plan','cover',
+          'productType','origin','accountInfo','model','items','price','stock','desc','faq','visibility','plan','cover','deliveryHours',
           'gallery','imageFrame','status','sales','sold','feePercent','createdAt','createdAtMs','code',
           'moderationRevision','moderationReviewId','moderationReason','moderationCheckedAtMs'
         ]);
       allow update: if (admin() || own(resource.data.sellerUid))
+        && validDeliveryHours(request.resource.data)
         && request.resource.data.sellerUid == resource.data.sellerUid
         && (admin()
           || (queuedAd(request.resource.data) && request.resource.data.moderationRevision != resource.data.get('moderationRevision', ''))
