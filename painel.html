@@ -1893,9 +1893,10 @@ img { max-width: 100%; display: block; }
       var now = Date.now();
       listEl.querySelectorAll('[data-release-at]').forEach(function (el) {
         var at = Number(el.getAttribute('data-release-at'));
-        if (at > now) el.textContent = 'em ' + releaseCountdown(at);
-        else if (el.dataset.deliveryConfirmed === 'true') el.textContent = 'Aguardando atualização do saldo';
-        else el.textContent = 'Aguardando conclusão do pedido';
+        if (cacheWallet.securityHold) el.textContent = 'Saque em análise';
+        else if (el.dataset.deliveryConfirmed !== 'true') el.textContent = 'Aguardando confirmação do comprador' + (at > now ? ' · Proteção termina em ' + releaseCountdown(at) : '');
+        else if (at > now) el.textContent = 'Proteção termina em ' + releaseCountdown(at);
+        else el.textContent = 'Aguardando atualização do saldo';
       });
     }
 
@@ -1908,7 +1909,7 @@ img { max-width: 100%; display: block; }
         pending.map(function (it) {
           var at = Number(it.releaseAtMs) || 0;
           return '<div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:8px 0;border-bottom:1px solid var(--border)">' +
-            '<span>#' + escapeHtml(it.code || it.orderId || '') + ' · ' + money(it.amount) + '</span>' +
+            '<span><a href="/pedido?id=' + encodeURIComponent(it.orderId || it.code || '') + '">#' + escapeHtml(it.code || it.orderId || '') + '</a> · ' + money(it.amount) + '</span>' +
             '<span data-release-at="' + at + '" data-delivery-confirmed="' + (it.deliveryConfirmed === true) + '" style="font-variant-numeric:tabular-nums"></span></div>';
         }).join('') : '<p style="margin:0">Nenhum valor a liberar no momento.</p>';
       paintPendingCountdowns();

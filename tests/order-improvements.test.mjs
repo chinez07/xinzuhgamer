@@ -7,6 +7,29 @@ function memory(patch={}){const rows=new Map(Object.entries({'orders/BZ1':{...or
 test('Ten days alone cannot release a pending delivery',async()=>{const db=memory();assert.equal((await marketDeliveryWallet(db,db.rows.get('financialWallets/seller'))).available,0);assert.equal(marketWalletState({secureVersion:1,securePendingItems:[{cents:900,releaseAtMs:1,released:false}]}).available,0);});
 test('Buyer completion unlocks eligibility but never bypasses the ten-day period',async()=>{const db=memory();await marketChangeStatus(db,buyer,'BZ1','concluido');assert.equal(marketWalletState(db.rows.get('financialWallets/seller')).available,900);const item=db.rows.get('financialWallets/seller').securePendingItems[0];assert.equal(marketWalletState({secureVersion:1,securePendingItems:[{...item,releaseAtMs:Date.now()+86400000}]}).available,0);});
 test('Previously completed orders can be checked lazily without changing the order',async()=>{const db=memory({'orders/BZ1':{...order,status:'concluido'}});const state=await marketDeliveryWallet(db,db.rows.get('financialWallets/seller'));assert.equal(state.available,900);assert.equal(db.commits,0);});
+test('Marcar em entrega avisa o comprador uma vez e aponta para o pedido',async()=>{
+  const db=memory();
+  await marketChangeStatus(db,seller,'BZ1','em_entrega');
+  await marketChangeStatus(db,seller,'BZ1','em_entrega');
+  const notices=[...db.rows].filter(([path])=>path.startsWith('notifications/')).map(([,data])=>data);
+  assert.equal(notices.length,1);
+  assert.equal(notices[0].type,'compra');
+  assert.equal(notices[0].userId,buyer.uid);
+  assert.match(notices[0].body,/confirme o recebimento/);
+  assert.equal(notices[0].link,'pedido.html?id=BZ1');
+});
+test('O pedido distingue confirmação pendente, prazo, análise e crédito da carteira',()=>{
+  const releaseAtMs=Date.now()+1000;
+  const wallet={securePendingItems:[{orderId:'BZ1',releaseAtMs,released:false}]};
+  const complete={...order,status:'concluido'};
+  const {sellerRelease}=globalThis.ZuhStoreReportPolicy;
+  assert.equal(sellerRelease(order,wallet,releaseAtMs+1).status,'receipt');
+  assert.equal(sellerRelease(complete,wallet,releaseAtMs-1).status,'protection');
+  assert.equal(sellerRelease(complete,wallet,releaseAtMs).status,'updating');
+  wallet.securePendingItems[0].released=true;
+  assert.equal(sellerRelease(complete,wallet,releaseAtMs).status,'released');
+  assert.equal(sellerRelease(complete,{...wallet,securityHold:true},releaseAtMs).status,'review');
+});
 test('Read acknowledgement with nothing unread performs no write',async()=>{const db=memory({'orders/BZ1':{...order,messages:[{senderUid:'seller',read:true,createdAtMs:1}]}});await marketMessage(db,buyer,{orderId:'BZ1'},true);await marketMessage(db,buyer,{orderId:'BZ1'},true);assert.equal(db.commits,0);});
 test('Read cursor never advances past the visible incoming message and repeated acknowledgements are no-ops',async()=>{const db=memory({'orders/BZ1':{...order,buyerLastIncomingAtMs:200}});await marketMessage(db,buyer,{orderId:'BZ1',upToMs:100},true);assert.equal(db.rows.get('orders/BZ1').buyerReadAtMs,100);await marketMessage(db,buyer,{orderId:'BZ1',upToMs:100},true);assert.equal(db.commits,1);});
 test('Messages remain writable after 250 legacy messages; retries do not duplicate sends',async()=>{const db=memory({'orders/BZ1':{...order,messages:Array.from({length:250},()=>({text:'histórico'}))}});const input={orderId:'BZ1',text:'Nova mensagem',requestId:'request_unique_123'};await marketMessage(db,buyer,input);await marketMessage(db,buyer,input);assert.equal([...db.rows.keys()].filter(k=>k.includes('/messages/')).length,1);assert.equal(db.rows.get('orders/BZ1').messages.length,250);await assert.rejects(marketMessage(db,buyer,{...input,text:'Diferente'}));});

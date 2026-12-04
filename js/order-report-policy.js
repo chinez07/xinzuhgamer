@@ -29,6 +29,18 @@
       Number.isSafeInteger(order.deliveryDueAtMs) && order.deliveryDueAtMs > 0 && now >= order.deliveryDueAtMs;
   }
 
-  root.ZuhStoreReportPolicy = {deadline,canReport,mediationOpensAt,deliveryHours,priorityFeeCents,deliveryLate};
+  function sellerRelease(order, wallet, now = Date.now()) {
+    const item=wallet?.securePendingItems?.find(entry=>(entry.orderId||entry.code)===order.code);
+    const releaseAt=item?.releaseAtMs||order.releaseEarliestAtMs||(order.paidAtMs?order.paidAtMs+10*86400000:0);
+    const awaitingReceipt=order.status!=='concluido';
+    let status='updating';
+    if (order.supportOpenId||wallet?.supportHoldTickets?.length||wallet?.securityHold) status='review';
+    else if (item?.released) status='released';
+    else if (awaitingReceipt) status='receipt';
+    else if (releaseAt>now) status='protection';
+    return {status,releaseAt};
+  }
+
+  root.ZuhStoreReportPolicy = {deadline,canReport,mediationOpensAt,deliveryHours,priorityFeeCents,deliveryLate,sellerRelease};
   if (typeof module === 'object' && module.exports) module.exports = root.ZuhStoreReportPolicy;
 })(globalThis);

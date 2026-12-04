@@ -5,6 +5,8 @@
  const labels={aguardando_pagamento:'Aguardando pagamento',pago:'Pago',em_entrega:'Em entrega',concluido:'Concluído',cancelado:'Cancelado',expirado:'Pix expirado',reembolsado:'Reembolsado'};
  const staffRoles=new Map();
  const mobileOrder=matchMedia('(max-width:760px)');
+ const orderDate=new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Fortaleza'});
+ let sellerWallet,unsubscribeWallet,releaseTimer;
  const orderApp=$('orderApp');
  const chatOpen=$('mobileChatOpen');
  const chatBack=$('mobileChatBack');
@@ -35,6 +37,34 @@
  function facts(label,value){const row=element('div');row.append(element('dt',label),element('dd',value));return row;}
  async function changeStatus(next){try{await api('/market/status',{orderId:state.id,status:next});}catch(e){toast(publicErrorMessage(e));}}
  function action(text,fn){const button=element('button',text);button.type='button';button.onclick=fn;$('orderActions').append(button);}
+ function renderOrderNotice(){
+  clearTimeout(releaseTimer);
+  const order=state.order,notice=$('orderNotice');
+  let title='',body='';
+  if(!order)return;
+  if(state.user?.uid===order.buyerUid){
+   if(paid(order)&&order.status==='em_entrega'&&!order.supportOpenId){
+    title='Já recebeu o produto?';
+    body='Confira se está tudo certo e depois use “Confirmar recebimento”.';
+   }
+  }else if(paid(order)){
+   const now=Date.now(),{status,releaseAt}=globalThis.ZuhStoreReportPolicy.sellerRelease(order,sellerWallet,now);
+   switch(status){
+    case 'review': title='Saque em análise';body='A liberação para saque depende da revisão da carteira pela equipe.';break;
+    case 'released': title='Saldo liberado';body='O valor deste pedido foi creditado na sua carteira.';break;
+    case 'receipt': title='Aguardando confirmação do comprador';body=releaseAt>now?'O comprador precisa confirmar o recebimento. O prazo de proteção termina em '+orderDate.format(releaseAt)+'.':'O prazo de proteção terminou. Falta o comprador confirmar o recebimento.';break;
+    case 'protection': title='Aguardando o prazo de proteção';body='O comprador já confirmou o recebimento. O prazo termina em '+orderDate.format(releaseAt)+'.';break;
+    default: title='Aguardando atualização do saldo';body='O recebimento foi confirmado e o prazo de proteção terminou. Consulte sua carteira para acompanhar o crédito.';
+   }
+   if(releaseAt>now&&['receipt','protection'].includes(status))releaseTimer=setTimeout(renderOrderNotice,Math.min(2147483647,releaseAt-now));
+  }
+  notice.hidden=!title;
+  const text=title+' '+body;
+  if(notice.dataset.message!==text){
+   notice.dataset.message=text;
+   notice.replaceChildren(element('strong',title),element('span',body));
+  }
+ }
  function updateOrder(o){
   state.order=o;const buyer=o.buyerUid===state.user.uid,canChat=paid(o);
   if(!window.zuhstoreMessageCenter){
@@ -57,7 +87,7 @@
   }
   if(!buyer&&o.status==='pago'&&canChat)action('Marcar em entrega',()=>changeStatus('em_entrega'));
   if(buyer&&canChat&&['pago','em_entrega'].includes(o.status)&&!o.supportOpenId)action('Confirmar recebimento',()=>{if(confirm('Você já recebeu e conferiu o produto? A confirmação permite liberar o saldo após o prazo de proteção.'))changeStatus('concluido');});
-  $('orderNotice').textContent=o.supportOpenId?'Há uma solicitação de ajuda aberta. O saque fica bloqueado durante a análise.':'O saldo só fica disponível após a confirmação de recebimento e dez dias do pagamento.';
+  renderOrderNotice();
   const support=$('supportState');
   support.replaceChildren();
   if(o.supportOpenId){
@@ -105,7 +135,7 @@
   if(order.recoveryEmailDeclared)notices.push(['system','O vendedor declarou que a conta tem e-mail de recuperação. Confirme com ele quais dados serão entregues.']);
   if(order.creatorDeclared)notices.push(['system','O vendedor declarou que criou a conta anunciada.']);
   if(order.accountDeclared)notices.push(['system','Se tiver dúvidas sobre a procedência ou a recuperação da conta, esclareça com o vendedor antes de confirmar o recebimento.']);
-  notices.push(['guidance','O vendedor deve entregar o produto nas condições anunciadas. Se houver um problema com a compra, registre-o pelo botão Reportar problema.']);
+  notices.push(['guidance','O vendedor deve entregar o produto nas condições anunciadas. Se houver um problema com a compra, use “Abrir mediação” quando o botão estiver disponível.']);
   return notices.map(([tone,text],index)=>({id:'payment-notice-'+index,kind:'system',tone,text,createdAtMs:order.paidAtMs}));
  }
  function mergedMessages(){
@@ -237,6 +267,7 @@
  };
  $('reviewForm').onsubmit=async e=>{e.preventDefault();const vote=new FormData(e.currentTarget).get('reviewVote');if(vote!=='positive'&&vote!=='negative')return;e.submitter.disabled=true;try{await api('/market/review',{orderId:state.id,stars:vote==='positive'?5:1,comment:$('reviewComment').value});$('reviewResult').textContent='Avaliação registrada.';}catch(error){toast(error.message);}finally{e.submitter.disabled=false;}};
  firebase.auth().onAuthStateChanged(async user=>{
+  unsubscribeWallet?.();unsubscribeWallet=null;sellerWallet=undefined;
   if(!user){
    if(!window.zuhstoreMessageCenter)location.replace('/login?redirect='+encodeURIComponent(location.pathname+location.search));
    return;
@@ -245,6 +276,10 @@
   state.user=user;try{const profile=await fsGetProfile(user.uid);state.photos.set(user.uid,profile?.photo||profile?.photoURL||user.photoURL||'');}catch(e){}
   if(!/^[A-Za-z0-9_-]{1,128}$/.test(state.id)){$('orderLoading').textContent='Pedido não encontrado.';return;}
   try{const ref=firebase.firestore().collection('orders').doc(state.id),snapshot=await ref.get();if(!snapshot.exists)throw Error('Pedido não encontrado.');const o=snapshot.data();if(![o.buyerUid,o.sellerUid].includes(user.uid))throw Error('Você não tem acesso a este pedido.');
+   if(firebase.auth().currentUser?.uid!==user.uid)return;
+   if(o.sellerUid===user.uid)unsubscribeWallet=firebase.firestore().collection('financialWallets').doc(user.uid).onSnapshot(doc=>{
+    sellerWallet=doc.data();renderOrderNotice();
+   },()=>{sellerWallet=undefined;renderOrderNotice();});
    if(window.zuhstoreMessageCenter&&matchMedia('(max-width:1050px)').matches)$('summaryDetails').open=false;
    state.unsubOrder?.();state.unsubOrder=ref.onSnapshot(doc=>{if(doc.exists)updateOrder({id:doc.id,...doc.data()});},e=>toast(publicErrorMessage(e)));
    const partnerUid=user.uid===o.buyerUid?o.sellerUid:o.buyerUid;
@@ -276,6 +311,6 @@
    presence();state.presence=setInterval(presence,30000);
   }catch(e){$('orderLoading').textContent=publicErrorMessage(e);}
  });
- window.addEventListener('pagehide',()=>{state.unsubOrder?.();state.unsubMessages?.();clearInterval(state.presence);clearTimeout(reportExpiryTimer);});
+ window.addEventListener('pagehide',()=>{state.unsubOrder?.();state.unsubMessages?.();unsubscribeWallet?.();clearInterval(state.presence);clearTimeout(reportExpiryTimer);clearTimeout(releaseTimer);});
  window.addEventListener('pageshow',event=>{if(event.persisted)location.reload();});
 })();

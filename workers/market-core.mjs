@@ -86,8 +86,8 @@ export function marketWalletState(data,now=Date.now()) {
   return {available,pending,items,withdrawn:Number(wallet.secureWithdrawnCents)||0,blocked:!!wallet.securityHold||!!wallet.supportHoldTickets?.length};
 }
 function marketWalletPatch(state) {return {secureVersion:1,secureSaldoCents:state.available,securePendingItems:state.items,secureWithdrawnCents:state.withdrawn,updatedAtMs:Date.now()};}
-function marketNotification(uid,order,title,body) {
-  return {doc:{path:'notifications/NT'+crypto.randomUUID().replace(/-/g,''),version:null},patch:{userId:uid,type:'venda',title,body:String(body||'').slice(0,120),link:'pedido.html?id='+encodeURIComponent(order.code),read:false,createdAtMs:Date.now()}};
+function marketNotification(uid,order,title,body,type='venda') {
+  return {doc:{path:'notifications/NT'+crypto.randomUUID().replace(/-/g,''),version:null},patch:{userId:uid,type,title,body:String(body||'').slice(0,120),link:'pedido.html?id='+encodeURIComponent(order.code),read:false,createdAtMs:Date.now()}};
 }
 async function marketWallet(db,user,env,member) {
   return marketAtomic(db,async()=>{
@@ -368,7 +368,10 @@ export async function marketChangeStatus(db,user,id,next) {
     const seller=order.sellerUid===user.uid,buyer=order.buyerUid===user.uid;
     const allowed=(next==='cancelado'&&buyer&&order.status==='aguardando_pagamento'&&!order.mpPaymentId)||(next==='em_entrega'&&seller&&order.status==='pago'&&order.paymentVerified)||(next==='concluido'&&buyer&&['pago','em_entrega'].includes(order.status)&&order.paymentVerified);
     if(!allowed) marketError('Esta alteração de pedido não é permitida.',409);
-    const changes=[{doc,patch:{status:next,updatedAtMs:Date.now(),...(next==='concluido'?{completedAtMs:Date.now(),saleCounted:true}:{})}},marketNotification(buyer?order.sellerUid:order.buyerUid,order,'Pedido atualizado',next)];
+    const notice=next==='em_entrega'
+      ? marketNotification(order.buyerUid,order,'Seu pedido está em entrega','Já recebeu? Confira o produto e confirme o recebimento no pedido.','compra')
+      : marketNotification(order.sellerUid,order,'Pedido atualizado',next);
+    const changes=[{doc,patch:{status:next,updatedAtMs:Date.now(),...(next==='concluido'?{completedAtMs:Date.now(),saleCounted:true}:{})}},notice];
     if(next==='concluido') {if(order.supportOpenId)marketError('Há uma solicitação de ajuda aberta. Aguarde a análise antes de confirmar.',409);const wallet=await db.get('financialWallets/'+order.sellerUid);if(wallet.data)changes.push({doc:wallet,patch:{securePendingItems:(wallet.data.securePendingItems||[]).map(item=>(item.orderId||item.code)===order.code?{...item,deliveryConfirmed:true}:item)}});const ad=await db.get('ads/'+marketId(order.adId)); if(ad.data) changes.push({doc:ad,patch:{sales:(Number(ad.data.sales)||0)+order.quantity,updatedAtMs:Date.now()}});}
     await db.commit(changes);
     return {ok:true};

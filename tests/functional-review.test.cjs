@@ -64,7 +64,10 @@ test('Wallet countdown shows expired pending funds without making network reques
  const box={cacheWallet:{pendingItems:[]},document:{getElementById:()=>({querySelectorAll:()=>timers})},releaseCountdown:()=> '1m',syncSellerEverything:()=>assert.fail('O contador não consulta a carteira')};
  vm.runInNewContext(source.slice(source.indexOf('    function paintPendingCountdowns('),source.indexOf('    function renderPendingWallet(')),box);
  box.paintPendingCountdowns();
- assert.deepEqual(timers.map(timer=>timer.textContent),['em 1m','Aguardando conclusão do pedido','Aguardando atualização do saldo']);
+ assert.deepEqual(timers.map(timer=>timer.textContent),['Aguardando confirmação do comprador · Proteção termina em 1m','Aguardando confirmação do comprador','Aguardando atualização do saldo']);
+ box.cacheWallet.securityHold=true;
+ box.paintPendingCountdowns();
+ assert.ok(timers.every(timer=>timer.textContent==='Saque em análise'));
 });
 test('Wallet reads share a request and a failed read can recover on the next refresh',async()=>{
  const source=read('painel.html');

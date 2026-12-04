@@ -51,3 +51,5 @@
 .message-moderator .bubble { background: #39252b; border-inline-start: 3px solid #f88890; }
 .chat-moderator-name { display: block; color: #ffa5ac; margin-bottom: 4px; }
 .support-banner button { margin-inline-start: 8px; padding: 4px 8px; }
+.order-release-notice:not([hidden]){display:grid;gap:.35rem;margin:1rem 0 0;padding:.8rem .9rem;border:1px solid var(--border);border-inline-start:3px solid var(--zuh-action,#84510b);border-radius:10px;background:var(--bg);font-size:.88rem;line-height:1.45}
+.order-release-notice span{color:var(--muted)}
