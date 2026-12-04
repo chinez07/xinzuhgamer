@@ -2,6 +2,7 @@
 (function () {
   var api = BloxzuhMax.api;
   var uid = '', revision = 0, polling = null, paymentId = '', cover = '', salesEnabled = false, memberActive = false, membershipTimer = null;
+  var pendingPix = false, pixCountdown = null;
   var theme = BloxzuhStoreTheme.normalize(), backgroundJobs = 0;
   var days = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
   function el(id) {return document.getElementById(id);}
@@ -89,6 +90,20 @@
   function setMemberAction(text) {
     document.querySelectorAll('[data-max-member-action]').forEach(function (link) {link.textContent = text;});
   }
+  function updateCheckout() {
+    el('maxCheckout').hidden = memberActive || !salesEnabled || pendingPix;
+    el('maxGenerate').disabled = memberActive || !salesEnabled || pendingPix;
+  }
+  function showPendingPix(pending) {
+    pendingPix = !!pending;
+    el('maxPending').hidden = !pending;
+    el('maxCheckExisting').hidden = !pending;
+    if (pending) {
+      paymentId = pending.payment_id;
+      el('maxPending').textContent = 'Você tem um Pix pendente. Consulte a cobrança antes de gerar outro Pix.';
+    }
+    updateCheckout();
+  }
   function renderMember(data) {
     var member = data.member;
     var active = memberActive = !!member.active;
@@ -97,9 +112,7 @@
     el('maxSettings').hidden = !active;
     el('maxTrial').hidden = !canStartTrial;
     el('maxState').textContent = active ? (member.testAccess ? 'MAX ativo · Teste gratuito até ' : 'MAX ativo · Assinatura até ') + date(member.expiresAt) + ' · horário de Brasília' : 'Sua conta ainda não tem uma assinatura MAX ativa.';
-    el('maxCheckout').hidden = active || !salesEnabled;
-    el('maxGenerate').disabled = active || !salesEnabled;
-    if (active) {el('maxPayment').hidden = true; clearInterval(polling); polling = null;}
+    if (active) {el('maxPayment').hidden = true; clearInterval(polling); polling = null; clearInterval(pixCountdown); pixCountdown = null;}
     setMemberAction(active ? 'MAX ativo · Gerenciar' : canStartTrial ? 'Experimentar 10 dias grátis' : salesEnabled ? 'Assinar o MAX' : 'Minha assinatura MAX');
     el('maxGenerate').textContent = 'Gerar Pix de R$ 45 · 30 dias';
     el('maxRenewNote').textContent = active ? 'Seus benefícios estão ativos. A opção de assinar ou renovar será liberada após o vencimento. Não há cobrança automática.' : 'Assine ou renove por R$ 45 por 30 dias. O período começa na aprovação do Pix, sem cobrança automática.';
@@ -116,12 +129,12 @@
       el('maxMyStore').href = 'loja.html?uid=' + encodeURIComponent(uid);
       el('maxMyProfile').href = 'perfil.html?uid=' + encodeURIComponent(uid);
     }
-    var pending = (data.payments || []).find(function (p) {return ['pending', 'in_process'].indexOf(p.status) >= 0;});
-    el('maxPending').hidden = !pending;
-    if (pending) {
-      el('maxPending').textContent = 'Você tem um Pix pendente. Consulte a cobrança para ver o código e o status do pagamento.';
-      paymentId = pending.payment_id; el('maxCheckExisting').hidden = false;
-    } else el('maxCheckExisting').hidden = true;
+    var pending = !active && (data.payments || []).find(function (p) {return ['pending', 'in_process', 'authorized'].indexOf(p.status) >= 0;});
+    showPendingPix(pending);
+    if (!active && !pending && data.payments && data.payments[0] && data.payments[0].status === 'expired') {
+      clearRequest();
+      showExpiredPix();
+    }
   }
   async function reloadAccount(expected) {
     var data = await api('me', {auth: true});
@@ -145,17 +158,24 @@
     var expected = revision, requestedPayment = paymentId;
     var data = await api('payment?id=' + encodeURIComponent(requestedPayment) + (resume ? '&resume=1' : ''), {auth: true});
     if (expected !== revision || requestedPayment !== paymentId) return;
-    el('maxPaymentState').textContent = data.status === 'approved' ? 'Pagamento aprovado. Clube MAX ativo!' :
-      (data.status === 'test_payment' ? 'Pagamento de teste não ativa assinatura de produção.' : 'Status do Pix: ' + paymentStatus(data.status));
+    if (!el('maxPixPayable').hidden) {
+      el('maxPaymentState').textContent = 'Status do Pix: ' + paymentStatus(data.status);
+    }
     if (data.status === 'approved' && data.member.active) {
-      clearInterval(polling); polling = null; clearRequest();
+      clearInterval(polling); polling = null; clearInterval(pixCountdown); pixCountdown = null; clearRequest();
       message('Pagamento confirmado! Agora personalize sua loja MAX.');
       el('maxPayment').hidden = true;
       await reloadAccount(expected);
     } else if (['rejected', 'cancelled', 'expired', 'refunded', 'charged_back', 'test_payment'].indexOf(data.status) >= 0) {
       clearInterval(polling); polling = null; clearRequest();
-      el('maxPayment').hidden = true;
-      message('Este Pix não ativou a assinatura. Status: ' + paymentStatus(data.status) + '.', true);
+      if (data.status === 'expired') {
+        showExpiredPix();
+        message('');
+      } else {
+        clearInterval(pixCountdown); pixCountdown = null;
+        el('maxPayment').hidden = true;
+        message('Este Pix não ativou a assinatura. Status: ' + paymentStatus(data.status) + '.', true);
+      }
       await reloadAccount(expected);
     } else if (resume) {
       if (data.qrCode || data.qrBase64) {
@@ -163,34 +183,64 @@
         showPayment(data);
       } else {
         var expiration = Date.parse(data.expiresAt || '');
-        if (Number.isFinite(expiration) && expiration <= Date.now()) clearRequest();
-        message(Number.isFinite(expiration) && expiration <= Date.now() ? 'O prazo deste Pix terminou. Se ainda precisa pagar, gere um novo Pix.' : 'Status do Pix: ' + paymentStatus(data.status) + '.');
+        if (Number.isFinite(expiration) && expiration <= Date.now()) showExpiredPix();
+        else message('Status do Pix: ' + paymentStatus(data.status) + '.');
       }
     }
   }
+  function showExpiredPix() {
+    clearInterval(pixCountdown); pixCountdown = null;
+    el('maxPayment').hidden = false;
+    el('maxPixPayable').hidden = true;
+    el('maxQr').removeAttribute('src');
+    el('maxPixCode').value = '';
+    el('maxPaymentTitle').textContent = 'Pix expirado';
+    el('maxPixExpiry').textContent = '00:00';
+    el('maxPixExpiry').classList.add('expired');
+    el('maxPaymentState').textContent = 'O prazo para pagar terminou.';
+  }
   function showPayment(data) {
     paymentId = data.paymentId;
+    showPendingPix({payment_id:data.paymentId});
     el('maxPayment').hidden = false;
+    el('maxPaymentTitle').textContent = 'Pague pelo aplicativo do seu banco';
+    el('maxPixPayable').hidden = false;
     el('maxQr').hidden = !data.qrBase64;
     if (data.qrBase64) el('maxQr').src = 'data:image/png;base64,' + data.qrBase64;
     el('maxPixCode').value = data.qrCode || '';
     el('maxPaymentState').textContent = 'Aguardando pagamento. A assinatura só será ativada após a confirmação.';
     var expiration = Date.parse(data.expiresAt || '');
-    el('maxPixExpiry').textContent = Number.isFinite(expiration) ? 'Este Pix vence em ' + date(expiration) + ' (Brasília).' : '';
+    var timer = el('maxPixExpiry');
+    clearInterval(pixCountdown); pixCountdown = null;
+    timer.textContent = '';
+    timer.classList.remove('expired');
     clearInterval(polling);
-    polling = setInterval(function () {
-      if (Number.isFinite(expiration) && Date.now() > expiration) {
-        clearInterval(polling); polling = null; clearRequest();
-        el('maxPaymentState').textContent = 'O prazo deste Pix terminou. Consulte o pagamento antes de gerar um novo.';
-        return;
+    var refreshing = false;
+    function refreshPix() {
+      if (refreshing) return;
+      refreshing = true;
+      return checkPayment().catch(function () {
+        if (pendingPix && !el('maxPixPayable').hidden) el('maxPaymentState').textContent = 'Não foi possível consultar agora. Use “Consultar Pix pendente”.';
+      }).finally(function () {refreshing = false;});
+    }
+    function tick() {
+      var seconds = Math.ceil((expiration - Date.now()) / 1000);
+      if (seconds <= 0) {
+        showExpiredPix();
+        refreshPix();
+      } else {
+        timer.textContent = 'Pague em até ' + String(Math.floor(seconds / 60)).padStart(2, '0') + ':' + String(seconds % 60).padStart(2, '0');
       }
-      if (document.visibilityState === 'visible') checkPayment().catch(function () {el('maxPaymentState').textContent = 'Não foi possível consultar agora. Use “Já paguei, consultar”.';});
+    }
+    polling = setInterval(function () {
+      if (document.visibilityState === 'visible') refreshPix();
     }, 7000);
+    if (Number.isFinite(expiration)) {pixCountdown = setInterval(tick, 1000); tick();}
     el('maxPayment').scrollIntoView({behavior: 'smooth', block: 'start'});
   }
   el('maxCheckoutForm').addEventListener('submit', async function (event) {
     event.preventDefault();
-    if (!uid) return;
+    if (!uid || pendingPix) return;
     if (memberActive) {message('Seu MAX já está ativo. A renovação será liberada após o vencimento.'); return;}
     var expected = revision;
     el('maxGenerate').disabled = true; message('Gerando seu Pix de R$ 45…');
@@ -199,8 +249,9 @@
       if (expected !== revision) return;
       el('maxCPF').value = '';
       message('Pix gerado. Confira o valor e pague no aplicativo do seu banco.');
-      if (data.status === 'approved') {paymentId = data.paymentId; await checkPayment();} else showPayment(data);
-    } catch (e) {if (expected !== revision) return; if (e.status === 409) {clearRequest(); await reloadAccount(expected).catch(function () {});} message(e.message, true);} finally {if (expected === revision) el('maxGenerate').disabled = memberActive || !salesEnabled;}
+      if (data.qrCode || data.qrBase64) showPayment(data);
+      else {paymentId = data.paymentId; await checkPayment(true);}
+    } catch (e) {if (expected !== revision) return; if (e.status === 409) {clearRequest(); await reloadAccount(expected).catch(function () {});} message(e.message, true);} finally {if (expected === revision) updateCheckout();}
   });
   [el('maxCheckNow'), el('maxCheckExisting')].forEach(function (button) {button.addEventListener('click', async function () {
     button.disabled = true; try {await checkPayment(button === el('maxCheckExisting'));} catch (e) {message(e.message, true);} finally {button.disabled = false;}
@@ -242,7 +293,7 @@
     el('maxSalesNote').textContent = salesEnabled ? 'R$ 45 por 30 dias, com pagamento manual.' : 'Estamos finalizando a ativação das assinaturas. Nenhuma cobrança pode ser gerada por enquanto.';
   }).catch(function () {el('maxSalesNote').textContent = 'O Clube MAX está temporariamente indisponível. Tente novamente mais tarde.';});
   auth.onAuthStateChanged(async function (user) {
-    revision++; clearTimeout(membershipTimer); membershipTimer = null; memberActive = false; el('maxCheckout').hidden = true; el('maxGenerate').disabled = true; var expected = revision; uid = user ? user.uid : ''; theme = BloxzuhStoreTheme.normalize(); el('maxAccent').value = theme.accent; el('maxPanelColor').value = theme.panelColor; el('maxPanelTransparency').value = String(theme.panelTransparency); showBackgrounds(); clearInterval(polling); polling = null; paymentId = ''; cover = '';
+    revision++; clearTimeout(membershipTimer); membershipTimer = null; memberActive = false; pendingPix = false; el('maxCheckout').hidden = true; el('maxGenerate').disabled = true; var expected = revision; uid = user ? user.uid : ''; theme = BloxzuhStoreTheme.normalize(); el('maxAccent').value = theme.accent; el('maxPanelColor').value = theme.panelColor; el('maxPanelTransparency').value = String(theme.panelTransparency); showBackgrounds(); clearInterval(polling); polling = null; clearInterval(pixCountdown); pixCountdown = null; paymentId = ''; cover = '';
     el('maxCPF').value = ''; el('maxAgree').checked = false;
     setMemberAction(user ? 'Minha assinatura MAX' : 'Entrar para ver opções');
     el('maxAccountLoading').hidden = true;

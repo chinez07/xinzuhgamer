@@ -4,8 +4,8 @@ const source=fs.readFileSync(path.join(__dirname,'../js/max-page.js'),'utf8');
 const html=fs.readFileSync(path.join(__dirname,'../plano-max.html'),'utf8');
 function page() {
   const nodes=new Map(),links=[{},{}];
-  function el(id) {if(!nodes.has(id)) nodes.set(id,{hidden:true,textContent:'',value:'',removeAttribute(){}});return nodes.get(id);}
-  const context=vm.createContext({el,document:{querySelectorAll:()=>links},memberActive:false,salesEnabled:true,uid:'alice',polling:null,cover:'',theme:{},
+  function el(id) {if(!nodes.has(id)) nodes.set(id,{hidden:true,textContent:'',value:'',removeAttribute(){},classList:{add(){},remove(){}}});return nodes.get(id);}
+  const context=vm.createContext({el,document:{querySelectorAll:()=>links},memberActive:false,salesEnabled:true,uid:'alice',polling:null,pixCountdown:null,cover:'',theme:{},
     firebase:{auth:()=>({currentUser:{displayName:'Alice'}})},BloxzuhStoreTheme:require('../js/store-theme.js'),
     date:()=> '27/11/2026, 04:14',scheduleMembershipRefresh(){},showBackgrounds(){},scheduleFields(){},clearInterval(){},encodeURIComponent});
   vm.runInContext(source.slice(source.indexOf('  function setMemberAction('),source.indexOf('  async function reloadAccount(')),context);
@@ -43,13 +43,26 @@ test('Server-confirmed expiry shows purchase again and preserves the closed-sale
   assert.equal(p.el('maxCheckout').hidden,true);assert.equal(p.el('maxGenerate').disabled,true);
 });
 test('Resume checks the stored payment and reopens its QR code',async()=>{
-  const p=page(),calls=[];
-  Object.assign(p.context,{revision:1,paymentId:'ORD12345678',paymentStatus:()=> 'aguardando pagamento',setInterval:()=>1,
-    message(){},api:async path=>{calls.push(path);return {paymentId:'ORD12345678',status:'pending',qrCode:'existing-code',qrBase64:'mock'};}});
+  const p=page(),calls=[],timers=new Map();
+  let now=Date.now();
+  const expiresAt=new Date(now+5000).toISOString();
+  Object.assign(p.context,{revision:1,pixCountdown:null,paymentId:'ORD12345678',paymentStatus:()=> 'aguardando pagamento',
+    Date:{parse:Date.parse,now:()=>now},setInterval(fn,ms){timers.set(ms,fn);return ms;},clearInterval(ms){timers.delete(ms);},
+    message(){},api:async path=>{calls.push(path);return {paymentId:'ORD12345678',status:'pending',qrCode:'existing-code',qrBase64:'mock',expiresAt};}});
   p.el('maxPayment').scrollIntoView=()=>{};
   vm.runInContext(source.slice(source.indexOf('  async function checkPayment('),source.indexOf("  el('maxCheckoutForm').addEventListener")),p.context);
   await p.context.checkPayment(true);
   assert.deepEqual(calls,['payment?id=ORD12345678&resume=1']);
   assert.equal(p.el('maxPayment').hidden,false);
   assert.equal(p.el('maxPixCode').value,'existing-code');
+  assert.equal(p.el('maxCheckout').hidden,true);
+  assert.equal(p.el('maxPixExpiry').textContent,'Pague em até 00:05');
+  now+=5000;
+  timers.get(1000)();
+  await Promise.resolve();
+  assert.equal(p.el('maxPixPayable').hidden,true);
+  assert.equal(p.el('maxPixCode').value,'');
+  assert.equal(p.el('maxPixExpiry').textContent,'00:00');
+  assert.equal(p.el('maxPaymentTitle').textContent,'Pix expirado');
+  assert.equal(p.el('maxCheckout').hidden,true);
 });

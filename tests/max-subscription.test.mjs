@@ -116,7 +116,7 @@ test('The dedicated account applies to new MAX payments while older attempts sta
   Object.assign(f.env, dedicatedConfig);
   assert.equal((await f.call('config')).body.salesEnabled, true);
   assert.equal((await f.checkout(originalRequest)).body.paymentId, original.body.paymentId);
-  const next = await f.checkout();
+  const next = await f.call('checkout',{cpf:'11144477735',requestId:crypto.randomUUID(),acceptedTerms:true},'bob');
   assert.equal(next.status, 200);
   assert.equal(f.payments.get(original.body.paymentId).collector_id, 100);
   assert.equal(f.payments.get(next.body.paymentId).user_id, '200');
@@ -128,7 +128,7 @@ test('The dedicated account applies to new MAX payments while older attempts sta
   assert.equal((await f.call('webhook', {data:{id:original.body.paymentId}}, null)).status, 200);
   assert.equal((await f.call('payment?id=' + original.body.paymentId)).body.status, 'approved');
   delete f.env.MAX_MP_USE_DEDICATED_ACCOUNT;
-  assert.equal((await f.call('payment?id=' + next.body.paymentId)).status, 200);
+  assert.equal((await f.call('payment?id=' + next.body.paymentId,null,'bob')).status, 200);
   assert.equal(f.created, 2);
 });
 
@@ -193,6 +193,20 @@ test('A signed-in owner can reopen an existing Pix from either API without issui
     assert.equal((await f.call(path+'&resume=1')).body.qrCode,'');
     assert.equal(f.created,1);
   }
+});
+test('Concurrent requests from the same account issue one Pix and allow a new one after expiration',async()=>{
+  const f=fixture();
+  Object.assign(f.env,dedicatedConfig);
+  const replies=await Promise.all([f.checkout(),f.checkout()]);
+  assert.deepEqual(replies.map(r=>r.status).sort(),[200,409]);
+  const {paymentId}=replies.find(r=>r.status===200).body;
+  const payment=f.payments.get(paymentId).transactions.payments[0];
+  payment.date_of_expiration=new Date(Date.now()-1000).toISOString();
+  const expired=await f.call('payment?id='+paymentId+'&resume=1');
+  assert.equal(expired.body.status,'expired');
+  assert.equal(expired.body.qrCode,'');
+  assert.equal((await f.checkout()).status,200);
+  assert.equal(f.created,2);
 });
 test('Approved Pix grants 30 days, repeated webhook/status never extends it', async () => {
   const f = fixture(), invoice = await f.checkout(); f.approve(invoice.body.paymentId);

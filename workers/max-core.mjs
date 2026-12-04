@@ -10,6 +10,8 @@ const maxOrderPrefix = 'MAX-ORDER:';
 const dedicatedMaxWebhook = '/max/webhook/dedicated';
 const paymentIdPattern = /^\d{1,32}$/;
 const orderIdPattern = /^ORD[A-Z0-9]{8,61}$/i;
+const maxPixDuration = 30 * 60_000;
+const maxOpenStatuses = "'pending', 'in_process', 'authorized'";
 
 function maxError(message, status = 400) {throw Object.assign(new Error(message), {status});}
 function maxJSON(value, status = 200) {
@@ -259,20 +261,38 @@ function maxProviderState(env, record, payment, liveEvent) {
 
 async function maxSync(db, env, record, payment, liveEvent = false) {
   const state = maxProviderState(env, record, payment, liveEvent);
+  const orders = record.reference.startsWith(maxOrderPrefix);
+  const waitingForTransfer = orders ? payment.status_detail === 'waiting_transfer' && payment.transactions.payments[0].status_detail === 'waiting_transfer' : payment.status === 'pending';
+  if (state.status === 'pending' && waitingForTransfer && Date.parse(maxPixExpiration(payment, orders)) <= Date.now()) state.status = 'expired';
   // Uma consulta antiga não pode reativar um pagamento já estornado.
-  await db.prepare("UPDATE max_payments SET status = ?, live = ?, paid_at = COALESCE(paid_at, ?) WHERE payment_id = ? AND NOT (status IN ('refunded', 'charged_back') AND ? NOT IN ('refunded', 'charged_back')) AND NOT (status = 'approved' AND ? IN ('pending', 'in_process', 'authorized', 'test_payment'))")
-    .bind(state.status, state.live, state.paidAt, record.payment_id, state.status, state.status).run();
+  await db.prepare(`UPDATE max_payments SET status = ?, live = ?, paid_at = COALESCE(paid_at, ?) WHERE payment_id = ? AND NOT (status IN ('refunded', 'charged_back') AND ? NOT IN ('refunded', 'charged_back')) AND NOT (status = 'approved' AND ? IN (${maxOpenStatuses}, 'test_payment', 'expired')) AND NOT (status = 'expired' AND ? IN (${maxOpenStatuses}))`)
+    .bind(state.status, state.live, state.paidAt, record.payment_id, state.status, state.status, state.status).run();
   const saved = await db.prepare('SELECT status, live, paid_at FROM max_payments WHERE payment_id = ?').bind(record.payment_id).first();
   return {status: saved.status, live: saved.live, paidAt: saved.paid_at};
+}
+
+function maxPixExpiration(payment, orders) {
+  const expiry = (orders ? payment.transactions.payments[0]?.date_of_expiration : null) || payment.date_of_expiration;
+  const created = orders ? Date.parse(payment.created_date || '') : NaN;
+  return expiry || (Number.isFinite(created) ? new Date(created + maxPixDuration).toISOString() : null);
 }
 
 function maxPixDetails(payment, orders, status) {
   const pix = orders ? payment.transactions.payments[0] : null;
   const transaction = pix?.payment_method || payment.point_of_interaction?.transaction_data || {};
-  const expiresAt = pix?.date_of_expiration || payment.date_of_expiration || null;
+  const expiresAt = maxPixExpiration(payment,orders);
   const expiration = Date.parse(expiresAt || '');
   const payable = status === 'pending' && (!Number.isFinite(expiration) || expiration > Date.now());
   return {expiresAt,qrCode:payable ? transaction.qr_code || '' : '',qrBase64:payable ? transaction.qr_code_base64 || '' : ''};
+}
+
+async function maxRefreshOpenPix(db,env,fetcher,uid) {
+  const {results} = await db.prepare(`SELECT * FROM max_payments WHERE uid = ? AND status IN (${maxOpenStatuses}) AND created_at <= ? ORDER BY created_at ASC LIMIT 10`)
+    .bind(uid,Date.now()-maxPixDuration).all();
+  for (const record of results) {
+    try {await maxSync(db,env,record,await maxMP(env,fetcher,record));}
+    catch (error) {if (!error.status) throw error;}
+  }
 }
 async function maxCheckout(request, env, user, fetcher) {
   if (!maxSalesEnabled(env)) maxError('As assinaturas MAX ainda não foram abertas.', 503);
@@ -285,18 +305,31 @@ async function maxCheckout(request, env, user, fetcher) {
   if ((await maxMember(db, user.uid)).active) maxError('Seu Plano MAX já está ativo. Aguarde o vencimento para assinar ou renovar.', 409);
   const prefix = env.MAX_MP_USE_DEDICATED_ACCOUNT === 'true' ? maxOrderPrefix : 'MAX:';
   const proposedReference = prefix === maxOrderPrefix ? prefix + crypto.randomUUID() : prefix + user.uid + ':' + body.requestId;
-  await db.prepare('INSERT INTO max_intents(reference, uid, request_id, created_at) VALUES(?, ?, ?, ?) ON CONFLICT(uid, request_id) DO NOTHING')
-    .bind(proposedReference, user.uid, body.requestId, Date.now()).run();
-  const intent = await db.prepare('SELECT reference, payment_id, created_at FROM max_intents WHERE uid = ? AND request_id = ?').bind(user.uid, body.requestId).first();
+  const findIntent = () => db.prepare('SELECT reference, payment_id, created_at FROM max_intents WHERE uid = ? AND request_id = ?').bind(user.uid,body.requestId).first();
+  let intent = await findIntent();
+  const checkoutReference = intent?.reference || proposedReference;
+  if (!intent?.payment_id && maxIsDedicated(checkoutReference)) {
+    await maxDedicatedAccountMatches(env, fetcher, maxMPToken(env, checkoutReference));
+  }
+  if (!intent) {
+    await maxRefreshOpenPix(db,env,fetcher,user.uid);
+    if ((await maxMember(db,user.uid)).active) maxError('Seu Plano MAX já está ativo.',409);
+    const now = Date.now();
+    await db.prepare(`INSERT INTO max_intents(reference, uid, request_id, created_at) SELECT ?, ?, ?, ?
+      WHERE NOT EXISTS (SELECT 1 FROM max_payments WHERE uid = ? AND status IN (${maxOpenStatuses}))
+        AND NOT EXISTS (SELECT 1 FROM max_intents WHERE uid = ? AND payment_id IS NULL AND created_at > ?)
+      ON CONFLICT(uid,request_id) DO NOTHING`).bind(proposedReference,user.uid,body.requestId,now,user.uid,user.uid,now-maxPixDuration).run();
+    intent = await findIntent();
+    if (!intent) maxError('Já existe um Pix pendente ou em geração nesta conta. Consulte a cobrança antes de tentar outra.',409);
+  }
   const {reference} = intent;
   const orders = reference.startsWith(maxOrderPrefix);
   let payment;
   if (intent.payment_id) payment = await maxMP(env, fetcher, intent);
   else {
-    if (intent.created_at + 30 * 60000 <= Date.now()) maxError('A tentativa anterior expirou. Gere um novo Pix.', 409);
+    if (intent.created_at + maxPixDuration <= Date.now()) maxError('A tentativa anterior expirou. Gere um novo Pix.', 409);
     const token = maxMPToken(env, reference);
     const dedicated = maxIsDedicated(reference);
-    if (dedicated) await maxDedicatedAccountMatches(env, fetcher, token);
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(reference));
     const hex = [...new Uint8Array(digest)].map(x => x.toString(16).padStart(2, '0')).join('');
     const key = [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20, 32)].join('-');
@@ -307,7 +340,7 @@ async function maxCheckout(request, env, user, fetcher) {
     const payload = orders ? {type: 'online', processing_mode: 'automatic', total_amount: amount, external_reference: maxOrderExternalReference(reference),
       transactions: {payments: [{amount, expiration_time: 'PT30M', payment_method: {id: 'pix', type: 'bank_transfer'}}]}, payer
     } : {transaction_amount: MAX_PRICE, description: 'Clube MAX ZuhStore · 30 dias', payment_method_id: 'pix',
-      external_reference: reference, metadata: {bloxzuh_max_uid: user.uid}, date_of_expiration: new Date(intent.created_at + 30 * 60000).toISOString(),
+      external_reference: reference, metadata: {bloxzuh_max_uid: user.uid}, date_of_expiration: new Date(intent.created_at + maxPixDuration).toISOString(),
       ...(!dedicated && {notification_url: new URL('/max/webhook', request.url).href}), payer};
     const resource = orders ? 'orders' : 'payments';
     payment = await maxMPRequest(fetcher,'https://api.mercadopago.com/v1/' + resource,{
@@ -364,6 +397,7 @@ export async function handleMaxRequest(request, env, fetcher = fetch) {
     }
     const user = await maxUser(request, fetcher);
     if (path === '/max/me' && request.method === 'GET') {
+      await maxRefreshOpenPix(db,env,fetcher,user.uid);
       const {results} = await db.prepare('SELECT payment_id, status, created_at FROM max_payments WHERE uid = ? ORDER BY created_at DESC LIMIT 10').bind(user.uid).all();
       const saved = await db.prepare('SELECT shop_name, cover, schedule_json, offline_message FROM max_profiles WHERE uid = ?').bind(user.uid).first();
       return maxJSON({member: await maxPublic(db, user.uid), trialEligible: await maxTrialEligible(db, user.uid), payments: results,
