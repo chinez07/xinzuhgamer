@@ -103,7 +103,20 @@ async function fsCreateAd(data) {
   payload.code = adId;
   payload.moderationRevision=bloxzuhDocId('REV')+'_'+Date.now();
   payload.moderationReviewId='';payload.moderationReason='';payload.moderationCheckedAtMs=0;
-  await getDb().collection('ads').doc(adId).set(payload);
+  const adRef = getDb().collection('ads').doc(adId);
+  try {
+    await adRef.set(payload);
+  } catch (error) {
+    // Regras anteriores permitem guardar o prazo na edição da revisão pendente.
+    if (error.code !== 'permission-denied' || !payload.deliveryHours) throw error;
+    const {deliveryHours,...originalFields} = payload;
+    await adRef.set(originalFields);
+    try {
+      await adRef.update({deliveryHours,moderationRevision:bloxzuhDocId('REV')+'_'+Date.now()});
+    } catch (error) {
+      throw Error('O anúncio #' + adId + ' foi salvo em revisão. Abra Meus anúncios para completar o prazo de entrega.');
+    }
+  }
   await requestSavedAdReview(adId);
   console.log('[Bloxzuh] anúncio criado com ID=', adId, 'model=', payload.model, 'items=', (payload.items||[]).length);
   return adId;
