@@ -7,7 +7,7 @@
   <title>Central da equipe | ZuhStore</title>
   <link rel="stylesheet" href="/css/community.css?v=graphite-2">
   <link rel="stylesheet" href="/css/info-pages.css">
-  <link rel="stylesheet" href="/css/equipe.css?v=saques-1">
+  <link rel="stylesheet" href="/css/equipe.css?v=financeiro-1">
 <link rel="stylesheet" href="/css/storefront-spacing.css?v=feedback-1">
   <link rel="icon" href="/assets/zuhstore-favicon.png" type="image/png">
   <link rel="stylesheet" href="/css/search-fields.css?v=1">
@@ -77,11 +77,21 @@
         <h2>Administração</h2>
         <nav id="ownerNavigation" class="owner-navigation" aria-label="Áreas da administração">
           <button class="action" type="button" data-owner-tab="orders">Pedidos</button>
+          <button class="action" type="button" data-owner-tab="finance">Financeiro</button>
           <button class="action" type="button" data-owner-tab="withdrawals">Saques</button>
           <button class="action" type="button" data-owner-tab="ads">Anúncios</button>
           <button class="action" type="button" data-owner-tab="decisions">Histórico de decisões</button>
         </nav>
-        <div class="owner-toolbar">
+        <section id="ownerFinance" class="owner-finance" aria-labelledby="ownerFinanceTitle" hidden>
+          <h3 id="ownerFinanceTitle">Resumo financeiro</h3>
+          <p>Receita dos anúncios por data de aprovação do Pix.</p>
+          <form id="ownerFinanceForm" class="owner-finance-period">
+            <label>De <input id="ownerFinanceFrom" type="date" required></label>
+            <label>Até <input id="ownerFinanceTo" type="date" required></label>
+            <button class="action" type="submit">Consultar período</button>
+          </form>
+        </section>
+        <div id="ownerToolbar" class="owner-toolbar">
           <label for="ownerSearch" id="ownerSearchLabel">Pesquisar pedidos</label>
           <div class="zuh-search-field"><span class="zuh-search-icon" aria-hidden="true"></span><input id="ownerSearch" type="search" autocomplete="off"></div>
           <button id="ownerRefresh" class="action" type="button">Atualizar lista</button>
@@ -168,7 +178,7 @@
   <script src="/js/content-policy.js?v=moderation-queue-3"></script>
   <script src="/js/ad-catalog.js?v=moderation-queue-3"></script>
   <script src="/js/staff-decision-dialog.js?v=1"></script>
-  <script src="/js/owner-panel.js?v=historico-1"></script>
+  <script src="/js/owner-panel.js?v=financeiro-1"></script>
   <script src="/js/equipe.js?v=filas-1"></script>
   <script src="/js/cart.js?v=cabecalho-1"></script>
   <script src="/js/notificacoes.js?v=painel-3"></script>

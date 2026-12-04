@@ -151,6 +151,7 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
           '<div class="row"><span>Vendedor</span><span>'+esc(ad.seller)+'</span></div>'+
           '<div class="row"><span>Categoria</span><span>'+esc(ad.categoryLabel||ad.category)+'</span></div>'+
           '<div class="row"><span>Subtotal</span><span class="price">'+money(Number(ad.price)*cartQuantity)+'</span></div>'+
+          '<div class="row"><span>Taxa de serviço</span><span>'+money(0)+'</span></div>'+
           img+
           '<div class="muted">'+cartQuantity+' × '+money(ad.price)+'</div>'+
         '</div>'+

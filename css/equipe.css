@@ -1,4 +1,22 @@
 .staff [hidden] { display: none; }
+.owner-finance { margin-top: 1.3rem; }
+.owner-finance h3 { margin: 0 0 .35rem; }
+.owner-finance p, .owner-finance-note { color: var(--muted); }
+.owner-finance-period { display: flex; flex-wrap: wrap; align-items: end; gap: .65rem; margin-top: 1rem; }
+.owner-finance-period label { display: grid; gap: .3rem; }
+.owner-finance-period input { color-scheme: dark; }
+.owner-finance-totals, .owner-finance-breakdown { display: grid; gap: .65rem; }
+.owner-finance-totals { grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr)); margin: 0 0 1rem; }
+.owner-finance-totals > div, .owner-finance-order { padding: .85rem; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); }
+.owner-finance-totals dt, .owner-finance-breakdown dt, .owner-finance-order small { color: var(--muted); font-size: .82rem; }
+.owner-finance-totals dd, .owner-finance-breakdown dd { margin: .25rem 0 0; font-variant-numeric: tabular-nums; }
+.owner-finance-totals dd { font-size: 1.18rem; font-weight: 700; }
+.owner-finance-totals > div:nth-child(3) { border-color: var(--p); }
+.owner-finance-list { display: grid; gap: .65rem; margin: 1rem 0; }
+.owner-finance-order header { display: flex; flex-wrap: wrap; align-items: baseline; gap: .35rem .7rem; }
+.owner-finance-order header a { overflow-wrap: anywhere; }
+.owner-finance-order header small { margin-inline-start: auto; }
+.owner-finance-breakdown { grid-template-columns: repeat(auto-fit, minmax(min(100%, 115px), 1fr)); }
 .staff.info-main { max-width: 1180px; }
 .staff #staffTools:not([hidden]) {
   display: grid;

@@ -1,7 +1,7 @@
 // JavaScript / market-security.test.mjs / Node.js / invariantes financeiras sem pagamentos reais.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {marketQuote,marketWalletState,marketCheckPayment,marketSettle,marketWithdraw,marketChangeStatus,marketReview,marketMessage,marketHandle} from '../workers/market-core.mjs';
+import {marketFinanceReport,marketQuote,marketWalletState,marketCheckPayment,marketSettle,marketWithdraw,marketChangeStatus,marketReview,marketMessage,marketHandle} from '../workers/market-core.mjs';
 import {firestoreValue,firestoreDecode} from '../workers/firestore-service.mjs';
 const buyer={uid:'buyer',name:'Comprador',email:'buyer@example.test'},seller={uid:'seller',name:'Vendedor',email:'seller@example.test'};
 const ad={sellerUid:'seller',sellerName:'Vendedor',status:'ativo',price:20,stock:5,visibility:'prata',title:'Item'};
@@ -49,6 +49,26 @@ test('Status pendente não cria saldo nem libera chat',async()=>{
   const db=dbWithOrder();assert.equal((await marketSettle(db,{...payment,status:'pending'},'BZTEST')).approved,false);
   assert.equal((await db.get('financialWallets/seller')).data,null);
   await assert.rejects(marketMessage(db,buyer,{orderId:'BZTEST',text:'mensagem'}));
+});
+test('O financeiro separa a tarifa real, deixa tarifa ausente em aberto e ajusta estorno integral',async()=>{
+  const db=dbWithOrder();
+  db.marketPaidOrders=async()=>[(await db.get('orders/BZTEST')).data];
+  db.getMany=paths=>Promise.all(paths.map(path=>db.get(path)));
+  const dates=new URLSearchParams({from:'2026-12-01',to:'2026-12-03'});
+  await marketSettle(db,payment,'BZTEST');
+  assert.equal((await marketFinanceReport(db,dates)).rows[0].netCents,null);
+  const fees={fee_details:[{type:'mercadopago_fee',fee_payer:'collector',amount:.20},{type:'application_fee',fee_payer:'collector',amount:1}]};
+  await marketSettle(db,{...payment,...fees},'BZTEST');
+  const {totals}=await marketFinanceReport(db,dates);
+  assert.deepEqual(totals,{orders:1,grossCents:200,processorFeeCents:20,netCents:180,refundCents:0,unreconciled:0,excluded:0});
+  await marketSettle(db,{...payment,status:'refunded',charges_details:[{name:'mercadopago_fee',accounts:{from:'collector'},amounts:{original:.20,refunded:.18}}]},'BZTEST');
+  const refund=(await marketFinanceReport(db,dates)).totals;
+  assert.deepEqual(refund,{orders:1,grossCents:0,processorFeeCents:2,netCents:-2,refundCents:2000,unreconciled:0,excluded:0});
+});
+test('O comprador não consegue consultar o financeiro da Administração',async()=>{
+  const response=await marketHandle(new Request('https://worker.test/market/staff/finance?from=2026-12-01&to=2026-12-03'),{},
+    {db:{},auth:async()=>buyer,rate:async()=>{}});
+  assert.equal(response.status,403);
 });
 test('Saldo antigo gravável pelo cliente não vira saldo comprovado',()=>{
   const state=marketWalletState({saldo:999999,pending:999999,pendingItems:[{amount:50000,releaseAtMs:1}]});

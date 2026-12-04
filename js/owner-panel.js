@@ -17,6 +17,7 @@
   const identityStates={approved:'Identidade verificada',in_review:'Verificação em análise',rejected:'Identidade reprovada',expired:'Verificação expirada',not_started:'Identidade não verificada'};
   const tabs = {
     orders:{label:'pedidos',collections:['orders'],fields:['id','code','adTitle','buyerName','buyerUid','sellerName','sellerUid','status'],render:renderOrder},
+    finance:{label:'resumo financeiro'},
     withdrawals:{label:'saques',fields:['id','userId','userName','status','mode'],render:renderWithdrawal},
     ads:{label:'anúncios',collections:['ads'],fields:['id','title','sellerName','sellerUid','status','category','subcategory'],render:renderAd},
     decisions:{label:'decisões',fields:['caseId','actor','actorCode','areaLabel','decisionLabel'],render:renderDecision}
@@ -84,6 +85,75 @@
     return data;
   }
   const withdrawalsApi=(suffix='',body)=>staffAdminApi('withdrawals'+suffix,body);
+  const financeFrom=el('ownerFinanceFrom'),financeTo=el('ownerFinanceTo');
+  const financeDay=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Fortaleza',year:'numeric',month:'2-digit',day:'2-digit'});
+  const financeMoney=value=>value===null?'Em conferência':money.format(value/100);
+  function resetFinancePeriod() {
+    const today=Date.now();
+    financeFrom.value=financeDay.format(today-29*86400000);
+    financeTo.value=financeDay.format(today);
+  }
+  async function loadFinance(version) {
+    if(!financeFrom.value||!financeTo.value)resetFinancePeriod();
+    const period=new URLSearchParams({from:financeFrom.value,to:financeTo.value});
+    try {
+      const {totals,rows}=await staffAdminApi('finance?'+period);
+      if(version!==requestNumber)return;
+      const summary=node('dl','','owner-finance-totals');
+      const confirmedFees=rows.some(entry=>entry.processorFeeCents!==null);
+      const reconciled=totals.orders>totals.unreconciled;
+      const metrics=[['Receita bruta',totals.grossCents],['Tarifa Mercado Pago',confirmedFees||!rows.length?totals.processorFeeCents:null],['Líquido conciliado',reconciled||!rows.length?totals.netCents:null],['Reembolsos e estornos',totals.refundCents]];
+      for(const [label,value] of metrics) {
+        const card=node('div');
+        card.append(node('dt',label),node('dd',financeMoney(value)));
+        summary.append(card);
+      }
+      records.append(summary);
+      const incomplete=totals.unreconciled+totals.excluded;
+      status.textContent=totals.orders===1?'1 pedido no período':`${totals.orders} pedidos no período`;
+      if(incomplete)records.append(node('p',`${incomplete} ${incomplete===1?'registro exige':'registros exigem'} conferência. O líquido soma apenas os pedidos conciliados.`, 'owner-finance-note'));
+      if(!rows.length)return;
+      const list=node('div','','owner-finance-list');
+      const moreFinance=button('Mostrar mais pedidos',()=>appendRows());
+      let offset=0;
+      function appendRows() {
+        for(const entry of rows.slice(offset,offset+25)) {
+          const card=node('article','','owner-finance-order');
+          const header=node('header');
+          const title=node('strong',entry.title||'Pedido');
+          const link=node('a','#'+entry.code);
+          link.href='/pedido?id='+encodeURIComponent(entry.code);
+          header.append(title,link,node('small',date.format(entry.paidAtMs)));
+          const breakdown=node('dl','','owner-finance-breakdown');
+          const columns=[['Pago pelo comprador',entry.totalCents],['Comissão original',entry.commissionCents],['Tarifa Mercado Pago',entry.processorFeeCents],['Líquido',entry.netCents]];
+          if(entry.refundedCents||entry.status!=='paid')columns.push(['Estornado',entry.refundedCents]);
+          for(const [label,value] of columns) {
+            const item=node('div'); item.append(node('dt',label),node('dd',financeMoney(value))); breakdown.append(item);
+          }
+          card.append(header,breakdown);
+          if(entry.status!=='paid')card.append(node('p',entry.status==='refunded'?'Estorno integral':'Ajuste em conferência','owner-finance-note'));
+          if(entry.netCents===null) {
+            const action=button('Consultar Mercado Pago',async()=>{
+              action.disabled=true;
+              try {
+                const result=await staffAdminApi('finance/sync?'+new URLSearchParams({order:entry.code}),{});
+                if(version!==requestNumber)return;
+                if(result.netCents!==null)await load('finance');
+                else status.textContent='O Mercado Pago ainda não informou todos os valores para conciliar este pedido.';
+              } catch(error) {if(version===requestNumber)status.textContent=publicErrorMessage(error);}
+              finally {action.disabled=false;}
+            });
+            card.append(action);
+          }
+          list.append(card);
+        }
+        offset+=25;
+        moreFinance.hidden=offset>=rows.length;
+      }
+      records.append(list,moreFinance);
+      appendRows();
+    } catch(error) {if(version===requestNumber)status.textContent=publicErrorMessage(error);}
+  }
   const areaLabels={ads:'Anúncios',identity:'Verificação de identidade',chat:'Moderação de chat',support:'Suporte',withdrawals:'Saques'};
   const decisionLabels={approved:'Aprovado',rejected:'Recusado',finished:'Concluído',cancelled:'Cancelado',forwarded:'Encaminhado',paid:'Pagamento registrado'};
 
@@ -306,6 +376,8 @@
     nextPage='';
     rows=[];
     more.hidden=true;
+    el('ownerFinance').hidden=key!=='finance';
+    el('ownerToolbar').hidden=key==='finance';
     withdrawalControls.hidden=key!=='withdrawals';
     withdrawalState.disabled=withdrawalSource.value==='legacy';
     navigation.querySelectorAll('button').forEach(control => {
@@ -316,6 +388,7 @@
     records.replaceChildren();
     status.textContent = 'Carregando ' + tab.label + '…';
     search.disabled = true;
+    if(key==='finance')return loadFinance(version);
     if(key==='decisions')return loadDecisions();
     if(key==='withdrawals'){
       timer=setInterval(()=>{
@@ -337,6 +410,7 @@
   }
 
   search.oninput = render;
+  el('ownerFinanceForm').onsubmit=event=>{event.preventDefault();load('finance');};
   withdrawalSource.onchange=()=>load('withdrawals');
   withdrawalState.onchange=render;
   more.onclick=()=>activeTab==='decisions'?loadDecisions(true):loadWithdrawals(true);
@@ -362,6 +436,7 @@
       activeTab = null;
       rows = [];
       search.value = '';
+      resetFinancePeriod();
       records.replaceChildren();
       status.textContent = '';
     }

@@ -2,7 +2,7 @@
 import {firestoreService} from './firestore-service.mjs';
 import {maxReadMember, maxUser, maxValidCPF} from './max-core.mjs';
 import {homeTrends,trendCategory} from './home-trends.mjs';
-import {manualIdentity,manualIdentityRequestLimit} from './manual-identity.mjs';
+import {identityReviewerUid,manualIdentity,manualIdentityRequestLimit} from './manual-identity.mjs';
 import {accountData,accountLookupCep} from './account-data.mjs';
 import {getOrCreateAccountCode} from './account-code.mjs';
 import {chatSystemEvent,closeChatMediation,mediationNotifications,publicStaffRoles,staffOperations} from './staff-operations.mjs';
@@ -99,6 +99,93 @@ async function marketMP(env,fetcher,id) {
   if(!response.ok) marketError('Não foi possível consultar o Pix.',502);
   return response.json();
 }
+function reportedCents(value) {
+  if (!['number','string'].includes(typeof value) || String(value).trim()==='') return null;
+  const cents=Math.round(Number(value)*100);
+  return Number.isSafeInteger(cents)&&cents>=0 ? cents : null;
+}
+function marketFinancePayment(payment,status) {
+  const adjusted=status==='refunded';
+  const charges=Array.isArray(payment.charges_details)?payment.charges_details.filter(row=>row?.name==='mercadopago_fee'&&row.accounts?.from==='collector'):[];
+  let processorFeeCents=null;
+  if(charges.length) {
+    const balances=charges.map(row=>{
+      const original=reportedCents(row.amounts?.original),returned=reportedCents(row.amounts?.refunded);
+      return original===null || (adjusted&&returned===null) || (returned??0)>original ? null : original-(returned??0);
+    });
+    if(balances.every(value=>value!==null))processorFeeCents=balances.reduce((sum,value)=>sum+value,0);
+  } else if(!adjusted&&Array.isArray(payment.fee_details)) {
+    const fees=payment.fee_details.filter(row=>row?.type==='mercadopago_fee'&&row.fee_payer==='collector').map(row=>reportedCents(row.amount));
+    if(fees.length&&fees.every(value=>value!==null))processorFeeCents=fees.reduce((sum,value)=>sum+value,0);
+  }
+  const total=reportedCents(payment.transaction_amount);
+  const refundedCents=adjusted?(payment.status==='charged_back'||payment.status==='refunded'?total:reportedCents(payment.transaction_amount_refunded)):0;
+  return {processorFeeCents,refundedCents,processorUpdatedAtMs:Date.parse(payment.date_last_updated||'')||0};
+}
+function marketFinanceUpdate(proof,payment,status) {
+  const next=marketFinancePayment(payment,status),current=proof.data.financePayment;
+  if(current&&(current.processorUpdatedAtMs>next.processorUpdatedAtMs ||
+    (current.refundedCents>0&&status==='approved') ||
+    (current.processorUpdatedAtMs===next.processorUpdatedAtMs&&current.refundedCents===next.refundedCents&&next.processorFeeCents===null)))return current;
+  return next;
+}
+function marketFinanceDate(value) {
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(value||'')) marketError('Informe as datas do período.');
+  const day=Date.parse(value+'T00:00:00Z');
+  if(!Number.isFinite(day)||new Date(day).toISOString().slice(0,10)!==value)marketError('Informe uma data válida.');
+  return day+3*3600000;
+}
+function marketFinanceRow(order,proof) {
+  const totalCents=marketCents(proof.total);
+  const commissionCents=totalCents-reportedCents(order.sellerNet);
+  const finance=proof.financePayment;
+  const refundRecorded=order.status==='reembolsado'||finance?.refundedCents>0;
+  const refundedCents=refundRecorded?(finance?.refundedCents??null):0;
+  const needsReview=refundRecorded&&refundedCents!==totalCents;
+  const grossCents=needsReview?null:refundRecorded?0:commissionCents;
+  const processorFeeCents=refundRecorded&&!finance?.refundedCents?null:(finance?.processorFeeCents??null);
+  return {code:order.code,title:order.adTitle,paidAtMs:order.paidAtMs,totalCents,commissionCents,refundedCents,grossCents,processorFeeCents,
+    netCents:grossCents===null||processorFeeCents===null?null:grossCents-processorFeeCents,
+    status:refundRecorded?(needsReview?'review':'refunded'):'paid'};
+}
+export async function marketFinanceReport(db,params) {
+  const start=marketFinanceDate(params.get('from')),end=marketFinanceDate(params.get('to'))+86400000;
+  if(end<=start||end-start>93*86400000)marketError('Escolha um período de até 93 dias.');
+  const limit=500, orders=await db.marketPaidOrders(start,end,limit+1);
+  if(orders.length>limit)marketError('Há mais de 500 pagamentos neste período. Escolha datas mais próximas para calcular totais completos.',422);
+  const eligible=orders.filter(order=>order.secureVersion===1&&order.sellerWalletApplied===true&&reportedCents(order.sellerNet)!==null);
+  const paths=eligible.map(order=>'marketOrderProofs/'+marketId(order.code));
+  const references=[];
+  for(let index=0;index<paths.length;index+=100) references.push(...await db.getMany(paths.slice(index,index+100),['total','paymentVerified','financePayment']));
+  const proofs=new Map(references.map(record=>[record.path,record.data]));
+  const rows=eligible.flatMap(order=>{
+    const proof=proofs.get('marketOrderProofs/'+order.code);
+    return proof&&order.total===proof.total&&!!order.paymentVerified===!!proof.paymentVerified?[marketFinanceRow(order,proof)]:[];
+  });
+  const totals={orders:rows.length,grossCents:0,processorFeeCents:0,netCents:0,refundCents:0,unreconciled:0,excluded:orders.length-rows.length};
+  for(const row of rows) {
+    totals.grossCents+=row.grossCents??0;
+    totals.processorFeeCents+=row.processorFeeCents??0;
+    totals.netCents+=row.netCents??0;
+    totals.refundCents+=row.refundedCents??0;
+    if(row.netCents===null)totals.unreconciled++;
+  }
+  return {totals,rows};
+}
+async function marketFinanceSync(db,env,fetcher,id) {
+  const initial=(await db.get('orders/'+id)).data;
+  await marketSecure(db,initial);
+  if(!initial.paidAtMs||!initial.mpPaymentId||reportedCents(initial.sellerNet)===null)marketError('Pedido sem pagamento confirmado.',409);
+  const payment=await marketMP(env,fetcher,initial.mpPaymentId);
+  return marketAtomic(db,async()=>{
+    const order=(await db.get('orders/'+id)).data,proof=await marketSecure(db,order);
+    const status=marketCheckPayment(payment,order,initial.mpPaymentId);
+    if(payment.live_mode!==true||!['approved','refunded'].includes(status))marketError('O Mercado Pago ainda não confirmou este pagamento.',409);
+    const financePayment=marketFinanceUpdate(proof,payment,status);
+    if(JSON.stringify(proof.data.financePayment)!==JSON.stringify(financePayment))await db.commit([{doc:proof,patch:{financePayment}}]);
+    return marketFinanceRow(order,{...proof.data,financePayment});
+  });
+}
 export async function marketSettle(db,payment,orderId) {
   return marketAtomic(db,async()=>{
     const doc=await db.get('orders/'+marketId(orderId)),order=doc.data;
@@ -107,11 +194,16 @@ export async function marketSettle(db,payment,orderId) {
     const status=marketCheckPayment(payment,order,payment.id);
     if(status==='refunded') {
       const wallet=await db.get('financialWallets/'+marketId(order.sellerUid));
-      await db.commit([{doc,patch:{status:'reembolsado',paymentVerified:false,updatedAtMs:Date.now()}},{doc:proof,patch:{paymentVerified:false}},{doc:wallet,patch:{securityHold:true,securityHoldReason:'Pagamento estornado: '+order.code}}]);
+      const financePayment=payment.live_mode===true ? marketFinanceUpdate(proof,payment,status) : (proof.data.financePayment||null);
+      await db.commit([{doc,patch:{status:'reembolsado',paymentVerified:false,updatedAtMs:Date.now()}},{doc:proof,patch:{paymentVerified:false,financePayment}},{doc:wallet,patch:{securityHold:true,securityHoldReason:'Pagamento estornado: '+order.code}}]);
       return {status:'refunded',approved:false};
     }
     if(status!=='approved') return {status,approved:false};
-    if(order.paymentVerified) return {status:'approved',approved:true};
+    const financePayment=marketFinanceUpdate(proof,payment,status);
+    if(order.paymentVerified) {
+      if(JSON.stringify(proof.data.financePayment)!==JSON.stringify(financePayment))await db.commit([{doc:proof,patch:{financePayment}}]);
+      return {status:'approved',approved:true};
+    }
     if(order.sellerWalletApplied) marketError('Pagamento em conferência administrativa.',409);
     const paidAt=Date.parse(payment.date_approved||'');
     if(!Number.isFinite(paidAt)||paidAt<=0||paidAt>Date.now()+300000) marketError('Data de pagamento inválida.',409);
@@ -138,7 +230,7 @@ export async function marketSettle(db,payment,orderId) {
     const accountNotice=typeof order.accountDeclared==='boolean'?{}:marketAccountNotice(ad);
     changes.push({doc,patch:{status:'pago',paymentVerified:true,paidAtMs:paidAt,releaseEarliestAtMs:paidAt+MARKET_RELEASE,
       ...accountNotice,stockApplied:true,stockNeedsReview:stockIssue,sellerWalletApplied:true,sellerNet:cents/100,updatedAtMs:Date.now()}});
-    changes.push({doc:proof,patch:{paymentVerified:true}});
+    changes.push({doc:proof,patch:{paymentVerified:true,financePayment}});
     changes.push(marketNotification(order.sellerUid,order,'Pagamento confirmado',order.adTitle));
     await db.commit(changes);
     return {status:'approved',approved:true};
@@ -386,6 +478,12 @@ export async function marketHandle(request,env,dependencies={}) {
     await rate(env,user.uid+':'+path,path==='/market/help'||path==='/market/identity/submit'?3:path==='/create-pix'||path==='/market/orders'||path==='/market/identity/status'?10:60);
     if(path==='/market/identity/submit'&&request.method==='POST'&&user.emailVerified)await rate(env,'identity:submit',40,86400000);
     if(path.startsWith('/market/identity/'))return reply(await manualIdentity(db,user,env,request,path));
+    if(path==='/market/staff/finance'||path==='/market/staff/finance/sync') {
+      if(user.uid!==identityReviewerUid)marketError('Resumo reservado à Administração.',403);
+      if(path.endsWith('/sync')&&request.method==='POST')return reply(await marketFinanceSync(db,env,fetcher,marketId(url.searchParams.get('order'))));
+      if(path.endsWith('/finance')&&request.method==='GET')return reply(await marketFinanceReport(db,url.searchParams));
+      marketError('Rota não encontrada.',404);
+    }
     if(path.startsWith('/market/staff/withdrawals'))return reply(await staffWithdrawals(db,user,request,path));
     if(path.startsWith('/market/staff/'))return reply(await staffOperations(db,user,request,path,env));
     if(path==='/market/account-code'&&request.method==='POST')return reply(await getOrCreateAccountCode(db,user.uid));

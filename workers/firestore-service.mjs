@@ -99,6 +99,16 @@ export function firestoreService(env, fetcher = fetch) {
     async recentWithdrawals(pageSize,cursor) {
       return this.recentCollection('secureWithdrawals',pageSize,cursor);
     },
+    async marketPaidOrders(start,end,limit) {
+      const fields=['code','adTitle','paidAtMs','total','feePercent','sellerNet','status','secureVersion','paymentVerified','sellerWalletApplied'];
+      const dateFilter=(op,value)=>({fieldFilter:{field:{fieldPath:'paidAtMs'},op,value:firestoreValue(value)}});
+      const rows=await call(':runQuery',{method:'POST',body:{structuredQuery:{
+        from:[{collectionId:'orders'}],select:{fields:fields.map(fieldPath=>({fieldPath}))},
+        where:{compositeFilter:{op:'AND',filters:[dateFilter('GREATER_THAN_OR_EQUAL',start),dateFilter('LESS_THAN',end)]}},
+        orderBy:[{field:{fieldPath:'paidAtMs'},direction:'DESCENDING'}],limit
+      }}});
+      return rows.filter(row=>row.document).map(({document:doc})=>firestoreDecode({mapValue:{fields:doc.fields}}));
+    },
     async orderChatMessages(orderId,cursor) {
       const parent='/orders/'+orderId;
       const query={from:[{collectionId:'messages'}],
