@@ -471,6 +471,15 @@ async function maxSync(db, env, record, payment, liveEvent = false) {
   const saved = await db.prepare('SELECT status, live, paid_at FROM max_payments WHERE payment_id = ?').bind(record.payment_id).first();
   return {status: saved.status, live: saved.live, paidAt: saved.paid_at};
 }
+
+function maxPixDetails(payment, orders, status) {
+  const pix = orders ? payment.transactions.payments[0] : null;
+  const transaction = pix?.payment_method || payment.point_of_interaction?.transaction_data || {};
+  const expiresAt = pix?.date_of_expiration || payment.date_of_expiration || null;
+  const expiration = Date.parse(expiresAt || '');
+  const payable = status === 'pending' && (!Number.isFinite(expiration) || expiration > Date.now());
+  return {expiresAt,qrCode:payable ? transaction.qr_code || '' : '',qrBase64:payable ? transaction.qr_code_base64 || '' : ''};
+}
 async function maxCheckout(request, env, user, fetcher) {
   if (!maxSalesEnabled(env)) maxError('As assinaturas MAX ainda não foram abertas.', 503);
   const body = await request.json();
@@ -522,10 +531,7 @@ async function maxCheckout(request, env, user, fetcher) {
   }
   const record = {payment_id: String(payment.id), reference, uid: user.uid};
   const state = await maxSync(db, env, record, payment);
-  const pix = orders ? payment.transactions.payments[0] : null;
-  const transaction = pix?.payment_method || payment.point_of_interaction?.transaction_data || {};
-  return {paymentId: record.payment_id, status: state.status, qrCode: transaction.qr_code || '', qrBase64: transaction.qr_code_base64 || '',
-    expiresAt: pix?.date_of_expiration || payment.date_of_expiration || null, member: await maxPublic(db, user.uid)};
+  return {paymentId: record.payment_id, status: state.status, ...maxPixDetails(payment, orders, state.status), member: await maxPublic(db, user.uid)};
 }
 async function handleMaxRequest(request, env, fetcher = fetch) {
   try {
@@ -585,7 +591,8 @@ async function handleMaxRequest(request, env, fetcher = fetch) {
       if (!record) maxError('Pagamento não encontrado.', 404);
       const payment = await maxMP(env, fetcher, record);
       const state = await maxSync(db, env, record, payment);
-      return maxJSON({paymentId: id, status: state.status, member: await maxPublic(db, user.uid)});
+      const details = url.searchParams.get('resume') === '1' ? maxPixDetails(payment,record.reference.startsWith(maxOrderPrefix),state.status) : {};
+      return maxJSON({paymentId: id, status: state.status, ...details, member: await maxPublic(db, user.uid)});
     }
     if (path === '/max/profile' && request.method === 'PUT') {
       if (!(await maxMember(db, user.uid)).active) maxError('Sua assinatura MAX precisa estar ativa para salvar a loja.', 403);

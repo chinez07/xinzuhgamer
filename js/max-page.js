@@ -6,7 +6,7 @@
   var days = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
   function el(id) {return document.getElementById(id);}
   function message(text, error) {el('maxMessage').hidden = !text; el('maxMessage').textContent = text; el('maxMessage').className = 'max-message' + (error ? ' error' : '');}
-  function paymentStatus(value) {return ({pending: 'aguardando pagamento', in_process: 'em análise', approved: 'aprovado', rejected: 'recusado', cancelled: 'cancelado', refunded: 'estornado', charged_back: 'contestado', test_payment: 'pagamento de teste'})[value] || 'aguardando confirmação';}
+  function paymentStatus(value) {return ({pending: 'aguardando pagamento', in_process: 'em análise', approved: 'aprovado', rejected: 'recusado', cancelled: 'cancelado', expired: 'vencido', refunded: 'estornado', charged_back: 'contestado', test_payment: 'pagamento de teste'})[value] || 'aguardando confirmação';}
   function date(value) {return new Date(value).toLocaleString('pt-BR', {timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short'});}
   function requestKey() {return 'bloxzuh-max-checkout-' + uid;}
   function clearRequest() {try {localStorage.removeItem(requestKey());} catch (e) {}}
@@ -119,7 +119,7 @@
     var pending = (data.payments || []).find(function (p) {return ['pending', 'in_process'].indexOf(p.status) >= 0;});
     el('maxPending').hidden = !pending;
     if (pending) {
-      el('maxPending').textContent = 'Você tem um Pix pendente. Use “Gerar Pix” para retomar a cobrança deste aparelho ou consulte a confirmação.';
+      el('maxPending').textContent = 'Você tem um Pix pendente. Consulte a cobrança para ver o código e o status do pagamento.';
       paymentId = pending.payment_id; el('maxCheckExisting').hidden = false;
     } else el('maxCheckExisting').hidden = true;
   }
@@ -140,11 +140,11 @@
     } catch (e) {if (expected === revision) {message(e.message, true); if (e.status === 409) await reloadAccount(expected);}}
     finally {el('maxStartTrial').disabled = false;}
   });
-  async function checkPayment() {
+  async function checkPayment(resume) {
     if (!paymentId || !uid) return;
-    var expected = revision;
-    var data = await api('payment?id=' + encodeURIComponent(paymentId), {auth: true});
-    if (expected !== revision) return;
+    var expected = revision, requestedPayment = paymentId;
+    var data = await api('payment?id=' + encodeURIComponent(requestedPayment) + (resume ? '&resume=1' : ''), {auth: true});
+    if (expected !== revision || requestedPayment !== paymentId) return;
     el('maxPaymentState').textContent = data.status === 'approved' ? 'Pagamento aprovado. Clube MAX ativo!' :
       (data.status === 'test_payment' ? 'Pagamento de teste não ativa assinatura de produção.' : 'Status do Pix: ' + paymentStatus(data.status));
     if (data.status === 'approved' && data.member.active) {
@@ -152,10 +152,20 @@
       message('Pagamento confirmado! Agora personalize sua loja MAX.');
       el('maxPayment').hidden = true;
       await reloadAccount(expected);
-    } else if (['rejected', 'cancelled', 'refunded', 'charged_back', 'test_payment'].indexOf(data.status) >= 0) {
+    } else if (['rejected', 'cancelled', 'expired', 'refunded', 'charged_back', 'test_payment'].indexOf(data.status) >= 0) {
       clearInterval(polling); polling = null; clearRequest();
+      el('maxPayment').hidden = true;
       message('Este Pix não ativou a assinatura. Status: ' + paymentStatus(data.status) + '.', true);
       await reloadAccount(expected);
+    } else if (resume) {
+      if (data.qrCode || data.qrBase64) {
+        message('');
+        showPayment(data);
+      } else {
+        var expiration = Date.parse(data.expiresAt || '');
+        if (Number.isFinite(expiration) && expiration <= Date.now()) clearRequest();
+        message(Number.isFinite(expiration) && expiration <= Date.now() ? 'O prazo deste Pix terminou. Se ainda precisa pagar, gere um novo Pix.' : 'Status do Pix: ' + paymentStatus(data.status) + '.');
+      }
     }
   }
   function showPayment(data) {
@@ -193,7 +203,7 @@
     } catch (e) {if (expected !== revision) return; if (e.status === 409) {clearRequest(); await reloadAccount(expected).catch(function () {});} message(e.message, true);} finally {if (expected === revision) el('maxGenerate').disabled = memberActive || !salesEnabled;}
   });
   [el('maxCheckNow'), el('maxCheckExisting')].forEach(function (button) {button.addEventListener('click', async function () {
-    button.disabled = true; try {await checkPayment();} catch (e) {message(e.message, true);} finally {button.disabled = false;}
+    button.disabled = true; try {await checkPayment(button === el('maxCheckExisting'));} catch (e) {message(e.message, true);} finally {button.disabled = false;}
   });});
   el('maxCopy').addEventListener('click', async function () {
     try {await navigator.clipboard.writeText(el('maxPixCode').value); el('maxCopy').textContent = 'Código copiado';}

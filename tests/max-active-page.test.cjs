@@ -42,3 +42,14 @@ test('Server-confirmed expiry shows purchase again and preserves the closed-sale
   p.context.salesEnabled=false;p.context.renderMember({member:{active:false}});
   assert.equal(p.el('maxCheckout').hidden,true);assert.equal(p.el('maxGenerate').disabled,true);
 });
+test('Resume checks the stored payment and reopens its QR code',async()=>{
+  const p=page(),calls=[];
+  Object.assign(p.context,{revision:1,paymentId:'ORD12345678',paymentStatus:()=> 'aguardando pagamento',setInterval:()=>1,
+    message(){},api:async path=>{calls.push(path);return {paymentId:'ORD12345678',status:'pending',qrCode:'existing-code',qrBase64:'mock'};}});
+  p.el('maxPayment').scrollIntoView=()=>{};
+  vm.runInContext(source.slice(source.indexOf('  async function checkPayment('),source.indexOf("  el('maxCheckoutForm').addEventListener")),p.context);
+  await p.context.checkPayment(true);
+  assert.deepEqual(calls,['payment?id=ORD12345678&resume=1']);
+  assert.equal(p.el('maxPayment').hidden,false);
+  assert.equal(p.el('maxPixCode').value,'existing-code');
+});

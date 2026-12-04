@@ -176,6 +176,24 @@ test('A pending or client-declared approved payment cannot grant MAX', async () 
   const member = await f.call('public?uid=alice', null, null);
   assert.equal(member.body.active, false);
 });
+test('A signed-in owner can reopen an existing Pix from either API without issuing a new charge',async()=>{
+  for(const dedicated of [false,true]){
+    const f=fixture();
+    if(dedicated)Object.assign(f.env,dedicatedConfig);
+    const {body:invoice}=await f.checkout();
+    const path='payment?id='+invoice.paymentId;
+    assert.equal((await f.call(path)).body.qrCode,undefined);
+    const resumed=await f.call(path+'&resume=1');
+    assert.equal(resumed.body.qrCode,invoice.qrCode);
+    assert.equal(resumed.body.qrBase64,invoice.qrBase64);
+    assert.equal((await f.call(path+'&resume=1',null,'bob')).status,404);
+    const charge=f.payments.get(invoice.paymentId);
+    const pix=dedicated ? charge.transactions.payments[0] : charge;
+    pix.date_of_expiration=new Date(Date.now()-1000).toISOString();
+    assert.equal((await f.call(path+'&resume=1')).body.qrCode,'');
+    assert.equal(f.created,1);
+  }
+});
 test('Approved Pix grants 30 days, repeated webhook/status never extends it', async () => {
   const f = fixture(), invoice = await f.checkout(); f.approve(invoice.body.paymentId);
   const first = await f.call('payment?id=' + invoice.body.paymentId);
