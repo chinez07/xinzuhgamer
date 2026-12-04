@@ -57,10 +57,6 @@
   }
   if(!buyer&&o.status==='pago'&&canChat)action('Marcar em entrega',()=>changeStatus('em_entrega'));
   if(buyer&&canChat&&['pago','em_entrega'].includes(o.status)&&!o.supportOpenId)action('Confirmar recebimento',()=>{if(confirm('Você já recebeu e conferiu o produto? A confirmação permite liberar o saldo após o prazo de proteção.'))changeStatus('concluido');});
-  if(buyer&&o.deliveryDueAtMs){
-   const delay=element('button','Pedir mediação por atraso');delay.type='button';delay.id='reportDelayButton';delay.hidden=true;
-   delay.onclick=()=>openReport('delivery_delay');$('orderActions').append(delay);
-  }
   $('orderNotice').textContent=o.supportOpenId?'Há uma solicitação de ajuda aberta. O saque fica bloqueado durante a análise.':'O saldo só fica disponível após a confirmação de recebimento e dez dias do pagamento.';
   const support=$('supportState');
   support.replaceChildren();
@@ -191,47 +187,51 @@
  $('loadOlder').onclick=older;$('newMessages').onclick=scrollBottom;$('chatScroll').onscroll=()=>{if(bottom()){$('newMessages').hidden=true;acknowledge();}};document.addEventListener('visibilitychange',acknowledge);window.addEventListener('focus',acknowledge);
  $('imageInput').onchange=chooseImage;$('removeAttachment').onclick=removeImage;$('closeImage').onclick=()=>$('imageDialog').close();
  const reportPolicy=globalThis.ZuhStoreReportPolicy;
- let reportBusy=false,reportExpiryTimer,reportKind='other';
+ const reportDate=new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Fortaleza'});
+ let reportBusy=false,reportExpiryTimer;
+ function mayOpenMediation(order,now=Date.now()){
+   const opens=reportPolicy.mediationOpensAt(order);
+   return reportPolicy.canReport(order,now)&&opens!==null&&now>=opens;
+ }
  function refreshReportAvailability(){
    clearTimeout(reportExpiryTimer);
-   const now=Date.now(),end=reportPolicy.deadline(state.order),available=reportPolicy.canReport(state.order,now);
+   const now=Date.now(),order=state.order,end=reportPolicy.deadline(order),opens=reportPolicy.mediationOpensAt(order);
+   const withinWindow=reportPolicy.canReport(order,now),available=mayOpenMediation(order,now);
    const button=$('helpButton');
-   button.hidden=!state.order;
-   button.disabled=!available;
-   $('helpButtonLabel').textContent=state.order&&!available?'Reportar problema · Prazo expirado':'Reportar problema';
-   const order=state.order, overdue=reportPolicy.deliveryLate(order,now);
-   const canReportDelay=available&&state.user?.uid===order?.buyerUid&&order?.paymentVerified&&['pago','em_entrega'].includes(order.status)&&!order.supportOpenId;
-   const delay=$('reportDelayButton');
-   if(delay)delay.hidden=!canReportDelay||!overdue;
-   const refreshAt=Math.min(end??Infinity,canReportDelay&&!overdue&&order.deliveryDueAtMs>now?order.deliveryDueAtMs:Infinity);
-   if(available&&Number.isFinite(refreshAt))reportExpiryTimer=setTimeout(refreshReportAvailability,Math.min(2147483647,Math.max(1,refreshAt-now)));
-   if(!available&&$('helpDialog').open&&!state.order?.supportOpenId&&!reportBusy){
+   button.hidden=!order;
+   button.disabled=!available&&!order?.supportOpenId;
+   $('helpButtonLabel').textContent=order?.supportOpenId?'Ver mediação':available?'Abrir mediação':'Mediação indisponível';
+   const hint=$('mediationAvailability');
+   hint.hidden=!order||!!order.supportOpenId||available;
+   hint.textContent=!withinWindow?'O prazo para abrir uma mediação terminou.':opens===null?'A mediação é liberada após a confirmação do Pix e o prazo de abertura.':'Você poderá abrir uma mediação em '+reportDate.format(opens)+'.';
+   const refreshAt=Math.min(end??Infinity,opens!==null&&opens>now?opens:Infinity);
+   if(withinWindow&&Number.isFinite(refreshAt))reportExpiryTimer=setTimeout(refreshReportAvailability,Math.min(2147483647,Math.max(1,refreshAt-now)));
+   if(!withinWindow&&$('helpDialog').open&&!order?.supportOpenId&&!reportBusy){
      $('helpResult').textContent='O prazo para reportar um problema neste pedido terminou.';
    }
    reportCount();
  }
  window.addEventListener('focus',refreshReportAvailability);
  window.addEventListener('pageshow',refreshReportAvailability);
- function reportCount(){const length=$('helpReason').value.trim().length;$('helpCount').value=String(length);$('helpCounter').classList.toggle('is-valid',length>=10);$('reportSubmit').disabled=reportBusy||!reportPolicy.canReport(state.order)||length<10||length>2000;}
+ function reportCount(){const length=$('helpReason').value.trim().length;$('helpCount').value=String(length);$('helpCounter').classList.toggle('is-valid',length>=10);$('reportSubmit').disabled=reportBusy||!mayOpenMediation(state.order)||length<10||length>2000;}
  function reportTicket(id){$('helpResult').replaceChildren(document.createTextNode('Solicitação '+id+' registrada. '));const link=element('a','Acompanhar resposta');link.href='suporte.html?ticket='+encodeURIComponent(id);$('helpResult').append(link);$('reportInputWrap').hidden=true;$('reportSubmit').hidden=true;$('closeHelp').textContent='Fechar';}
  function closeReport(){if(!reportBusy)$('helpDialog').close();}
- function openReport(kind){
-   if(!reportPolicy.canReport(state.order)){refreshReportAvailability();return;}
-   reportKind=kind;
-   $('reportTitle').textContent=kind==='delivery_delay'?'Pedir mediação por atraso':'Reportar problema';
+ function openReport(){
+   if(!state.order?.supportOpenId&&!mayOpenMediation(state.order)){refreshReportAvailability();return;}
+   $('reportTitle').textContent=state.order.supportOpenId?'Acompanhar mediação':'Abrir mediação';
    $('helpResult').replaceChildren();$('reportInputWrap').hidden=false;$('reportSubmit').hidden=false;$('closeHelp').textContent='Cancelar';
    $('reportPaymentNotice').textContent=state.order?.paymentVerified&&state.order?.secureVersion===1?'Em pedidos com pagamento confirmado, a solicitação bloqueia novos saques do vendedor durante a análise. Valores já transferidos não são devolvidos automaticamente.':'O pagamento deste pedido ainda não foi confirmado pelo serviço atual. A solicitação será encaminhada para conferência e não executa cobrança nem estorno.';
    if(state.order?.supportOpenId)reportTicket(state.order.supportOpenId);
    reportCount();$('helpDialog').showModal();if(!state.order?.supportOpenId)$('helpReason').focus();
  }
- $('helpButton').onclick=()=>openReport('other');
+ $('helpButton').onclick=openReport;
  $('helpReason').addEventListener('input',reportCount);$('closeHelp').onclick=closeReport;$('closeHelpX').onclick=closeReport;
  $('helpDialog').addEventListener('cancel',event=>{if(reportBusy)event.preventDefault();});
  $('helpDialog').addEventListener('click',event=>{if(event.target!==$('helpDialog'))return;const box=$('helpDialog').getBoundingClientRect();if(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom)closeReport();});
  $('helpForm').onsubmit=async event=>{
-   event.preventDefault();const reason=$('helpReason').value.trim();if(reportBusy||reason.length<10||reason.length>2000||!reportPolicy.canReport(state.order)){refreshReportAvailability();return;}
+   event.preventDefault();const reason=$('helpReason').value.trim();if(reportBusy||reason.length<10||reason.length>2000||!mayOpenMediation(state.order)){refreshReportAvailability();return;}
    reportBusy=true;reportCount();$('helpReason').readOnly=true;$('closeHelp').disabled=true;$('closeHelpX').disabled=true;$('reportSubmit').textContent='Enviando…';$('helpResult').textContent='';
-   try{const result=await api('/market/help',{orderId:state.id,reason,kind:reportKind,chatReviewNotice:1});reportTicket(result.id);$('helpReason').value='';}
+   try{const result=await api('/market/help',{orderId:state.id,reason,chatReviewNotice:1});reportTicket(result.id);$('helpReason').value='';}
    catch(error){$('helpResult').textContent=publicErrorMessage(error);}
    finally{reportBusy=false;$('helpReason').readOnly=false;$('closeHelp').disabled=false;$('closeHelpX').disabled=false;$('reportSubmit').textContent='Enviar para análise';reportCount();}
  };

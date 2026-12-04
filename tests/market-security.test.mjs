@@ -78,8 +78,8 @@ test('VIP é opcional, calculado pelo servidor e limitado a R$ 4,90',()=>{
   assert.throws(()=>marketQuote(ad,{vipPlan:'priority',expectedTotal:20},buyer),/preço mudou/);
   assert.throws(()=>marketQuote({...ad,deliveryHours:24},{expectedDeliveryHours:1},buyer),/prazo de entrega mudou/);
 });
-test('Pix VIP conserva o repasse e abre mediação prioritária por atraso só após o vencimento',async()=>{
-  const terms={subtotal:20,total:20.40,vipPlan:'priority',priorityFeeCents:40,deliveryHours:1};
+test('Pix VIP conserva o repasse e libera mediação em 10 horas mesmo com entrega em 3 dias',async()=>{
+  const terms={subtotal:20,total:20.40,vipPlan:'priority',priorityFeeCents:40,deliveryHours:72};
   const secured={...order,...terms};
   const proof=Object.fromEntries(Object.keys({...terms,code:0,adId:0,buyerUid:0,sellerUid:0,price:0,quantity:0,feePercent:0,itemIndex:0}).map(key=>[key,secured[key]]));
   const db=memory({'ads/ADTEST':ad,'orders/BZTEST':secured,'marketOrderProofs/BZTEST':proof});
@@ -87,15 +87,14 @@ test('Pix VIP conserva o repasse e abre mediação prioritária por atraso só a
   await marketSettle(db,{...payment,transaction_amount:20.40,date_approved:new Date(paidAt).toISOString()},'BZTEST');
   const doc=await db.get('orders/BZTEST');
   assert.equal(doc.data.sellerNet,18);
-  assert.equal(doc.data.deliveryDueAtMs,paidAt+3600000);
-  const details={orderId:'BZTEST',kind:'delivery_delay',chatReviewNotice:1,reason:'Não recebi até o prazo informado.'};
-  await assert.rejects(marketHelp(db,buyer,details),/ainda não foi atingido/);
-  await db.commit([{doc,patch:{deliveryDueAtMs:Date.now()-1000}}]);
-  await assert.rejects(marketHelp(db,seller,details),/ainda não foi atingido/);
+  assert.equal(doc.data.deliveryDueAtMs,paidAt+72*3600000);
+  assert.equal(globalThis.ZuhStoreReportPolicy.mediationOpensAt(doc.data),paidAt+10*3600000);
+  const details={orderId:'BZTEST',chatReviewNotice:1,reason:'Preciso de ajuda com o pedido VIP.'};
+  await assert.rejects(marketHelp(db,buyer,details),/10 horas/);
+  await db.commit([{doc,patch:{paidAtMs:Date.now()-10*3600000}}]);
   const result=await marketHelp(db,buyer,details);
   const ticket=(await db.get('supportTickets/'+result.id)).data;
   assert.equal(ticket.vipPriority,true);
-  assert.equal(ticket.kind,'delivery_delay');
   assert.ok(ticket.vipResponseTargetAtMs>ticket.createdAtMs);
   db.getMany=paths=>Promise.all(paths.map(path=>db.get(path)));
   db.marketPaidOrders=async()=>[(await db.get('orders/BZTEST')).data];

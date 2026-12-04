@@ -11,6 +11,11 @@
     return !!order && (end === null || now < end);
   }
 
+  function mediationOpensAt(order) {
+    if (!Number.isSafeInteger(order?.paidAtMs) || order.paidAtMs <= 0) return null;
+    return order.paidAtMs + (order.vipPlan === 'priority' ? 10 : 24) * 3600000;
+  }
+
   function deliveryHours(value) {
     return [1, 24, 72].includes(value) ? value : null;
   }
@@ -24,6 +29,6 @@
       Number.isSafeInteger(order.deliveryDueAtMs) && order.deliveryDueAtMs > 0 && now >= order.deliveryDueAtMs;
   }
 
-  root.ZuhStoreReportPolicy = {deadline,canReport,deliveryHours,priorityFeeCents,deliveryLate};
+  root.ZuhStoreReportPolicy = {deadline,canReport,mediationOpensAt,deliveryHours,priorityFeeCents,deliveryLate};
   if (typeof module === 'object' && module.exports) module.exports = root.ZuhStoreReportPolicy;
 })(globalThis);

@@ -2,7 +2,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {marketMessage,marketWalletState,marketDeliveryWallet,marketPublicProfile,marketHelp,marketCancelHelp,marketResolveHelp,marketChangeStatus,marketChatImage} from '../workers/market-core.mjs';
 const buyer={uid:'buyer',name:'Comprador'},seller={uid:'seller',name:'Vendedor'},admin={uid:'cQaqR7WBJVZGodL23p6Csi7vrEn2'};
-const order={code:'BZ1',secureVersion:1,adId:'AD1',buyerUid:'buyer',sellerUid:'seller',status:'pago',paymentVerified:true,total:10,price:10,quantity:1,feePercent:9.99,itemIndex:null};
+const order={code:'BZ1',secureVersion:1,adId:'AD1',buyerUid:'buyer',sellerUid:'seller',status:'pago',paymentVerified:true,paidAtMs:Date.now()-2*86400000,total:10,price:10,quantity:1,feePercent:9.99,itemIndex:null};
 function memory(patch={}){const rows=new Map(Object.entries({'orders/BZ1':{...order},'marketOrderProofs/BZ1':{...order},'ads/AD1':{sales:0},'financialWallets/seller':{secureVersion:1,secureSaldoCents:0,securePendingItems:[{orderId:'BZ1',cents:900,releaseAtMs:1,released:false}]},...patch}));let commits=0;return {rows,get commits(){return commits;},async get(path){return {path,data:structuredClone(rows.get(path))||null,version:1};},async commit(changes){commits++;for(const {doc,patch}of changes)rows.set(doc.path,{...rows.get(doc.path),...structuredClone(patch)});}};}
 test('Ten days alone cannot release a pending delivery',async()=>{const db=memory();assert.equal((await marketDeliveryWallet(db,db.rows.get('financialWallets/seller'))).available,0);assert.equal(marketWalletState({secureVersion:1,securePendingItems:[{cents:900,releaseAtMs:1,released:false}]}).available,0);});
 test('Buyer completion unlocks eligibility but never bypasses the ten-day period',async()=>{const db=memory();await marketChangeStatus(db,buyer,'BZ1','concluido');assert.equal(marketWalletState(db.rows.get('financialWallets/seller')).available,900);const item=db.rows.get('financialWallets/seller').securePendingItems[0];assert.equal(marketWalletState({secureVersion:1,securePendingItems:[{...item,releaseAtMs:Date.now()+86400000}]}).available,0);});
@@ -14,6 +14,20 @@ test('Chat images reject URLs, SVG, forged MIME and oversize content',()=>{for(c
 test('Public profiles never return email, experimental preferences or unknown private fields',()=>{assert.deepEqual(marketPublicProfile('alice',{displayName:'Alice',photo:'photo',email:'private@example.test',experimentalBg:'secret',cpf:'private'}),{uid:'alice',displayName:'Alice',photo:'photo'});});
 test('A purchase help request blocks withdrawals and only admin resolution removes its own hold',async()=>{const db=memory();const ticket=await marketHelp(db,buyer,{orderId:'BZ1',reason:'O produto ainda não foi entregue.'});const wallet=db.rows.get('financialWallets/seller');assert.equal(marketWalletState(wallet).blocked,true);assert.equal(db.rows.get('orders/BZ1').supportOpenId,ticket.id);await assert.rejects(marketChangeStatus(db,buyer,'BZ1','concluido'));await assert.rejects(marketResolveHelp(db,seller,{ticketId:ticket.id,resolution:'Tudo resolvido',releaseHold:true}));await db.commit([{doc:{path:'financialWallets/seller'},patch:{securityHold:true}}]);await marketResolveHelp(db,admin,{ticketId:ticket.id,resolution:'Conferência concluída com os participantes.',releaseHold:true});assert.equal(db.rows.get('orders/BZ1').supportOpenId,'');assert.equal(marketWalletState(db.rows.get('financialWallets/seller')).blocked,true);});
 test('Outsiders cannot request a hold on another order',async()=>{const db=memory();await assert.rejects(marketHelp(db,{uid:'intruder'},{orderId:'BZ1',reason:'Tentativa indevida de bloqueio'}));assert.equal(db.commits,0);});
+
+test('A mediação padrão exige 24 horas a partir do Pix, mesmo após vencer a entrega',async()=>{
+  const policy=globalThis.ZuhStoreReportPolicy;
+  const now=Date.now(),paidAtMs=now-2*3600000;
+  const shortDelivery={...order,paidAtMs,deliveryDueAtMs:paidAtMs+3600000};
+  const db=memory({'orders/BZ1':shortDelivery});
+  const request={orderId:'BZ1',reason:'Preciso de ajuda com o pedido.'};
+  assert.equal(policy.mediationOpensAt(shortDelivery),paidAtMs+24*3600000);
+  await assert.rejects(marketHelp(db,buyer,request),/24 horas/);
+  db.rows.set('orders/BZ1',{...shortDelivery,paidAtMs:undefined});
+  await assert.rejects(marketHelp(db,buyer,request),/confirmação do pagamento/);
+  db.rows.set('orders/BZ1',{...shortDelivery,paidAtMs:now-24*3600000});
+  assert.equal((await marketHelp(db,buyer,request)).ok,true);
+});
 
 test('Order reports expire exactly 30 days after delivery while an open case remains accessible',async()=>{
   const completedAtMs=Date.now()-30*86400000;

@@ -199,6 +199,11 @@
     return !!order && (end === null || now < end);
   }
 
+  function mediationOpensAt(order) {
+    if (!Number.isSafeInteger(order?.paidAtMs) || order.paidAtMs <= 0) return null;
+    return order.paidAtMs + (order.vipPlan === 'priority' ? 10 : 24) * 3600000;
+  }
+
   function deliveryHours(value) {
     return [1, 24, 72].includes(value) ? value : null;
   }
@@ -212,7 +217,7 @@
       Number.isSafeInteger(order.deliveryDueAtMs) && order.deliveryDueAtMs > 0 && now >= order.deliveryDueAtMs;
   }
 
-  root.ZuhStoreReportPolicy = {deadline,canReport,deliveryHours,priorityFeeCents,deliveryLate};
+  root.ZuhStoreReportPolicy = {deadline,canReport,mediationOpensAt,deliveryHours,priorityFeeCents,deliveryLate};
   if (typeof module === 'object' && module.exports) module.exports = root.ZuhStoreReportPolicy;
 })(globalThis);
 
@@ -2507,7 +2512,11 @@ async function marketHelp(db,user,input) {
     let orderDoc=null,order=null,wallet=null;
     if(input.orderId){orderDoc=await db.get('orders/'+marketId(input.orderId));order=orderDoc.data;marketParty(order,user);
       if(order.supportOpenId)return {ok:true,id:order.supportOpenId,existing:true};
-      if(!globalThis.ZuhStoreReportPolicy.canReport(order))marketError('O prazo de 30 dias para reportar um problema deste pedido terminou.',409);
+      const policy=globalThis.ZuhStoreReportPolicy,now=Date.now();
+      if(!policy.canReport(order,now))marketError('O prazo de 30 dias para reportar um problema deste pedido terminou.',409);
+      const opensAt=policy.mediationOpensAt(order);
+      if(opensAt===null)marketError('A mediação fica disponível após a confirmação do pagamento e o prazo de abertura.',409);
+      if(now<opensAt)marketError(`A mediação fica disponível ${order.vipPlan==='priority'?10:24} horas após a confirmação do pagamento.`,409);
       if(input.kind==='delivery_delay'&&(user.uid!==order.buyerUid||!globalThis.ZuhStoreReportPolicy.deliveryLate(order)))marketError('O prazo para pedir mediação por atraso ainda não foi atingido.',409);
       if(order.secureVersion===1){await marketSecure(db,order);if(order.paymentVerified)wallet=await db.get('financialWallets/'+marketId(order.sellerUid));}
     }

@@ -80,7 +80,7 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
   <script src="/js/firebase-config.js?v=1"></script><script src="/js/firebase-auth.js?v=busca-global-1"></script>
   <script src="js/max-client.js?v=crown-shine-1"></script>
-  <script src="js/content-policy.js?v=moderation-queue-3"></script><script src="js/ad-catalog.js?v=moderation-queue-3"></script><script src="js/ad-moderation.js?v=moderation-queue-3"></script><script src="js/firestore-db.js?v=entrega-vip-1"></script><script src="/js/order-report-policy.js?v=entrega-vip-1"></script>
+  <script src="js/content-policy.js?v=moderation-queue-3"></script><script src="js/ad-catalog.js?v=moderation-queue-3"></script><script src="js/ad-moderation.js?v=moderation-queue-3"></script><script src="js/firestore-db.js?v=entrega-vip-1"></script><script src="/js/order-report-policy.js?v=abertura-mediacao-1"></script>
   <script src="js/photos.js?v=graphite-2"></script>
   <script src="/js/cart.js?v=cabecalho-1"></script>
 <script>
@@ -159,8 +159,8 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
         '<div class="box">'+
           '<h1 id="checkoutVipTitle">Atendimento do pedido</h1>'+
           '<div role="radiogroup" aria-labelledby="checkoutVipTitle">'+
-          '<label class="vip'+(vip==='none'?' sel':'')+'"><input type="radio" name="checkoutVip" value="none"'+(vip==='none'?' checked':'')+(order?' disabled':'')+'><span><strong>Atendimento padrão</strong><br><small>Incluído na compra</small></span></label>'+
-          '<label class="vip'+(vip==='priority'?' sel':'')+'"><input type="radio" name="checkoutVip" value="priority"'+(vip==='priority'?' checked':'')+(order?' disabled':'')+'><span><strong>Atendimento VIP · +'+money(vipFeeCents()/100)+'</strong><br><small>Prioridade na primeira resposta da mediação deste pedido.</small></span></label></div>'+
+          '<label class="vip'+(vip==='none'?' sel':'')+'"><input type="radio" name="checkoutVip" value="none"'+(vip==='none'?' checked':'')+(order?' disabled':'')+'><span><strong>Atendimento padrão</strong><br><small>Mediação disponível 24 horas após a confirmação do Pix.</small></span></label>'+
+          '<label class="vip'+(vip==='priority'?' sel':'')+'"><input type="radio" name="checkoutVip" value="priority"'+(vip==='priority'?' checked':'')+(order?' disabled':'')+'><span><strong>Atendimento VIP · +'+money(vipFeeCents()/100)+'</strong><br><small>Mediação disponível 10 horas após a confirmação do Pix, com primeira resposta prioritária.</small></span></label></div>'+
           '<button type="button" class="btn" id="btnToPay">Continuar · '+money(finalTotal())+'</button>'+
         '</div>'+
       '</div>'+
