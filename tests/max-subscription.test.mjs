@@ -34,6 +34,7 @@ function fixture() {
     if (options.method === 'POST') {
       const body = JSON.parse(options.body);
       if (url.endsWith('/v1/orders')) {
+        if (!/^[A-Za-z0-9_-]{1,64}$/.test(body.external_reference)) return Response.json({errors:[{code:'invalid_external_reference'}]},{status:400});
         const charge = body.transactions.payments[0];
         const order = {...body,id:'ORD'+String(++created).padStart(12,'0'),user_id:authorization === 'Bearer dedicated-token' ? '200' : '100',
           country_code:'BRA',status:'action_required',status_detail:'waiting_transfer',transactions:{payments:[{
@@ -121,6 +122,7 @@ test('The dedicated account applies to new MAX payments while older attempts sta
   assert.equal(f.payments.get(next.body.paymentId).user_id, '200');
   assert.equal(next.body.qrCode,'orders-pix');
   assert.equal(f.payments.get(next.body.paymentId).total_amount,'45.00');
+  assert.match(f.payments.get(next.body.paymentId).external_reference,/^MAX-ORDER_[a-f0-9-]{36}$/);
   assert.equal(f.payments.get(next.body.paymentId).notification_url, undefined);
   f.approve(original.body.paymentId);
   assert.equal((await f.call('webhook', {data:{id:original.body.paymentId}}, null)).status, 200);

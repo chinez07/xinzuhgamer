@@ -154,26 +154,46 @@ function maxIsDedicated(reference) {
   return reference.startsWith(dedicatedMaxPrefix) || reference.startsWith(maxOrderPrefix);
 }
 
+function maxOrderExternalReference(reference) {
+  return reference.replace(':', '_');
+}
+
 function maxMPToken(env, reference) {
   const token = maxIsDedicated(reference) ? env.MAX_MP_ACCESS_TOKEN : env.MP_ACCESS_TOKEN;
   if (!token) maxError('A conta deste Pix está temporariamente indisponível.', 503);
   return token;
 }
 
+async function maxMPRequest(fetcher, url, options, operation, errorMessage, errorStatus = 502) {
+  let response;
+  try {
+    response = await fetcher(url, {...options, headers:{Accept:'application/json', ...options.headers}, redirect:'manual'});
+    if (response.ok) {
+      const data = await response.json();
+      if (data && typeof data === 'object' && !Array.isArray(data)) return data;
+    }
+    console.warn('max_mercado_pago_failure',{operation,httpStatus:response.status});
+  } catch (error) {
+    console.warn('max_mercado_pago_failure',{operation,httpStatus:response?.status || 0,kind:error?.name || 'Error'});
+  }
+  maxError(errorMessage,errorStatus);
+}
+
 async function maxMP(env, fetcher, record) {
   const token = maxMPToken(env, record.reference);
   const resource = record.reference.startsWith(maxOrderPrefix) ? 'orders' : 'payments';
-  const response = await fetcher('https://api.mercadopago.com/v1/' + resource + '/' + encodeURIComponent(record.payment_id), {headers: {Authorization: 'Bearer ' + token}});
-  if (!response.ok) maxError('Não foi possível consultar o Pix agora. Tente novamente.', 502);
-  return response.json();
+  return maxMPRequest(fetcher,'https://api.mercadopago.com/v1/' + resource + '/' + encodeURIComponent(record.payment_id),
+    {headers: {Authorization: 'Bearer ' + token}},'consultar_pix','Não foi possível consultar o Pix no Mercado Pago. Tente novamente.');
 }
 
 async function maxDedicatedAccountMatches(env, fetcher, token) {
   if (!paymentIdPattern.test(env.MAX_MP_ACCOUNT_ID || '') || !env.MAX_MP_WEBHOOK_SECRET ||
       token === env.MP_ACCESS_TOKEN || token.startsWith('TEST-')) maxError('Os pagamentos do Plano MAX estão temporariamente indisponíveis.', 503);
-  const response = await fetcher('https://api.mercadolibre.com/users/me', {headers: {Authorization: 'Bearer ' + token}, redirect: 'error'});
-  if (!response.ok || String((await response.json()).id) !== env.MAX_MP_ACCOUNT_ID) {
-    maxError('Os pagamentos do Plano MAX estão temporariamente indisponíveis.', 503);
+  const account = await maxMPRequest(fetcher,'https://api.mercadolibre.com/users/me',{headers:{Authorization:'Bearer ' + token}},
+    'validar_conta','Não foi possível validar a conta recebedora no Mercado Pago. Tente novamente.',503);
+  if (String(account.id) !== env.MAX_MP_ACCOUNT_ID) {
+    console.warn('max_mercado_pago_failure',{operation:'validar_conta',reason:'conta_divergente'});
+    maxError('A conta recebedora configurada para o Plano MAX não foi confirmada.',503);
   }
 }
 
@@ -205,7 +225,7 @@ export function maxPaymentState(payment, record, allowTest = false, accountId = 
 function maxOrderState(order, record, accountId, liveEvent = false) {
   const payments = order.transactions?.payments;
   const payment = Array.isArray(payments) && payments.length === 1 ? payments[0] : null;
-  if (!orderIdPattern.test(order.id) || order.id !== record.payment_id || order.external_reference !== record.reference ||
+  if (!orderIdPattern.test(order.id) || order.id !== record.payment_id || order.external_reference !== maxOrderExternalReference(record.reference) ||
       String(order.user_id) !== accountId || order.country_code !== 'BRA' || order.type !== 'online' ||
       Number(order.total_amount) !== MAX_PRICE || Number(payment?.amount) !== MAX_PRICE ||
       payment.payment_method?.id !== 'pix' || payment.payment_method?.type !== 'bank_transfer') {
@@ -275,18 +295,17 @@ async function maxCheckout(request, env, user, fetcher) {
     const payer = {email: user.email, first_name: parts[0], last_name: parts.slice(1).join(' ') || 'ZuhStore',
       identification: {type: 'CPF', number: String(body.cpf).replace(/\D/g, '')}};
     const amount = MAX_PRICE.toFixed(2);
-    const payload = orders ? {type: 'online', processing_mode: 'automatic', total_amount: amount, external_reference: reference,
+    const payload = orders ? {type: 'online', processing_mode: 'automatic', total_amount: amount, external_reference: maxOrderExternalReference(reference),
       transactions: {payments: [{amount, expiration_time: 'PT30M', payment_method: {id: 'pix', type: 'bank_transfer'}}]}, payer
     } : {transaction_amount: MAX_PRICE, description: 'Clube MAX ZuhStore · 30 dias', payment_method_id: 'pix',
       external_reference: reference, metadata: {bloxzuh_max_uid: user.uid}, date_of_expiration: new Date(intent.created_at + 30 * 60000).toISOString(),
       ...(!dedicated && {notification_url: new URL('/max/webhook', request.url).href}), payer};
     const resource = orders ? 'orders' : 'payments';
-    const response = await fetcher('https://api.mercadopago.com/v1/' + resource, {
+    payment = await maxMPRequest(fetcher,'https://api.mercadopago.com/v1/' + resource,{
       method: 'POST', headers: {'Content-Type': 'application/json', Authorization: 'Bearer ' + token, 'X-Idempotency-Key': key},
       body: JSON.stringify(payload)
-    });
-    payment = await response.json();
-    if (!response.ok || !(orders ? orderIdPattern : paymentIdPattern).test(String(payment.id))) maxError('Não foi possível gerar o Pix. Confira seus dados e tente novamente.', 502);
+    },'gerar_pix','O Mercado Pago não conseguiu gerar o Pix. Tente novamente.');
+    if (!(orders ? orderIdPattern : paymentIdPattern).test(String(payment.id))) maxError('O Mercado Pago não retornou um identificador válido para o Pix.', 502);
     if (orders && payment.user_id == null) payment = await maxMP(env, fetcher, {reference, payment_id:payment.id});
     maxProviderState(env, {payment_id: String(payment.id), reference, uid: user.uid}, payment);
     await db.batch([
