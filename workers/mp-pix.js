@@ -204,6 +204,12 @@
     return order.paidAtMs + (order.vipPlan === 'priority' ? 10 : 24) * 3600000;
   }
 
+  function visibleOrderStatus(order, now = Date.now()) {
+    const expiresAt = Number(order?.paymentExpiresAtMs);
+    return order?.status === 'aguardando_pagamento' && order.mpPaymentId &&
+      Number.isFinite(expiresAt) && expiresAt > 0 && expiresAt <= now ? 'expirado' : order?.status;
+  }
+
   function deliveryHours(value) {
     return [1, 24, 72].includes(value) ? value : null;
   }
@@ -229,7 +235,7 @@
     return {status,releaseAt};
   }
 
-  root.ZuhStoreReportPolicy = {deadline,canReport,mediationOpensAt,deliveryHours,priorityFeeCents,deliveryLate,sellerRelease};
+  root.ZuhStoreReportPolicy = {deadline,canReport,mediationOpensAt,visibleOrderStatus,deliveryHours,priorityFeeCents,deliveryLate,sellerRelease};
   if (typeof module === 'object' && module.exports) module.exports = root.ZuhStoreReportPolicy;
 })(globalThis);
 

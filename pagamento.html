@@ -80,7 +80,7 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
   <script src="js/mp-config.js"></script>
   <script>
 (function(){
-  /** Tempo para pagar o Pix (10 minutos) */
+  /** Tempo para pagar o Pix (30 minutos) */
   var PIX_TTL_MS = 30 * 60 * 1000;
 
   var app = document.getElementById('app');
@@ -103,13 +103,9 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
     return Object.assign({ id: doc.id }, doc.data());
   }
 
-  async function markPaid(orderId) {
-    const result = await bloxzuhMarketApi('/status?orderId=' + encodeURIComponent(orderId));
-    if (!result.approved) throw new Error('O Pix ainda não foi confirmado pelo servidor.');
-  }
-
-  async function markExpired() {
-    // O relógio do dispositivo não altera o estado financeiro no servidor.
+  function bankQrImage(value) {
+    var base64 = String(value || '').replace(/^data:image\/png;base64,/, '');
+    return /^[A-Za-z0-9+/]+={0,2}$/.test(base64) ? 'data:image/png;base64,' + base64 : '';
   }
 
   function formatRemain(ms){
@@ -125,7 +121,7 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
     if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; }
   }
 
-  function showExpiredUI(orderId){
+  function showExpiredUI(){
     stopTimers();
     var box = document.getElementById('pixLive');
     if (box) {
@@ -146,8 +142,32 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
   async function handleExpire(orderId){
     if (expiredHandled) return;
     expiredHandled = true;
-    await markExpired(orderId);
-    showExpiredUI(orderId);
+    showExpiredUI();
+    await checkPayment(orderId, true);
+  }
+
+  var checkingPayment = false;
+  var paymentConfirmed = false;
+  async function checkPayment(orderId, afterDeadline) {
+    if (checkingPayment || paymentConfirmed) return;
+    checkingPayment = true;
+    var line = document.getElementById('statusLine');
+    try {
+      var data = await bloxzuhMarketApi('/status?orderId=' + encodeURIComponent(orderId));
+      if (data.approved) {
+        paymentConfirmed = true;
+        stopTimers();
+        if (line) line.textContent = 'Pagamento confirmado. Abrindo pedido…';
+        location.replace('pedido.html?id=' + encodeURIComponent(orderId));
+      } else if (line && afterDeadline) {
+        line.textContent = 'Pagamento ainda não confirmado pelo Mercado Pago.';
+      } else if (line && !expiredHandled) {
+        line.textContent = ({pending:'Aguardando pagamento…',in_process:'Pagamento em processamento…',
+          rejected:'Pagamento recusado.',cancelled:'Pagamento cancelado.',refunded:'Pagamento reembolsado.'})[data.status] || 'Aguardando confirmação do Pix…';
+      }
+    } catch (error) {
+      if (line) line.textContent = 'Não foi possível consultar agora. Use “Consultar pagamento” para tentar novamente.';
+    } finally {checkingPayment = false;}
   }
 
   function startCountdown(expiresAt, orderId){
@@ -181,19 +201,23 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
         '<p style="text-align:center;font-weight:800;font-size:1.2rem;margin:10px 0">' + money(o.total||o.price) + '</p>' +
         '<div class="timer" id="timerBox"><div class="timer-label">Pague em até</div>--</div>' +
         '<div id="pixLive">' +
-          '<div class="qr"><img src="' + qrImg + '" alt="QR Pix"></div>' +
-          '<p class="muted" style="text-align:center">Escaneie o QR no app do banco ou copie o código:</p>' +
+          (qrImg ? '<div class="qr"><img src="' + qrImg + '" alt="QR Pix"></div>' : '') +
+          '<p class="muted" style="text-align:center">' + (qrImg ? 'Escaneie o QR no app do banco ou copie o código:' : 'Cole o código Pix no app do seu banco:') + '</p>' +
           '<div class="copy"><input id="pixIn" readonly value="' + esc(pix) + '"><button type="button" class="btn" id="btnCopy">Copiar</button></div>' +
         '</div>' +
-        '<p class="muted" id="statusLine" style="text-align:center;margin-top:14px">Aguardando pagamento…</p>' +
-        '<div id="approvedMsg"></div>' +
+        '<p class="muted" id="statusLine" role="status" style="text-align:center;margin-top:14px">Aguardando pagamento…</p>' +
+        '<button type="button" class="btn btn-ghost" style="width:100%;margin-top:8px" id="btnCheck">Consultar pagamento</button>' +
         '<button type="button" class="btn btn-ghost" style="width:100%;margin-top:8px" id="btnOrder">Ver pedido</button>' +
       '</div>';
 
     var btnCopy = document.getElementById('btnCopy');
-    if (btnCopy) btnCopy.onclick = function(){
-      try { navigator.clipboard.writeText(document.getElementById('pixIn').value); alert('Código Pix copiado!'); } catch(e) {}
+    if (btnCopy) btnCopy.onclick = async function(){
+      var field = document.getElementById('pixIn');
+      if (!field) return;
+      try { await navigator.clipboard.writeText(field.value); btnCopy.textContent = 'Copiado'; }
+      catch (error) {field.focus();field.select();btnCopy.textContent = 'Copiar código selecionado';}
     };
+    document.getElementById('btnCheck').onclick = () => checkPayment(id, expiredHandled);
     document.getElementById('btnOrder').onclick = function(){
       location.href = 'pedido.html?id=' + encodeURIComponent(id);
     };
@@ -206,33 +230,18 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
     }
 
     if (hasWorker && o.mpPaymentId) {
-      startPolling(o.mpPaymentId, id, expiresAt);
+      startPolling(id, expiresAt);
     }
   }
 
-  function startPolling(paymentId, orderId, expiresAt){
-    var base = workerBase();
-    if (!base) return;
+  function startPolling(orderId, expiresAt){
     if (pollTimer) clearInterval(pollTimer);
     async function tick(){
       if (Date.now() >= expiresAt) {
         await handleExpire(orderId);
         return;
       }
-      try {
-        var res = await fetch(base + '/status?orderId=' + encodeURIComponent(orderId), {headers:{Authorization:'Bearer ' + await firebase.auth().currentUser.getIdToken()}});
-        var data = await res.json();
-        var line = document.getElementById('statusLine');
-        if (line) line.textContent = 'Status: ' + (data.status || '…') + (data.status_detail ? ' (' + data.status_detail + ')' : '');
-        if (data.approved) {
-          stopTimers();
-          if (line) line.textContent = 'Pagamento aprovado!';
-          var m = document.getElementById('approvedMsg');
-          if (m) m.innerHTML = '<p class="ok">✓ Pix confirmado. Abrindo pedido…</p>';
-          await markPaid(orderId);
-          setTimeout(function(){ location.href = 'pedido.html?id=' + encodeURIComponent(orderId); }, 800);
-        }
-      } catch (e) { console.warn(e); }
+      if (!document.hidden) await checkPayment(orderId, false);
     }
     tick();
     pollTimer = setInterval(tick, 3000);
@@ -241,23 +250,24 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
   async function ensurePix(o){
     var expiresAt = Number(o.paymentExpiresAtMs) || 0;
     if (o.mpPaymentId && o.pixCopyPaste && expiresAt > Date.now()) {
-      var qr = o.pixQrBase64
-        ? (String(o.pixQrBase64).indexOf('data:') === 0 ? o.pixQrBase64 : ('data:image/png;base64,' + o.pixQrBase64))
-        : ('https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=' + encodeURIComponent(o.pixCopyPaste));
+      var qr = bankQrImage(o.pixQrBase64);
       renderPixUI(o, o.pixCopyPaste, qr, expiresAt);
       return;
     }
     // já expirou no banco
     if (o.status === 'expirado' || (expiresAt && expiresAt <= Date.now() && o.mpPaymentId)) {
-      if (o.status !== 'expirado') await markExpired(o.id);
       app.innerHTML =
         '<div class="box">' +
           '<h1>Pagamento Pix</h1>' +
           '<p class="muted">Pedido #' + esc(o.code || o.id) + '</p>' +
           '<p class="exp"><i class="fas fa-clock"></i> Pix expirado</p>' +
           '<p class="muted" style="text-align:center">O tempo para pagar acabou. Gere um novo pedido pelo anúncio.</p>' +
+          '<p id="statusLine" class="muted" role="status"></p>' +
+          '<button type="button" id="btnCheck" class="btn btn-ghost" style="width:100%;margin-top:12px">Consultar pagamento</button>' +
           '<button type="button" class="btn btn-ghost" style="width:100%;margin-top:12px" onclick="location.href=\'pedido.html?id=' + encodeURIComponent(o.id) + '\'">Ver pedido</button>' +
         '</div>';
+      document.getElementById('btnCheck').onclick = () => checkPayment(o.id, true);
+      await checkPayment(o.id, true);
       return;
     }
 
@@ -306,9 +316,7 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
 
     var pix = data.qr_code || data.pixCopyPaste || '';
     var qrB64 = data.qr_code_base64 || data.pixQrBase64 || '';
-    var qrImg = qrB64
-      ? (String(qrB64).indexOf('data:') === 0 ? qrB64 : ('data:image/png;base64,' + qrB64))
-      : ('https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=' + encodeURIComponent(pix));
+    var qrImg = bankQrImage(qrB64);
 
     // Dados do Pix já foram gravados pelo servidor.
     o.mpPaymentId = String(data.paymentId || data.id || '');
@@ -332,7 +340,7 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
         app.innerHTML = '<div class="box"><p class="muted">Sem permissão para este pedido.</p></div>';
         return;
       }
-      if (o.status === 'pago' || o.status === 'em_entrega' || o.status === 'concluido') {
+      if (o.sellerUid === user.uid || ['pago','em_entrega','concluido','reembolsado'].includes(o.status)) {
         location.href = 'pedido.html?id=' + encodeURIComponent(id);
         return;
       }

@@ -30,6 +30,14 @@ test('O pedido distingue confirmação pendente, prazo, análise e crédito da c
   assert.equal(sellerRelease(complete,wallet,releaseAtMs).status,'released');
   assert.equal(sellerRelease(complete,{...wallet,securityHold:true},releaseAtMs).status,'review');
 });
+test('O relógio atualiza o rótulo de Pix expirado sem alterar pedidos pagos',()=>{
+  const {visibleOrderStatus}=globalThis.ZuhStoreReportPolicy;
+  const pending={status:'aguardando_pagamento',mpPaymentId:'123',paymentExpiresAtMs:1000};
+  assert.equal(visibleOrderStatus(pending,999),'aguardando_pagamento');
+  assert.equal(visibleOrderStatus(pending,1000),'expirado');
+  assert.equal(visibleOrderStatus({...pending,mpPaymentId:''},1000),'aguardando_pagamento');
+  assert.equal(visibleOrderStatus({...pending,status:'pago'},1000),'pago');
+});
 test('Read acknowledgement with nothing unread performs no write',async()=>{const db=memory({'orders/BZ1':{...order,messages:[{senderUid:'seller',read:true,createdAtMs:1}]}});await marketMessage(db,buyer,{orderId:'BZ1'},true);await marketMessage(db,buyer,{orderId:'BZ1'},true);assert.equal(db.commits,0);});
 test('Read cursor never advances past the visible incoming message and repeated acknowledgements are no-ops',async()=>{const db=memory({'orders/BZ1':{...order,buyerLastIncomingAtMs:200}});await marketMessage(db,buyer,{orderId:'BZ1',upToMs:100},true);assert.equal(db.rows.get('orders/BZ1').buyerReadAtMs,100);await marketMessage(db,buyer,{orderId:'BZ1',upToMs:100},true);assert.equal(db.commits,1);});
 test('Messages remain writable after 250 legacy messages; retries do not duplicate sends',async()=>{const db=memory({'orders/BZ1':{...order,messages:Array.from({length:250},()=>({text:'histórico'}))}});const input={orderId:'BZ1',text:'Nova mensagem',requestId:'request_unique_123'};await marketMessage(db,buyer,input);await marketMessage(db,buyer,input);assert.equal([...db.rows.keys()].filter(k=>k.includes('/messages/')).length,1);assert.equal(db.rows.get('orders/BZ1').messages.length,250);await assert.rejects(marketMessage(db,buyer,{...input,text:'Diferente'}));});

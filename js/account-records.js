@@ -8,7 +8,10 @@
   const date = new Intl.DateTimeFormat('pt-BR', {dateStyle:'short',timeZone:'America/Fortaleza'});
   const escape = value => String(value ?? '').replace(/[&<>"']/g, character =>
     ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[character]);
-  const statusOf = order => Object.hasOwn(orderStatuses, order.status) ? order.status : 'outro';
+  const statusOf = order => {
+    const status=window.ZuhStoreReportPolicy?.visibleOrderStatus(order) || order.status;
+    return Object.hasOwn(orderStatuses,status) ? status : 'outro';
+  };
   const normalize = value => String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
   function cover(value) {
@@ -39,7 +42,8 @@
       '<footer class="account-record-actions">' +
       (canChat(order) ? '<a class="account-record-link" href="/painel?id=' + id + '#mensagens">Abrir conversa</a>' : '') +
       '<a class="account-record-button account-record-primary" href="/pedido?id=' + id + '">' +
-      (!seller && status === 'concluido' && !order.reviewed ? 'Ver pedido e avaliar' : 'Ver pedido') + '</a></footer></article>';
+      (!seller && status === 'concluido' && !order.reviewed ? 'Ver pedido e avaliar' : 'Ver pedido') + '</a>' +
+      (!seller && status==='aguardando_pagamento' ? '<a class="account-record-link" href="/pagamento?id='+id+'">Abrir Pix</a>' : '') + '</footer></article>';
   }
 
   function initOrders(seller) {
@@ -47,12 +51,19 @@
     const search = document.getElementById('ordersSearch');
     const filter = document.getElementById('ordersStatus');
     const result = document.getElementById('ordersResult');
-    let orders = null;
+    let orders = null,unsubscribe,expiryTimer;
     for (const [status, label] of Object.entries(orderStatuses)) filter.add(new Option(label, status));
     filter.add(new Option('Em conferência', 'outro'));
 
     function render() {
+      clearTimeout(expiryTimer);
       if (!orders) return;
+      const now=Date.now();
+      const next=orders.reduce((earliest,order)=>{
+        const at=Number(order.paymentExpiresAtMs);
+        return order.status==='aguardando_pagamento'&&order.mpPaymentId&&at>now?Math.min(at,earliest):earliest;
+      },Infinity);
+      if(Number.isFinite(next))expiryTimer=setTimeout(render,Math.min(2147483647,next-now));
       const query = normalize(search.value.trim()).replace(/^#/, '');
       const rows = orders.filter(order => (!filter.value || filter.value === statusOf(order)) &&
         (!query || [order.adTitle, order.code, order.id, seller ? order.buyerName : order.sellerName]
@@ -70,7 +81,8 @@
 
     search.addEventListener('input', render);
     filter.addEventListener('change', render);
-    firebase.auth().onAuthStateChanged(async user => {
+    const stopAuth=firebase.auth().onAuthStateChanged(user => {
+      unsubscribe?.();unsubscribe=null;clearTimeout(expiryTimer);
       orders = null;
       list.replaceChildren();
       if (!user) {
@@ -78,19 +90,20 @@
         return;
       }
       result.textContent = 'Carregando pedidos…';
-      try {
-        const snapshot = await firebase.firestore().collection('orders')
-          .where(seller ? 'sellerUid' : 'buyerUid', '==', user.uid).get();
+      unsubscribe=firebase.firestore().collection('orders')
+        .where(seller ? 'sellerUid' : 'buyerUid', '==', user.uid).onSnapshot(snapshot=>{
         if (firebase.auth().currentUser?.uid !== user.uid) return;
         orders = snapshot.docs.map(doc => ({...doc.data(),id:doc.id}))
           .sort((a,b) => (Number(b.createdAtMs) || 0) - (Number(a.createdAtMs) || 0) || a.id.localeCompare(b.id));
         render();
-      } catch (error) {
+      },error=>{
         if (firebase.auth().currentUser?.uid === user.uid) {
           result.textContent = publicErrorMessage(error, 'Não foi possível carregar os pedidos.');
         }
-      }
+      });
     });
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)render();});
+    window.addEventListener('pagehide',event=>{if(!event.persisted){stopAuth();unsubscribe?.();clearTimeout(expiryTimer);}});
   }
 
   window.ZuhAccountRecords = {cover,orderCard,initOrders};

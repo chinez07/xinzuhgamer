@@ -192,16 +192,18 @@
   const loadTickets = bindPage('support','staffTickets','staffMoreTickets','tickets', ticket => {
     const card = node('article','');
     const ticketStatus = {resolvido:'Resolvida',encerrado:'Mediação encerrada',cancelado:'Mediação cancelada'};
+    const pendingOwnerReview = ownerAccess && ticket.orderId && ['encerrado','cancelado'].includes(ticket.status);
     const state = node('p',ticketStatus[ticket.status] || 'Em análise');
     const reasonPreview = node('p',ticket.reason);
     card.append(node('h3',ticket.id),state,reasonPreview);
+    if(pendingOwnerReview) card.append(node('strong','Aguardando revisão administrativa do bloqueio de saque'));
     if (ticket.forwarded) card.append(node('p','Encaminhada pelo suporte. '+ticket.note));
     if (ticket.orderId) card.append(node('p','Pedido ' + ticket.orderId));
     if (ticket.createdAtMs) card.append(node('time',new Date(ticket.createdAtMs).toLocaleString('pt-BR')));
     if (ownerAccess) {
       const details = node('details','');
       const content = node('div','');
-      details.append(node('summary','Ver detalhes da solicitação'),content);
+      details.append(node('summary',pendingOwnerReview?'Revisar bloqueio de saque':'Ver detalhes da solicitação'),content);
       details.addEventListener('toggle',async () => {
         if (!details.open || content.childElementCount) return;
         content.textContent = 'Carregando detalhes…';
@@ -787,7 +789,7 @@
             try {
               await api('chat-thread',{ticketId:report.id,action});
               if (card.isConnected) advanceStaffQueue(card,'staffChatReports','staffMoreChatReports',
-                action==='finish'?'Mediação encerrada.':'Mediação cancelada.');
+                action==='finish'?'Mediação encerrada. A revisão do saque segue na fila de Suporte.':'Mediação cancelada. A revisão do saque segue na fila de Suporte.');
             } catch (error) {
               result.textContent = publicErrorMessage(error);
               close.disabled = false;

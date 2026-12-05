@@ -6,7 +6,7 @@
  const staffRoles=new Map();
  const mobileOrder=matchMedia('(max-width:760px)');
  const orderDate=new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Fortaleza'});
- let sellerWallet,unsubscribeWallet,releaseTimer;
+ let sellerWallet,unsubscribeWallet,releaseTimer,pixExpiryTimer;
  const orderApp=$('orderApp');
  const chatOpen=$('mobileChatOpen');
  const chatBack=$('mobileChatBack');
@@ -73,7 +73,11 @@
    orderLink.textContent=buyer?'‹ Minhas compras':'‹ Minhas vendas';
   }
   chatOpen.textContent=canChat?'Abrir chat':'Chat e suporte';
-  $('orderApp').hidden=false;$('orderLoading').hidden=true;$('orderCode').textContent='#'+(o.code||state.id);$('orderTitle').textContent=o.adTitle||'Produto';$('orderStatus').textContent=labels[o.status]||'Em conferência';
+  const displayStatus=globalThis.ZuhStoreReportPolicy.visibleOrderStatus(o);
+  clearTimeout(pixExpiryTimer);
+  const expiresAt=Number(o.paymentExpiresAtMs);
+  if(displayStatus==='aguardando_pagamento'&&o.mpPaymentId&&expiresAt>Date.now())pixExpiryTimer=setTimeout(()=>updateOrder(state.order),Math.min(2147483647,expiresAt-Date.now()));
+  $('orderApp').hidden=false;$('orderLoading').hidden=true;$('orderCode').textContent='#'+(o.code||state.id);$('orderTitle').textContent=o.adTitle||'Produto';$('orderStatus').textContent=labels[displayStatus]||'Em conferência';
   $('orderFacts').replaceChildren(facts('Total',new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(o.total||o.price||0)),facts('Vendedor',o.sellerName||'Vendedor'),facts('Comprador',o.buyerName||'Comprador'));
   if(o.vipPlan==='priority')$('orderFacts').append(facts('Atendimento','VIP · Primeira resposta prioritária'));
   if(o.deliveryDueAtMs)$('orderFacts').append(facts('Entrega até',new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Fortaleza'}).format(o.deliveryDueAtMs)));
@@ -81,8 +85,7 @@
   const image=safeImage(o.adCover);$('orderCover').hidden=!image;if(image)$('orderCover').src=image;
   $('adLink').href='anuncio.html?id='+encodeURIComponent(o.adId||'');$('orderActions').replaceChildren();
   if(buyer&&o.status==='aguardando_pagamento'){
-   const expired=o.paymentExpiresAtMs&&Date.now()>=Number(o.paymentExpiresAtMs);
-   if(!expired){const pay=element('a','Abrir pagamento Pix');pay.href='pagamento.html?id='+encodeURIComponent(state.id);$('orderActions').append(pay);}
+   const pay=element('a',displayStatus==='expirado'?'Consultar pagamento':'Abrir pagamento Pix');pay.href='pagamento.html?id='+encodeURIComponent(state.id);$('orderActions').append(pay);
    if(!o.mpPaymentId)action('Cancelar pedido',()=>{if(confirm('Cancelar este pedido ainda sem Pix?'))changeStatus('cancelado');});
   }
   if(!buyer&&o.status==='pago'&&canChat)action('Marcar em entrega',()=>changeStatus('em_entrega'));
@@ -311,6 +314,6 @@
    presence();state.presence=setInterval(presence,30000);
   }catch(e){$('orderLoading').textContent=publicErrorMessage(e);}
  });
- window.addEventListener('pagehide',()=>{state.unsubOrder?.();state.unsubMessages?.();unsubscribeWallet?.();clearInterval(state.presence);clearTimeout(reportExpiryTimer);clearTimeout(releaseTimer);});
+ window.addEventListener('pagehide',()=>{state.unsubOrder?.();state.unsubMessages?.();unsubscribeWallet?.();clearInterval(state.presence);clearTimeout(reportExpiryTimer);clearTimeout(releaseTimer);clearTimeout(pixExpiryTimer);});
  window.addEventListener('pageshow',event=>{if(event.persisted)location.reload();});
 })();
