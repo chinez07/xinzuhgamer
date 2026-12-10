@@ -2,9 +2,9 @@
  * Aplica o emblema e os ícones da GoathStore aos componentes de marca.
  */
 (function () {
-  var LOGO = '/assets/zuhstore-logo.png';
-  var TOUCH_ICON = '/assets/zuhstore-touch-icon.png';
-  var FAVICON = '/assets/zuhstore-favicon.png';
+  var LOGO = '/assets/goathstore-emblema.png';
+  var TOUCH_ICON = '/assets/goathstore-touch-icon.png';
+  var FAVICON = '/assets/goathstore-favicon.png';
 
   (function injectBrandCss() {
     if (document.getElementById('bz-brand-css')) return;

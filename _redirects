@@ -16,8 +16,11 @@
 /revisao-anuncios.html /equipe?area=moderation 302
 
 # Endereços de marca usados por versões anteriores das páginas.
-/assets/bloxzuh-logo.png /assets/zuhstore-logo.png 301
-/assets/bloxzuh-logo-hd.png /assets/zuhstore-touch-icon.png 301
-/assets/bloxzuh-favicon.png /assets/zuhstore-favicon.png 301
+/assets/bloxzuh-logo.png /assets/goathstore-emblema.png 301
+/assets/bloxzuh-logo-hd.png /assets/goathstore-touch-icon.png 301
+/assets/bloxzuh-favicon.png /assets/goathstore-favicon.png 301
+/assets/zuhstore-logo.png /assets/goathstore-emblema.png 301
+/assets/zuhstore-touch-icon.png /assets/goathstore-touch-icon.png 301
+/assets/zuhstore-favicon.png /assets/goathstore-favicon.png 301
 /assets/clube-max.gif /assets/clube-max-emblema-neon.png 301
 
