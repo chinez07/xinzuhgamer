@@ -2,12 +2,15 @@
   'use strict';
   var header = document.querySelector('[data-site-header]');
   if (!header) return;
+  var headerEmblem = document.body.dataset.widePage === 'plano-max'
+    ? '<img src="/assets/zuhstore-logo.png" width="36" height="36" alt="" decoding="async">'
+    : `<span class="site-header-emblem" aria-hidden="true">
+         <img src="/assets/goathstore-emblema.png" width="36" height="36" alt="" decoding="async" fetchpriority="high">
+         <i></i><i></i><i></i>
+       </span>`;
   header.innerHTML = `<div class="site-header-inner">
       <a href="/" class="site-header-logo">
-        <span class="site-header-emblem" aria-hidden="true">
-          <img src="/assets/goathstore-emblema.png" width="36" height="36" alt="" decoding="async" fetchpriority="high">
-          <i></i><i></i><i></i>
-        </span>
+        ${headerEmblem}
         <span>GoathStore</span>
       </a>
 
