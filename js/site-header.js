@@ -4,7 +4,10 @@
   if (!header) return;
   header.innerHTML = `<div class="site-header-inner">
       <a href="/" class="site-header-logo">
-        <img src="/assets/zuhstore-logo.png" width="36" height="36" alt="" decoding="async" fetchpriority="high">
+        <span class="site-header-emblem" aria-hidden="true">
+          <img src="/assets/goathstore-emblema.png" width="36" height="36" alt="" decoding="async" fetchpriority="high">
+          <i></i><i></i><i></i>
+        </span>
         <span>GoathStore</span>
       </a>
 
