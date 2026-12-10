@@ -420,7 +420,7 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
         (ads.length
           ? '<div class="grid">' + ads.map(function (a) {
               const img = a.cover
-                ? '<img src="' + esc(a.cover) + '" alt="">'
+                ? '<img src="' + esc(a.cover) + '" alt="" loading="lazy" decoding="async">'
                 : '<i class="fas fa-gamepad" style="color:#fff;opacity:.5"></i>';
               return '<a class="product-card" href="anuncio.html?id=' + encodeURIComponent(a.id) + '">' +
                 '<div class="product-img">' + img + '</div>' +

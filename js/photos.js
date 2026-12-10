@@ -75,6 +75,29 @@ window.BloxzuhPhotos = (function () {
     return list;
   }
 
+  async function hydrateListingAvatars(root, ads) {
+    await attachToAds(ads);
+    var photos = new Map(ads.filter(function (ad) { return ad.sellerPhoto; }).map(function (ad) {
+      return [ad.sellerUid || ad.raw?.sellerUid, ad.sellerPhoto];
+    }));
+    root.querySelectorAll('[data-listing-avatar]').forEach(function (avatar) {
+      var url = photos.get(avatar.dataset.listingAvatar);
+      var current = avatar.querySelector('img');
+      if (!url || current?.getAttribute('src') === url) return;
+      var fallback = avatar.dataset.listingInitial;
+      var image = document.createElement('img');
+      image.alt = '';
+      image.loading = 'lazy';
+      image.decoding = 'async';
+      image.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block';
+      image.addEventListener('error', function () {
+        if (image.parentNode === avatar) avatar.textContent = fallback;
+      }, { once: true });
+      image.src = url;
+      avatar.replaceChildren(image);
+    });
+  }
+
   function avatarHtml(photo, letter, size) {
     letter = (letter || '?').charAt(0).toUpperCase();
     size = size || 28;
@@ -140,6 +163,7 @@ window.BloxzuhPhotos = (function () {
   return {
     fetch: fetchProfile,
     attachToAds: attachToAds,
+    hydrateListingAvatars: hydrateListingAvatars,
     avatarHtml: avatarHtml,
     syncMyPhoto: syncMyPhoto,
     setLocal: setLocal,

@@ -196,6 +196,7 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
 })();
 </script>
   <link rel="preload" as="image" href="/assets/goathstore-emblema.png" fetchpriority="high">
+  <link rel="preconnect" href="https://i.ibb.co">
   <link rel="icon" type="image/png" href="/assets/goathstore-favicon.png">
   <link rel="stylesheet" href="css/brand.css">
   <link rel="stylesheet" href="css/ad-frame.css?v=graphite-2">
@@ -317,11 +318,14 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
       if (!galleryImgs.length) {
         cover = '<div class="cover"><i class="fas fa-gamepad" style="font-size:3rem;color:#fff;opacity:.5"></i></div>';
       } else if (galleryImgs.length === 1) {
-        cover = '<div class="cover"><img src="' + esc(galleryImgs[0]) + '" alt=""></div>';
+        cover = '<div class="cover"><img src="' + esc(galleryImgs[0]) + '" alt="" decoding="async" fetchpriority="high"></div>';
       } else {
         cover = '<div class="cover-carousel" id="adGallery">' +
           '<div class="slides" id="adGallerySlides">' +
-          galleryImgs.map(function(src){ return '<div class="slide"><img src="' + esc(src) + '" alt=""></div>'; }).join('') +
+          galleryImgs.map(function(src, index) {
+            return '<div class="slide"><img ' + (index === 0 ? 'fetchpriority="high" src="' : 'data-src="') +
+              esc(src) + '" alt="" decoding="async"></div>';
+          }).join('') +
           '</div>' +
           '<button type="button" class="nav prev" id="galPrev" aria-label="Anterior">‹</button>' +
           '<button type="button" class="nav next" id="galNext" aria-label="Próxima">›</button>' +
@@ -340,15 +344,6 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
       ];
 
       let questions = getQuestions(ad.id);
-      try {
-        if (typeof fsGetAdQuestions === 'function') {
-          var fromFs = await fsGetAdQuestions(ad.id);
-          if (fromFs && fromFs.length) {
-            questions = fromFs;
-            saveQuestions(ad.id, questions);
-          }
-        }
-      } catch (eQ) { console.warn(eQ); }
       // normalize old questions without timestamp
       questions = questions.map(function (q, i) {
         if (!q.createdAtMs) {
@@ -470,8 +465,16 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
         var n = slides.children.length;
         if (n < 2) return;
         var i = 0;
+        function loadSlide(index, priority) {
+          var image = slides.children[index].querySelector('img');
+          if (!image.dataset.src) return;
+          image.fetchPriority = priority;
+          image.src = image.dataset.src;
+          delete image.dataset.src;
+        }
         function go(x) {
           i = ((x % n) + n) % n;
+          loadSlide(i, 'auto');
           slides.style.transform = 'translate3d(' + (-i * 100) + '%,0,0)';
           var dots = root.querySelectorAll('.dots span');
           for (var d = 0; d < dots.length; d++) {
@@ -516,6 +519,11 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
           x0 = null;
         }, { passive: true });
         go(0);
+        // A próxima foto começa a baixar depois da capa.
+        var firstImage = slides.children[0].querySelector('img');
+        function prepareNext() { if (i === 0) loadSlide(1, 'low'); }
+        if (firstImage.complete && firstImage.naturalWidth) prepareNext();
+        else firstImage.addEventListener('load', prepareNext, { once: true });
       })();
 
       (function updateSellerOnline(){
@@ -877,6 +885,13 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
             refreshQList();
           });
         } catch (eL) { console.warn(eL); }
+      } else if (typeof fsGetAdQuestions === 'function') {
+        fsGetAdQuestions(ad.id).then(function (list) {
+          if (!list || !list.length) return;
+          questions = list;
+          saveQuestions(ad.id, questions);
+          refreshQList();
+        }).catch(function (error) { console.warn(error); });
       }
 
       // Wait for auth to refine isOwner if page loaded before auth ready

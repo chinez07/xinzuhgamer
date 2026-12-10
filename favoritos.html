@@ -129,7 +129,7 @@ function favCard(ad) {
     : '<span class="avatar">' + initial + '</span>';
   var badge = blocked ? '<div style="position:absolute;top:8px;left:8px;background:#991b1b;color:#fff;font-size:0.7rem;font-weight:700;padding:4px 8px;border-radius:8px;z-index:2">DESATIVADO</div>' : '';
   var price = (Number(ad.price)||0).toFixed(2).replace('.',',');
-  var img = ad.cover ? '<img src="'+ad.cover+'" alt="" style="width:100%;height:100%;object-fit:cover">' : '';
+  var img = ad.cover ? '<img src="'+ad.cover+'" alt="" loading="lazy" decoding="async" style="width:100%;height:100%;object-fit:cover">' : '';
   return '<a href="anuncio.html?id='+encodeURIComponent(ad.id)+'" class="product-card" style="position:relative;opacity:'+(blocked?'0.75':'1')+'">' +
     '<div class="product-img" style="position:relative;overflow:hidden">'+badge+img+'</div>' +
     '<div class="product-body"><h3>'+(ad.title||'')+'</h3>' +
@@ -144,7 +144,7 @@ function createProductCard(ad) {
   const heart = favOn ? 'fas fa-heart' : 'far fa-heart';
   const favCls = favOn ? 'fav is-fav' : 'fav';
   const img = ad.cover
-    ? '<img src="' + ad.cover + '" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:12px 12px 0 0">'
+    ? '<img src="' + ad.cover + '" alt="" loading="lazy" decoding="async" style="width:100%;height:100%;object-fit:cover;border-radius:12px 12px 0 0">'
     : '<i class="fas ' + (ad.icon || 'fa-gamepad') + '"></i>';
   return (
     '<a href="anuncio.html?id=' + encodeURIComponent(id) + '" class="product-card">' +

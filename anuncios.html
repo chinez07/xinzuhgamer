@@ -51,6 +51,7 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
     @media (max-width:600px){.filters{flex-direction:column}.filters input,.filters select{width:100%;min-width:0}}
   </style>
   <link rel="preload" as="image" href="/assets/goathstore-emblema.png" fetchpriority="high">
+  <link rel="preconnect" href="https://i.ibb.co">
   <link rel="icon" type="image/png" href="/assets/goathstore-favicon.png">
   <link rel="stylesheet" href="css/brand.css">
 <style>[hidden]{display:none!important}.filters{flex-wrap:wrap}</style><link rel="stylesheet" href="/css/category-page.css?v=comparacao-1"><link rel="stylesheet" href="/css/storefront-spacing.css?v=feedback-1">
@@ -128,7 +129,7 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
   <script src="/js/firebase-config.js?v=1"></script><script src="/js/firebase-auth.js?v=goathstore-1"></script>
   <script src="js/max-client.js?v=crown-shine-1"></script>
   <script src="js/content-policy.js?v=moderation-queue-3"></script><script src="js/ad-catalog.js?v=jogos-roblox-2"></script><script src="js/ad-moderation.js?v=moderation-queue-3"></script><script src="js/firestore-db.js?v=listagem-reconexao-1"></script>
-  <script src="js/photos.js?v=graphite-2"></script>
+  <script src="js/photos.js?v=listing-images-1"></script>
   <script src="js/favs.js?v=conta-1"></script>
   <script src="/js/background-settings.js?v=2"></script>
   <script src="/js/experimental.js?v=logo-sem-flash-1"></script>
@@ -146,7 +147,7 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
         .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     }
 
-    function createProductCard(ad) {
+    function createProductCard(ad, index) {
       var initial = esc((ad.seller || 'V').charAt(0).toUpperCase());
       var price = (Number(ad.price) || 0).toFixed(2).replace('.', ',');
       var id = String(ad.id);
@@ -156,12 +157,13 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
       var favCls = favOn ? 'fav is-fav' : 'fav';
       var cover = ad.cover || '';
       var img = cover
-        ? '<img src="' + esc(cover) + '" alt="" loading="lazy" onerror="this.onerror=null;this.style.display=\'none\'">'
+        ? '<img src="' + esc(cover) + '" alt="" loading="' + (index < 4 ? 'eager' : 'lazy') + '" decoding="async" onerror="this.onerror=null;this.style.display=\'none\'">'
         : '<i class="fas ' + esc(ad.icon || 'fa-gamepad') + '"></i>';
       var photo = ad.sellerPhoto || '';
-      var avatar = photo
-        ? '<span class="avatar"><img src="' + esc(photo) + '" alt="" onerror="this.remove()"></span>'
-        : '<span class="avatar">' + initial + '</span>';
+      var avatar = '<span class="avatar" data-listing-avatar="' + esc(ad.sellerUid || ad.raw?.sellerUid || '') +
+        '" data-listing-initial="' + initial + '">' + (photo
+          ? '<img src="' + esc(photo) + '" alt="" loading="lazy" decoding="async" onerror="this.parentNode.textContent=this.parentNode.dataset.listingInitial">'
+          : initial) + '</span>';
       return (
         '<article class="product-card">' +
           '<div class="product-img"><a class="listing-card-photo" href="' + href + '" tabindex="-1" aria-hidden="true">' + img + '</a>' +
@@ -246,14 +248,10 @@ html { color-scheme: dark; background-color: var(--zuh-base, #181719); }
       try {
         if (typeof fsGetPublicAds !== 'function') throw new Error('Catálogo indisponível');
         var live = await fsGetPublicAds(80, {throwOnError:true});
-        if (typeof attachSellerPhotos === 'function') {
-          try { live = await attachSellerPhotos(live); } catch (e) {}
-        } else if (window.BloxzuhPhotos && BloxzuhPhotos.attachToAds) {
-          try { live = await BloxzuhPhotos.attachToAds(live); } catch (e) {}
-        }
         adsData = live || [];adsState='ready';
         document.getElementById('listingScope').hidden=adsData.length<80;
         applyFilters();
+        window.BloxzuhPhotos?.hydrateListingAvatars(grid, adsData).catch(function (error) { console.warn(error); });
       } catch (e) {
         console.warn(e);
         adsState='error';
