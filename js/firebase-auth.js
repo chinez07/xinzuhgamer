@@ -93,7 +93,7 @@ function friendlyError(err) {
     'auth/network-request-failed': 'Erro de rede. Verifique a internet.',
     'auth/popup-blocked': 'Popup bloqueado pelo navegador.',
     'auth/popup-closed-by-user': 'Login cancelado.',
-    'auth/unauthorized-domain': 'O login está indisponível neste endereço. Acesse a página oficial da ZuhStore.',
+    'auth/unauthorized-domain': 'O login está indisponível neste endereço. Acesse a página oficial da GoathStore.',
     'auth/missing-email': 'Digite seu e-mail.',
     'auth/operation-not-allowed': 'O login por e-mail está indisponível. Tente outro método de entrada.'
   };

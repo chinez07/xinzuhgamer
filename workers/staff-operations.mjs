@@ -24,9 +24,9 @@ async function decisionActors(db,decisions) {
   const profiles=new Map((await db.getMany(ids.map(uid=>'profiles/'+uid),['displayName','name','accountCode']))
     .map(({path,data})=>[path.split('/').at(-1),data]));
   return decisions.map(({actorUid,actorName,...decision})=>{
-    if(actorUid==='automatic')return {...decision,actor:'IA da ZuhStore',actorCode:''};
+    if(actorUid==='automatic')return {...decision,actor:'IA da GoathStore',actorCode:''};
     const profile=profiles.get(actorUid);
-    const name=actorName&&actorName!=='Assinante ZuhStore'?actorName:profile?.displayName||profile?.name;
+    const name=actorName&&!['Assinante GoathStore','Assinante ZuhStore'].includes(actorName)?actorName:profile?.displayName||profile?.name;
     return {...decision,actor:name||'Conta da equipe',actorCode:profile?.accountCode||actorUid};
   });
 }

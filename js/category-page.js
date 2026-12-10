@@ -193,7 +193,7 @@
     var productLabel=current.product?$('fProduct').selectedOptions[0].textContent:'';
     var title=headerTitle(current,productLabel);
     $('categoryTitle').textContent=title;$('categoryDescription').textContent=entry.description;$('categoryCrumb').textContent=entry.name;
-    document.title=(productLabel||selectedExperience(current)?title:entry.name)+' | ZuhStore';
+    document.title=(productLabel||selectedExperience(current)?title:entry.name)+' | GoathStore';
     var img=$('categoryImage'),src=headerArtwork(current);
     img.classList.toggle('robux-cover',current.product==='Robux');
     img.classList.toggle('category-cover-full',src.endsWith('-capa.jpg'));

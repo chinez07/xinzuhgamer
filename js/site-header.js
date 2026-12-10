@@ -5,7 +5,7 @@
   header.innerHTML = `<div class="site-header-inner">
       <a href="/" class="site-header-logo">
         <img src="/assets/zuhstore-logo.png" width="36" height="36" alt="" decoding="async" fetchpriority="high">
-        <span>ZuhStore</span>
+        <span>GoathStore</span>
       </a>
 
       <div class="site-header-actions">

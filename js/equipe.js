@@ -893,7 +893,7 @@
       roleForm.elements[role].disabled = true;
     }
     ['staffMembers','staffTickets','staffAds','staffIdentityQueue'].forEach(id => el(id).replaceChildren());
-    status.textContent = user ? 'Consultando acesso…' : 'Entre com sua conta da ZuhStore.';
+    status.textContent = user ? 'Consultando acesso…' : 'Entre com sua conta da GoathStore.';
     if (!user) return;
     try {
       const {owner,support,moderation,identity,identityAssignable,chatReview,chatReviewAssignable} = await api('me');

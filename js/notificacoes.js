@@ -1,4 +1,4 @@
-// Tempo relativo e notificações da ZuhStore.
+// Tempo relativo e notificações da GoathStore.
 function timeAgo(ts) {
   if (ts == null || ts === '') return '';
   if (typeof ts === 'string' && /^\d+$/.test(ts)) ts = parseInt(ts, 10);
@@ -308,7 +308,7 @@ function setupNotifBell() {
       if (state === 'guest') {
         var signIn = document.createElement('a');
         signIn.href = '/login';
-        signIn.textContent = 'Entrar na ZuhStore';
+        signIn.textContent = 'Entrar na GoathStore';
         status.append(signIn);
       }
       return;

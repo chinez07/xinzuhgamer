@@ -1,5 +1,5 @@
 /**
- * Aplica o emblema e os ícones da ZuhStore aos componentes de marca.
+ * Aplica o emblema e os ícones da GoathStore aos componentes de marca.
  */
 (function () {
   var LOGO = '/assets/zuhstore-logo.png';

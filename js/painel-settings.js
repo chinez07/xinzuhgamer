@@ -164,7 +164,7 @@
     el('sellerSendVerification').hidden = !user.email || user.emailVerified;
     verificationTag('sellerProfileStatus',user.displayName?'Preenchidos':'Incompletos',!!user.displayName);
     verificationTag('sellerPhoneStatus',user.phoneNumber?'Confirmado':'Indisponível',!!user.phoneNumber);
-    el('sellerPhoneNote').textContent=user.phoneNumber?'Número vinculado à sua conta da ZuhStore.':'A confirmação por SMS ainda não está disponível nesta central.';
+    el('sellerPhoneNote').textContent=user.phoneNumber?'Número vinculado à sua conta da GoathStore.':'A confirmação por SMS ainda não está disponível nesta central.';
     el('sellerPasswordCard').hidden = ids.indexOf('password') < 0;
     el('sellerGoogleSecurity').hidden = ids.indexOf('google.com') < 0;
   }

@@ -320,7 +320,7 @@ async function maxUser(request, fetcher) {
   const data = await response.json();
   const user = data.users && data.users[0];
   if (!response.ok || !user || user.localId !== claims.sub || user.disabled) maxError('Sua sessão expirou. Entre novamente.', 401);
-  return {uid: user.localId, email: user.email || '', emailVerified: user.emailVerified===true, name: user.displayName || 'Assinante ZuhStore'};
+  return {uid: user.localId, email: user.email || '', emailVerified: user.emailVerified===true, name: user.displayName || 'Assinante GoathStore'};
 }
 function maxValidCPF(value) {
   const cpf = String(value || '').replace(/\D/g, '');
@@ -576,12 +576,12 @@ async function maxCheckout(request, env, user, fetcher) {
     const hex = [...new Uint8Array(digest)].map(x => x.toString(16).padStart(2, '0')).join('');
     const key = [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20, 32)].join('-');
     const parts = user.name.split(/\s+/);
-    const payer = {email: user.email, first_name: parts[0], last_name: parts.slice(1).join(' ') || 'ZuhStore',
+    const payer = {email: user.email, first_name: parts[0], last_name: parts.slice(1).join(' ') || 'GoathStore',
       identification: {type: 'CPF', number: String(body.cpf).replace(/\D/g, '')}};
     const amount = MAX_PRICE.toFixed(2);
     const payload = orders ? {type: 'online', processing_mode: 'automatic', total_amount: amount, external_reference: maxOrderExternalReference(reference),
       transactions: {payments: [{amount, expiration_time: 'PT30M', payment_method: {id: 'pix', type: 'bank_transfer'}}]}, payer
-    } : {transaction_amount: MAX_PRICE, description: 'Clube MAX ZuhStore · 30 dias', payment_method_id: 'pix',
+    } : {transaction_amount: MAX_PRICE, description: 'Clube MAX GoathStore · 30 dias', payment_method_id: 'pix',
       external_reference: reference, metadata: {bloxzuh_max_uid: user.uid}, date_of_expiration: new Date(intent.created_at + maxPixDuration).toISOString(),
       ...(!dedicated && {notification_url: new URL('/max/webhook', request.url).href}), payer};
     const resource = orders ? 'orders' : 'payments';
@@ -1348,9 +1348,9 @@ async function decisionActors(db,decisions) {
   const profiles=new Map((await db.getMany(ids.map(uid=>'profiles/'+uid),['displayName','name','accountCode']))
     .map(({path,data})=>[path.split('/').at(-1),data]));
   return decisions.map(({actorUid,actorName,...decision})=>{
-    if(actorUid==='automatic')return {...decision,actor:'IA da ZuhStore',actorCode:''};
+    if(actorUid==='automatic')return {...decision,actor:'IA da GoathStore',actorCode:''};
     const profile=profiles.get(actorUid);
-    const name=actorName&&actorName!=='Assinante ZuhStore'?actorName:profile?.displayName||profile?.name;
+    const name=actorName&&!['Assinante GoathStore','Assinante ZuhStore'].includes(actorName)?actorName:profile?.displayName||profile?.name;
     return {...decision,actor:name||'Conta da equipe',actorCode:profile?.accountCode||actorUid};
   });
 }
@@ -2241,7 +2241,7 @@ async function marketSendWithdrawalCode(db,user,input,env,fetcher,member) {
   });
   if(alreadyVerified) return {verifiedToday:true};
   const sent=await fetcher('https://api.resend.com/emails',{method:'POST',signal:AbortSignal.timeout(10000),headers:{Authorization:'Bearer '+env.WITHDRAWAL_EMAIL_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({
-    from:env.WITHDRAWAL_EMAIL_FROM,to:[user.email],subject:'Código para confirmar seu saque na ZuhStore',
+    from:env.WITHDRAWAL_EMAIL_FROM,to:[user.email],subject:'Código para confirmar seu saque na GoathStore',
     text:`Seu código é ${code} para o saque de R$ ${(details.amount/100).toFixed(2).replace('.',',')}. Ele vale por 10 minutos. Se não solicitou o saque, ignore este e-mail. Nunca compartilhe o código.`
   })}).catch(()=>null);
   if(!sent?.ok) marketError('Não foi possível enviar o código. Aguarde um minuto e tente novamente.',503);
@@ -2368,7 +2368,7 @@ async function marketCreatePix(db,env,user,input,request,fetcher) {
   if(order.status!=='aguardando_pagamento') marketError('Pedido não está aguardando pagamento.',409);
   const cpf=String(input.cpf||order.payerCpf||'').replace(/\D/g,'');
   if(!maxValidCPF(cpf)||!user.email) marketError('Confira o CPF e o e-mail da conta.');
-  const response=await fetcher('https://api.mercadopago.com/v1/payments',{method:'POST',headers:{Authorization:'Bearer '+env.MP_ACCESS_TOKEN,'Content-Type':'application/json','X-Idempotency-Key':'market-'+id},body:JSON.stringify({transaction_amount:order.total,description:'Pedido ZuhStore '+id,payment_method_id:'pix',external_reference:id,metadata:{bloxzuh_order:id,buyer_uid:user.uid},payer:{email:user.email,identification:{type:'CPF',number:cpf}},date_of_expiration:new Date(Date.now()+30*60000).toISOString(),notification_url:new URL('/webhook',request.url).href})});
+  const response=await fetcher('https://api.mercadopago.com/v1/payments',{method:'POST',headers:{Authorization:'Bearer '+env.MP_ACCESS_TOKEN,'Content-Type':'application/json','X-Idempotency-Key':'market-'+id},body:JSON.stringify({transaction_amount:order.total,description:'Pedido GoathStore '+id,payment_method_id:'pix',external_reference:id,metadata:{bloxzuh_order:id,buyer_uid:user.uid},payer:{email:user.email,identification:{type:'CPF',number:cpf}},date_of_expiration:new Date(Date.now()+30*60000).toISOString(),notification_url:new URL('/webhook',request.url).href})});
   const payment=await response.json();
   if(!response.ok||!payment.id) marketError('Não foi possível gerar o Pix. Confira os dados e tente novamente.',502);
   const patch={mpPaymentId:String(payment.id),pixCopyPaste:payment.point_of_interaction?.transaction_data?.qr_code||'',pixQrBase64:payment.point_of_interaction?.transaction_data?.qr_code_base64||'',paymentExpiresAtMs:Date.parse(payment.date_of_expiration),payerCpf:cpf,updatedAtMs:Date.now()};
@@ -2581,7 +2581,7 @@ async function marketResolveHelp(db,user,input) {
         changes.push({doc:order,patch:{supportOpenId:'',supportMediationStatus:'resolvido',updatedAtMs:now}});
         if(ticket.data.status==='aberto'){
           const eventId='SClose'+input.ticketId;
-          changes.push(await chatSystemEvent(db,order,eventId,'A ZuhStore concluiu a análise do pedido de mediação.',now),
+          changes.push(await chatSystemEvent(db,order,eventId,'A GoathStore concluiu a análise do pedido de mediação.',now),
             ...mediationNotifications(order,eventId,'Mediação concluída',now));
         }
       }

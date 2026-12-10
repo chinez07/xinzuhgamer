@@ -78,7 +78,7 @@ export async function maxUser(request, fetcher) {
   const data = await response.json();
   const user = data.users && data.users[0];
   if (!response.ok || !user || user.localId !== claims.sub || user.disabled) maxError('Sua sessão expirou. Entre novamente.', 401);
-  return {uid: user.localId, email: user.email || '', emailVerified: user.emailVerified===true, name: user.displayName || 'Assinante ZuhStore'};
+  return {uid: user.localId, email: user.email || '', emailVerified: user.emailVerified===true, name: user.displayName || 'Assinante GoathStore'};
 }
 export function maxValidCPF(value) {
   const cpf = String(value || '').replace(/\D/g, '');
@@ -334,12 +334,12 @@ async function maxCheckout(request, env, user, fetcher) {
     const hex = [...new Uint8Array(digest)].map(x => x.toString(16).padStart(2, '0')).join('');
     const key = [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20, 32)].join('-');
     const parts = user.name.split(/\s+/);
-    const payer = {email: user.email, first_name: parts[0], last_name: parts.slice(1).join(' ') || 'ZuhStore',
+    const payer = {email: user.email, first_name: parts[0], last_name: parts.slice(1).join(' ') || 'GoathStore',
       identification: {type: 'CPF', number: String(body.cpf).replace(/\D/g, '')}};
     const amount = MAX_PRICE.toFixed(2);
     const payload = orders ? {type: 'online', processing_mode: 'automatic', total_amount: amount, external_reference: maxOrderExternalReference(reference),
       transactions: {payments: [{amount, expiration_time: 'PT30M', payment_method: {id: 'pix', type: 'bank_transfer'}}]}, payer
-    } : {transaction_amount: MAX_PRICE, description: 'Clube MAX ZuhStore · 30 dias', payment_method_id: 'pix',
+    } : {transaction_amount: MAX_PRICE, description: 'Clube MAX GoathStore · 30 dias', payment_method_id: 'pix',
       external_reference: reference, metadata: {bloxzuh_max_uid: user.uid}, date_of_expiration: new Date(intent.created_at + maxPixDuration).toISOString(),
       ...(!dedicated && {notification_url: new URL('/max/webhook', request.url).href}), payer};
     const resource = orders ? 'orders' : 'payments';

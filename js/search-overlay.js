@@ -1,5 +1,5 @@
 /**
- * Busca pública da ZuhStore
+ * Busca pública da GoathStore
  * Anúncios · Usuários · Categorias — mínimo 3 letras
  */
 (function () {
@@ -137,7 +137,7 @@
 
   function showEmpty() {
     var featured=CATS;
-    document.getElementById('bzSearchBody').innerHTML='<div class="bz-discover"><section><h2 class="bz-sec">Explorar categorias</h2>'+featured.map(function(c){return '<a class="bz-item bz-category" href="'+esc(c.href)+'"><img src="'+esc(categoryIcon(c.id))+'" alt=""><span class="t">'+esc(c.name)+'</span><span class="bz-arrow" aria-hidden="true">↗</span></a>';}).join('')+'</section><section><h2 class="bz-sec">Encontre na ZuhStore</h2><a class="bz-item" href="/anuncios"><span class="bz-av" aria-hidden="true">↗</span><span><span class="t">Todos os anúncios</span><span class="s">Explore as ofertas disponíveis</span></span></a><a class="bz-item" href="/categorias"><span class="bz-av" aria-hidden="true">▦</span><span><span class="t">Todas as categorias</span><span class="s">Escolha seu jogo ou produto</span></span></a><a class="bz-item" href="/favoritos"><span class="bz-av" aria-hidden="true">♡</span><span><span class="t">Meus favoritos</span><span class="s">Volte aos anúncios que você salvou</span></span></a></section></div><p class="bz-search-hint">Digite pelo menos 3 letras para buscar anúncios, usuários e categorias.</p>';
+    document.getElementById('bzSearchBody').innerHTML='<div class="bz-discover"><section><h2 class="bz-sec">Explorar categorias</h2>'+featured.map(function(c){return '<a class="bz-item bz-category" href="'+esc(c.href)+'"><img src="'+esc(categoryIcon(c.id))+'" alt=""><span class="t">'+esc(c.name)+'</span><span class="bz-arrow" aria-hidden="true">↗</span></a>';}).join('')+'</section><section><h2 class="bz-sec">Encontre na GoathStore</h2><a class="bz-item" href="/anuncios"><span class="bz-av" aria-hidden="true">↗</span><span><span class="t">Todos os anúncios</span><span class="s">Explore as ofertas disponíveis</span></span></a><a class="bz-item" href="/categorias"><span class="bz-av" aria-hidden="true">▦</span><span><span class="t">Todas as categorias</span><span class="s">Escolha seu jogo ou produto</span></span></a><a class="bz-item" href="/favoritos"><span class="bz-av" aria-hidden="true">♡</span><span><span class="t">Meus favoritos</span><span class="s">Volte aos anúncios que você salvou</span></span></a></section></div><p class="bz-search-hint">Digite pelo menos 3 letras para buscar anúncios, usuários e categorias.</p>';
   }
 
   function onInput() {
@@ -332,7 +332,7 @@
     button.setAttribute('aria-haspopup', 'dialog');
     button.setAttribute('aria-expanded', 'false');
     button.setAttribute('aria-keyshortcuts', '/');
-    button.innerHTML = '<span class="zuh-search-icon" aria-hidden="true"></span><span class="zuh-header-search-label">Buscar na ZuhStore</span><kbd aria-hidden="true">/</kbd>';
+    button.innerHTML = '<span class="zuh-search-icon" aria-hidden="true"></span><span class="zuh-header-search-label">Buscar na GoathStore</span><kbd aria-hidden="true">/</kbd>';
     logo.after(button);
     return button;
   }
