@@ -494,24 +494,6 @@ export async function marketHandle(request,env,dependencies={}) {
     }
     const user=await (dependencies.auth||maxUser)(request,fetcher);
     const rate=dependencies.rate||marketRate;
-    if(path==='/market/withdraw-email-test') {
-      if(request.method!=='POST'||user.uid!==identityReviewerUid||Date.now()>=Date.parse('2026-12-11T03:30:00Z')) {
-        marketError('Teste indisponível.',404);
-      }
-      await marketWithdrawalKey(env,user);
-      await rate(env,user.uid+':withdraw-email-test',2,3600000);
-      const sent=await fetcher('https://api.resend.com/emails',{
-        method:'POST',signal:AbortSignal.timeout(10000),
-        headers:{Authorization:'Bearer '+env.WITHDRAWAL_EMAIL_API_KEY,'Content-Type':'application/json','Idempotency-Key':'goathstore-withdraw-email-test-2026-12-10'},
-        body:JSON.stringify({
-          from:env.WITHDRAWAL_EMAIL_FROM,to:[user.email],
-          subject:'GoathStore | Teste de entrega do e-mail de saque',
-          text:'Este é um teste de entrega do remetente da GoathStore. Nenhum saque foi solicitado e nenhum código foi gerado.'
-        })
-      }).catch(()=>null);
-      if(!sent?.ok) return reply({error:'O Resend não aceitou o envio de teste.',providerStatus:sent?.status||null},502);
-      return reply({accepted:true});
-    }
     await rate(env,user.uid+':'+path,path==='/market/help'||path==='/market/identity/submit'?3:path==='/create-pix'||path==='/market/orders'||path==='/market/identity/status'?10:60);
     if(path==='/market/identity/submit'&&request.method==='POST'&&user.emailVerified)await rate(env,'identity:submit',40,86400000);
     if(path.startsWith('/market/identity/'))return reply(await manualIdentity(db,user,env,request,path));
