@@ -243,10 +243,11 @@ test('Codificação Firestore preserva campos financeiros, arrays, booleanos e n
   assert.deepEqual(firestoreDecode(firestoreValue(data)),data);
   assert.throws(()=>firestoreValue({value:NaN}));
 });
-test('O endereço temporário exato é autorizado, sem permitir o domínio abandonado ou outros projetos Pages',async()=>{
-  for (const origin of ['https://xinzuhgamer.pages.dev','https://bloxzuh.store','https://www.bloxzuh.store','https://other.pages.dev','https://xinzuhgamer.pages.dev.evil.test']) {
+test('Somente as origens exatas da GoathStore e do projeto Pages são autorizadas',async()=>{
+  const allowed=['https://xinzuhgamer.pages.dev','https://goathstore.com.br'];
+  for (const origin of [...allowed,'https://bloxzuh.store','https://www.bloxzuh.store','https://other.pages.dev','https://xinzuhgamer.pages.dev.evil.test','https://goathstore.com.br.evil.test']) {
     const response=await marketHandle(new Request('https://worker.test/market/wallet',{method:'OPTIONS',headers:{Origin:origin}}),{});
-    assert.equal(response.status,origin==='https://xinzuhgamer.pages.dev'?204:403);
-    assert.equal(response.headers.get('Access-Control-Allow-Origin'),origin==='https://xinzuhgamer.pages.dev'?origin:null);
+    assert.equal(response.status,allowed.includes(origin)?204:403);
+    assert.equal(response.headers.get('Access-Control-Allow-Origin'),allowed.includes(origin)?origin:null);
   }
 });

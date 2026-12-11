@@ -2380,7 +2380,7 @@ function marketPixResponse(payment) {return {paymentId:String(payment.id),id:Str
 async function marketHandle(request,env,dependencies={}) {
   const fetcher=dependencies.fetcher||fetch,db=dependencies.db||firestoreService(env,fetcher),url=new URL(request.url),path=url.pathname.replace(/\/$/,'');
   const origin=request.headers.get('Origin');
-  const allowed=['https://xinzuhgamer.pages.dev'];
+  const allowed=['https://xinzuhgamer.pages.dev','https://goathstore.com.br'];
   const headers={'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff',Vary:'Origin',...(allowed.includes(origin)?{'Access-Control-Allow-Origin':origin}:{})};
   function reply(data,status=200) {return new Response(JSON.stringify(data),{status,headers});}
   try {
@@ -2727,11 +2727,12 @@ async function processSavedModeration(db,adId,revision,reviewId,ai,fetcher=fetch
   }catch(error){console.error('moderation_background_failed',{status:error.status||503,conflict:!!error.conflict});}
 }
 async function handleModeration(request,env,ctx) {
-  const origin=request.headers.get('Origin'),allowed=env.ALLOWED_ORIGIN||'https://xinzuhgamer.pages.dev';
-  const headers={'Content-Type':'application/json','Cache-Control':'no-store','Access-Control-Allow-Origin':allowed,'Access-Control-Allow-Headers':'Content-Type, Authorization','Access-Control-Allow-Methods':'POST, OPTIONS','Vary':'Origin'};
+  const origin=request.headers.get('Origin');
+  const allowed=[env.ALLOWED_ORIGIN||'https://xinzuhgamer.pages.dev','https://goathstore.com.br'].includes(origin);
+  const headers={'Content-Type':'application/json','Cache-Control':'no-store','Access-Control-Allow-Headers':'Content-Type, Authorization','Access-Control-Allow-Methods':'POST, OPTIONS','Vary':'Origin',...(allowed?{'Access-Control-Allow-Origin':origin}:{})};
   const json=(body,status=200)=>new Response(JSON.stringify(body),{status,headers});let stage='auth';
   try {
-    if(origin!==allowed)failure('Origem não autorizada.',403);
+    if(!allowed)failure('Origem não autorizada.',403);
     if(request.method==='OPTIONS')return new Response(null,{status:204,headers});
     if(request.method!=='POST'||!['/review','/moderation/review'].includes(new URL(request.url).pathname))failure('Rota não encontrada.',404);
     const user=await maxUser(request,fetch);

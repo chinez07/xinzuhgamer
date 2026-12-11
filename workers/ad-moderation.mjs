@@ -109,11 +109,12 @@ export async function processSavedModeration(db,adId,revision,reviewId,ai,fetche
   }catch(error){console.error('moderation_background_failed',{status:error.status||503,conflict:!!error.conflict});}
 }
 export async function handleModeration(request,env,ctx) {
-  const origin=request.headers.get('Origin'),allowed=env.ALLOWED_ORIGIN||'https://xinzuhgamer.pages.dev';
-  const headers={'Content-Type':'application/json','Cache-Control':'no-store','Access-Control-Allow-Origin':allowed,'Access-Control-Allow-Headers':'Content-Type, Authorization','Access-Control-Allow-Methods':'POST, OPTIONS','Vary':'Origin'};
+  const origin=request.headers.get('Origin');
+  const allowed=[env.ALLOWED_ORIGIN||'https://xinzuhgamer.pages.dev','https://goathstore.com.br'].includes(origin);
+  const headers={'Content-Type':'application/json','Cache-Control':'no-store','Access-Control-Allow-Headers':'Content-Type, Authorization','Access-Control-Allow-Methods':'POST, OPTIONS','Vary':'Origin',...(allowed?{'Access-Control-Allow-Origin':origin}:{})};
   const json=(body,status=200)=>new Response(JSON.stringify(body),{status,headers});let stage='auth';
   try {
-    if(origin!==allowed)failure('Origem não autorizada.',403);
+    if(!allowed)failure('Origem não autorizada.',403);
     if(request.method==='OPTIONS')return new Response(null,{status:204,headers});
     if(request.method!=='POST'||!['/review','/moderation/review'].includes(new URL(request.url).pathname))failure('Rota não encontrada.',404);
     const user=await maxUser(request,fetch);
