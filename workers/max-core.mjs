@@ -169,7 +169,15 @@ function maxOrderPrice(reference) {
   return reference.startsWith(maxTestOrderPrefix) ? maxTestPrice : MAX_PRICE;
 }
 
+function maxPublicPrice(env) {
+  const endsAt = env.MAX_PUBLIC_OFFER_UNTIL || '';
+  return env.MAX_MP_USE_DEDICATED_ACCOUNT === 'true' && /^\d{13}$/.test(endsAt) && Number(endsAt) > Date.now()
+    ? maxTestPrice : MAX_PRICE;
+}
+
 async function maxCheckoutPrice(env, user) {
+  const publicPrice = maxPublicPrice(env);
+  if (publicPrice !== MAX_PRICE) return publicPrice;
   const offer = /^([a-f0-9]{64}):(\d{13})$/.exec(env.MAX_CHECKOUT_TEST_OFFER || '');
   if (!offer || Date.now() >= Number(offer[2]) || !user.emailVerified || !user.email ||
       env.MAX_MP_USE_DEDICATED_ACCOUNT !== 'true') return MAX_PRICE;
@@ -400,7 +408,7 @@ export async function handleMaxRequest(request, env, fetcher = fetch) {
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/$/, '');
     if (request.method === 'OPTIONS') return maxJSON({ok: true});
-    if (path === '/max/config' && request.method === 'GET') return maxJSON({price: MAX_PRICE, days: 30, manualRenewal: true, trialDays: 10, salesEnabled: maxSalesEnabled(env)});
+    if (path === '/max/config' && request.method === 'GET') return maxJSON({price: maxPublicPrice(env), days: 30, manualRenewal: true, trialDays: 10, salesEnabled: maxSalesEnabled(env)});
     await maxInit(env.MAX_DB);
     const db = env.MAX_DB;
     if (path === '/max/public' && request.method === 'GET') {

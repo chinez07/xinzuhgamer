@@ -295,8 +295,10 @@
   });
   var configuration = api('config').then(function (config) {
     salesEnabled = config.salesEnabled;
+    var price = 'R$ ' + (config.price === 2 ? 2 : 45);
+    el('maxPublicPrice').textContent = price;
     document.querySelectorAll('[data-max-sales-status]').forEach(function (element) {element.textContent = salesEnabled ? 'Clube MAX disponível' : 'Assinaturas temporariamente indisponíveis';});
-    el('maxSalesNote').textContent = salesEnabled ? 'R$ 45 por 30 dias, com pagamento manual.' : 'Estamos finalizando a ativação das assinaturas. Nenhuma cobrança pode ser gerada por enquanto.';
+    el('maxSalesNote').textContent = salesEnabled ? price + ' por 30 dias, com pagamento manual.' : 'Estamos finalizando a ativação das assinaturas. Nenhuma cobrança pode ser gerada por enquanto.';
   }).catch(function () {el('maxSalesNote').textContent = 'O Clube MAX está temporariamente indisponível. Tente novamente mais tarde.';});
   auth.onAuthStateChanged(async function (user) {
     revision++; clearTimeout(membershipTimer); membershipTimer = null; memberActive = false; pendingPix = false; el('maxCheckout').hidden = true; el('maxGenerate').disabled = true; var expected = revision; uid = user ? user.uid : ''; theme = BloxzuhStoreTheme.normalize(); el('maxAccent').value = theme.accent; el('maxPanelColor').value = theme.panelColor; el('maxPanelTransparency').value = String(theme.panelTransparency); showBackgrounds(); clearInterval(polling); polling = null; clearInterval(pixCountdown); pixCountdown = null; paymentId = ''; cover = '';

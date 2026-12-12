@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Plano MAX · GoathStore</title>
-  <meta name="description" content="Conheça o Clube MAX da GoathStore: ferramentas para sua loja, personalização e atendimento. R$ 45 por 30 dias, com renovação manual.">
+  <meta name="description" content="Conheça o Clube MAX da GoathStore: ferramentas para sua loja, personalização e atendimento. Acesso por 30 dias, com renovação manual.">
   <link rel="icon" href="/assets/goathstore-favicon.png" type="image/png">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <link rel="stylesheet" href="css/community.css?v=graphite-2">
@@ -51,7 +51,7 @@
       </div>
     </div></section>
     <section class="section" id="plano"><div class="shell"><div class="offer">
-      <div><span class="eyebrow">Plano MAX GoathStore</span><h2>30 dias para levar<br>sua loja além.</h2><p class="fine">Renovação manual. Sem cobrança automática.</p><div class="price">R$ 45<small> / 30 dias</small></div><span class="status" data-max-sales-status>Consultando disponibilidade</span></div>
+      <div><span class="eyebrow">Plano MAX GoathStore</span><h2>30 dias para levar<br>sua loja além.</h2><p class="fine">Renovação manual. Sem cobrança automática.</p><div class="price"><span id="maxPublicPrice">R$ 45</span><small> / 30 dias</small></div><span class="status" data-max-sales-status>Consultando disponibilidade</span></div>
       <div><ul><li>10 dias grátis no primeiro uso, uma única vez por conta.</li><li>Preço fixo pelo período de 30 dias.</li><li>Ativação após a confirmação do pagamento.</li><li>Todos os recursos de personalização desta página incluídos para PC e celular.</li></ul><a class="action primary" href="#assinatura" data-max-member-action>Minha assinatura MAX</a><p class="fine">Por enquanto, você pode continuar comprando e vendendo normalmente.</p></div>
     </div><div class="notice">O MAX é uma assinatura de ferramentas. Os destaques Prata, Ouro e Diamante continuam seguindo a visibilidade de cada anúncio. A assinatura não compra níveis nem avaliações.</div></div></section>
 
@@ -62,7 +62,7 @@
       <div id="maxMessage" class="max-message" role="status" aria-live="polite" hidden></div>
       <div id="maxManagement" hidden>
         <div class="max-panel"><h3><i class="fas fa-crown max-membership-crown" aria-hidden="true"></i> Minha assinatura</h3><p id="maxState" class="max-status-pill">Consultando assinatura…</p><p id="maxRenewNote" class="fine"></p><p id="maxPending" class="fine" hidden></p><button class="action" type="button" id="maxCheckExisting" hidden>Consultar Pix pendente</button></div>
-        <div id="maxTrial" class="max-panel" hidden><h3>10 dias grátis para conhecer o MAX</h3><p>Todos os benefícios por 10 dias, uma única vez por conta, antes da primeira assinatura paga. Não precisa de CPF nem de Pix.</p><button class="action primary" id="maxStartTrial" type="button">Ativar meus 10 dias grátis</button><p class="fine">Depois do teste, os benefícios premium param até você assinar por R$ 45 a cada 30 dias. Sem cobrança automática. Suas configurações ficam guardadas.</p></div>
+        <div id="maxTrial" class="max-panel" hidden><h3>10 dias grátis para conhecer o MAX</h3><p>Todos os benefícios por 10 dias, uma única vez por conta, antes da primeira assinatura paga. Não precisa de CPF nem de Pix.</p><button class="action primary" id="maxStartTrial" type="button">Ativar meus 10 dias grátis</button><p class="fine">Depois do teste, os benefícios premium param até você assinar por mais 30 dias. Sem cobrança automática. Suas configurações ficam guardadas.</p></div>
         <div id="maxCheckout" class="max-panel" hidden><h3 id="maxCheckoutTitle">Pix de R$ 45 · 30 dias</h3><p class="max-legal">A assinatura dá acesso a todos os benefícios descritos nesta página. A renovação é manual. A compra ou renovação só fica disponível após o vencimento do acesso atual, inclusive do teste gratuito. Os 30 dias começam na aprovação do Pix. Não há acréscimo de 2,99% nas vendas pelo MAX.</p>
           <form id="maxCheckoutForm" class="max-form"><label>CPF do pagador<input id="maxCPF" name="cpf" type="text" inputmode="numeric" autocomplete="off" maxlength="14" placeholder="000.000.000-00" required></label><label><input id="maxAgree" type="checkbox" required> Li as condições acima e quero gerar um Pix de <span id="maxAgreePrice">R$ 45</span> por 30 dias de Clube MAX.</label><button class="action primary" id="maxGenerate" type="submit">Gerar Pix de R$ 45 · 30 dias</button></form><p class="fine">O CPF é enviado ao processador do pagamento e não é salvo na configuração da loja. Gerar o Pix não efetua o pagamento.</p>
         </div>
@@ -85,9 +85,9 @@
     </div></section>
     <section class="section"><div class="shell faq"><span class="eyebrow">Sem dúvidas pelo caminho</span><h2>Antes de virar MAX</h2>
       <details><summary>Como funcionam os 10 dias grátis?</summary><p>Entre na sua conta e clique em “Ativar meus 10 dias grátis”. O prazo começa na ativação e não pode ser reiniciado. Vale uma vez por conta que ainda não usou teste nem teve assinatura paga. Ao vencer, não há cobrança: os benefícios ficam indisponíveis até você pagar uma assinatura. A opção de assinar aparece quando o teste termina.</p></details>
-      <details><summary>Como faço para assinar?</summary><p>Entre na sua conta, acesse a área de assinatura, informe o CPF e gere o Pix de R$ 45. A coroa e os benefícios são liberados após a confirmação do pagamento. Se o serviço estiver indisponível, a geração de Pix ficará desativada.</p></details>
-      <details><summary>Vou pagar mais 2,99% nas vendas?</summary><p>O valor definido para a assinatura é R$ 45 por 30 dias. A seleção antiga de Plano MAX com acréscimo de 2,99% continua desativada. As taxas de visibilidade do anúncio permanecem separadas.</p></details>
-      <details><summary>A renovação será automática?</summary><p>Não. A renovação é manual e só fica disponível depois que o acesso atual vence. Enquanto seu MAX estiver ativo, a página mostra a validade e as opções de personalização. Depois do vencimento, você pode gerar um Pix de R$ 45 para ativar mais 30 dias.</p></details>
+      <details><summary>Como faço para assinar?</summary><p>Entre na sua conta, acesse a área de assinatura, informe o CPF e gere o Pix pelo valor mostrado no checkout. A coroa e os benefícios são liberados após a confirmação do pagamento. Se o serviço estiver indisponível, a geração de Pix ficará desativada.</p></details>
+      <details><summary>Vou pagar mais 2,99% nas vendas?</summary><p>A assinatura vale por 30 dias. A seleção antiga de Plano MAX com acréscimo de 2,99% continua desativada. As taxas de visibilidade do anúncio permanecem separadas.</p></details>
+      <details><summary>A renovação será automática?</summary><p>Não. A renovação é manual e só fica disponível depois que o acesso atual vence. Enquanto seu MAX estiver ativo, a página mostra a validade e as opções de personalização. Depois do vencimento, você pode gerar um Pix para ativar mais 30 dias.</p></details>
       <details><summary>Preciso ser MAX para ganhar níveis?</summary><p>Não. Os níveis de reputação são gratuitos e independem da assinatura. <a href="niveis.html">Veja como funciona a progressão.</a></p></details>
       <details><summary>Minha foto e minha biografia vão deixar de ser gratuitas?</summary><p>Não. Sua foto de perfil, biografia básica e a participação no marketplace continuam disponíveis sem assinatura.</p></details>
     </div></section>
@@ -100,7 +100,7 @@
   <script src="/js/firebase-config.js?v=goathstore-br-1"></script><script src="/js/firebase-auth.js?v=goathstore-1"></script>
   <script src="js/max-client.js?v=crown-shine-1"></script>
   <script src="js/store-theme.js?v=panel-style-1"></script>
-  <script src="js/max-page.js?v=valor-checkout-1"></script>
+  <script src="js/max-page.js?v=valor-checkout-2"></script>
   <script src="/js/cart.js?v=cabecalho-1"></script>
   <script src="/js/notificacoes.js?v=goathstore-1"></script>
   <script src="/js/staff-access-link.js?v=4"></script>

@@ -96,6 +96,19 @@ const dedicatedConfig = {
   MAX_MP_ACCOUNT_ID: '200',MAX_MP_WEBHOOK_SECRET: 'dedicated-signing-secret'
 };
 
+test('The temporary public offer prices ordinary accounts at R$2 and restores R$45 when it ends', async () => {
+  const f = fixture();
+  Object.assign(f.env,dedicatedConfig,{MAX_PUBLIC_OFFER_UNTIL:String(Date.now()+60000)});
+  assert.equal((await f.call('config')).body.price,2);
+  assert.equal((await f.call('me',null,'bob')).body.checkoutPrice,2);
+  const order = await f.call('checkout',{cpf:'11144477735',requestId:crypto.randomUUID(),acceptedTerms:true,expectedPrice:2},'bob');
+  assert.equal(order.body.price,2);
+  f.env.MAX_PUBLIC_OFFER_UNTIL=String(Date.now()-1000);
+  assert.equal((await f.call('config')).body.price,45);
+  assert.equal((await f.call('me',null,'bob')).body.checkoutPrice,45);
+  assert.equal((await f.call('payment?id='+order.body.paymentId,null,'bob')).body.price,2);
+});
+
 test('The expiring R$2 offer is private and its order can settle after the offer ends', async () => {
   const f = fixture(['alice','bob']);
   const emailHash = createHash('sha256').update('alice@example.test').digest('hex');
