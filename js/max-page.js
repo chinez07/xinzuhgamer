@@ -2,7 +2,7 @@
 (function () {
   var api = BloxzuhMax.api;
   var uid = '', revision = 0, polling = null, paymentId = '', cover = '', salesEnabled = false, memberActive = false, membershipTimer = null;
-  var pendingPix = false, pixCountdown = null;
+  var pendingPix = false, pixCountdown = null, checkoutPrice = 45;
   var theme = BloxzuhStoreTheme.normalize(), backgroundJobs = 0;
   var days = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
   function el(id) {return document.getElementById(id);}
@@ -114,8 +114,14 @@
     el('maxState').textContent = active ? (member.testAccess ? 'MAX ativo · Teste gratuito até ' : 'MAX ativo · Assinatura até ') + date(member.expiresAt) + ' · horário de Brasília' : 'Sua conta ainda não tem uma assinatura MAX ativa.';
     if (active) {el('maxPayment').hidden = true; clearInterval(polling); polling = null; clearInterval(pixCountdown); pixCountdown = null;}
     setMemberAction(active ? 'MAX ativo · Gerenciar' : canStartTrial ? 'Experimentar 10 dias grátis' : salesEnabled ? 'Assinar o MAX' : 'Minha assinatura MAX');
-    el('maxGenerate').textContent = 'Gerar Pix de R$ 45 · 30 dias';
-    el('maxRenewNote').textContent = active ? 'Seus benefícios estão ativos. A opção de assinar ou renovar será liberada após o vencimento. Não há cobrança automática.' : 'Assine ou renove por R$ 45 por 30 dias. O período começa na aprovação do Pix, sem cobrança automática.';
+    var nextPrice = data.checkoutPrice === 2 ? 2 : 45;
+    if (nextPrice !== checkoutPrice) el('maxAgree').checked = false;
+    checkoutPrice = nextPrice;
+    var amount = 'R$ ' + checkoutPrice;
+    el('maxCheckoutTitle').textContent = 'Pix de ' + amount + ' · 30 dias';
+    el('maxAgreePrice').textContent = amount;
+    el('maxGenerate').textContent = 'Gerar Pix de ' + amount + ' · 30 dias';
+    el('maxRenewNote').textContent = active ? 'Seus benefícios estão ativos. A opção de assinar ou renovar será liberada após o vencimento. Não há cobrança automática.' : 'Assine ou renove por ' + amount + ' por 30 dias. O período começa na aprovação do Pix, sem cobrança automática.';
     if (active) {
       var settings = data.settings || member;
       el('maxShopName').value = settings.shopName || firebase.auth().currentUser.displayName || '';
@@ -203,7 +209,7 @@
     paymentId = data.paymentId;
     showPendingPix({payment_id:data.paymentId});
     el('maxPayment').hidden = false;
-    el('maxPaymentTitle').textContent = 'Pague pelo aplicativo do seu banco';
+    el('maxPaymentTitle').textContent = data.price ? 'Pix de R$ ' + data.price + ' · Pague pelo aplicativo do seu banco' : 'Pague pelo aplicativo do seu banco';
     el('maxPixPayable').hidden = false;
     el('maxQr').hidden = !data.qrBase64;
     if (data.qrBase64) el('maxQr').src = 'data:image/png;base64,' + data.qrBase64;
@@ -243,9 +249,9 @@
     if (!uid || pendingPix) return;
     if (memberActive) {message('Seu MAX já está ativo. A renovação será liberada após o vencimento.'); return;}
     var expected = revision;
-    el('maxGenerate').disabled = true; message('Gerando seu Pix de R$ 45…');
+    el('maxGenerate').disabled = true; message('Gerando seu Pix de R$ ' + checkoutPrice + '…');
     try {
-      var data = await api('checkout', {auth: true, method: 'POST', body: {requestId: requestId(), cpf: el('maxCPF').value, acceptedTerms: el('maxAgree').checked}});
+      var data = await api('checkout', {auth: true, method: 'POST', body: {requestId: requestId(), cpf: el('maxCPF').value, acceptedTerms: el('maxAgree').checked, expectedPrice: checkoutPrice}});
       if (expected !== revision) return;
       el('maxCPF').value = '';
       message('Pix gerado. Confira o valor e pague no aplicativo do seu banco.');

@@ -5,7 +5,7 @@ const html=fs.readFileSync(path.join(__dirname,'../plano-max.html'),'utf8');
 function page() {
   const nodes=new Map(),links=[{},{}];
   function el(id) {if(!nodes.has(id)) nodes.set(id,{hidden:true,textContent:'',value:'',removeAttribute(){},classList:{add(){},remove(){}}});return nodes.get(id);}
-  const context=vm.createContext({el,document:{querySelectorAll:()=>links},memberActive:false,salesEnabled:true,uid:'alice',polling:null,pixCountdown:null,cover:'',theme:{},
+  const context=vm.createContext({el,document:{querySelectorAll:()=>links},memberActive:false,salesEnabled:true,uid:'alice',polling:null,pixCountdown:null,cover:'',theme:{},checkoutPrice:45,
     firebase:{auth:()=>({currentUser:{displayName:'Alice'}})},BloxzuhStoreTheme:require('../js/store-theme.js'),
     date:()=> '27/11/2026, 04:14',scheduleMembershipRefresh(){},showBackgrounds(){},scheduleFields(){},clearInterval(){},encodeURIComponent});
   vm.runInContext(source.slice(source.indexOf('  function setMemberAction('),source.indexOf('  async function reloadAccount(')),context);
@@ -25,6 +25,16 @@ test('Only an inactive account confirmed as eligible sees the trial action',()=>
   p.context.renderMember({member:{active:false},trialEligible:false});
   assert.equal(p.el('maxTrial').hidden,true);
   assert.ok(p.links.every(link=>link.textContent==='Assinar o MAX'));
+});
+test('The private price is displayed and switching the price clears checkout consent',()=>{
+  const p=page();
+  p.el('maxAgree').checked=true;
+  p.context.renderMember({member:{active:false},checkoutPrice:2});
+  assert.equal(p.el('maxCheckoutTitle').textContent,'Pix de R$ 2 · 30 dias');
+  assert.equal(p.el('maxAgreePrice').textContent,'R$ 2');
+  assert.equal(p.el('maxAgree').checked,false);
+  p.context.renderMember({member:{active:false},checkoutPrice:45});
+  assert.match(p.el('maxGenerate').textContent,/R\$ 45/);
 });
 test('Paid and trial members see MAX ativo, expiry and settings with checkout and QR hidden',()=>{
   for(const testAccess of [false,true]) {

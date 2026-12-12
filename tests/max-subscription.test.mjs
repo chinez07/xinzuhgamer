@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
-import {createHmac} from 'node:crypto';
+import {createHash, createHmac} from 'node:crypto';
 import fs from 'node:fs';
 import {handleMaxRequest, maxMembership, maxPaymentState, maxProfileInput, maxUser, maxValidCPF, MAX_PERIOD} from '../workers/max-core.mjs';
 
@@ -32,7 +32,7 @@ function database() {
   return {sql, prepare, async batch(statements) {sql.exec('BEGIN'); try {const rows = []; for (const s of statements) rows.push(await s.run()); sql.exec('COMMIT'); return rows;} catch (e) {sql.exec('ROLLBACK'); throw e;}}};
 }
 function token(uid = 'alice', aud = 'xinzuhgamer-87ff5') {return 'header.' + Buffer.from(JSON.stringify({aud, iss: 'https://securetoken.google.com/xinzuhgamer-87ff5', sub: uid})).toString('base64url') + '.signature';}
-function fixture() {
+function fixture(verifiedUsers = []) {
   const db = database(), payments = new Map(), accountByPayment = new Map();
   const env = {MAX_DB: db, MAX_SALES_ENABLED: 'true', MP_ACCESS_TOKEN: 'mock-token'};
   let created = 0;
@@ -40,7 +40,7 @@ function fixture() {
     if (url.includes('identitytoolkit')) {
       const body = JSON.parse(options.body);
       const uid = JSON.parse(Buffer.from(body.idToken.split('.')[1], 'base64url').toString()).sub;
-      return Response.json({users: [{localId: uid, email: uid + '@example.test', displayName: 'Loja ' + uid}]});
+      return Response.json({users: [{localId: uid, email: uid + '@example.test', emailVerified: verifiedUsers.includes(uid), displayName: 'Loja ' + uid}]});
     }
     const authorization = options.headers?.Authorization;
     if (url === 'https://api.mercadolibre.com/users/me') {
@@ -95,6 +95,37 @@ const dedicatedConfig = {
   MAX_MP_USE_DEDICATED_ACCOUNT: 'true',MAX_MP_ACCESS_TOKEN: 'dedicated-token',
   MAX_MP_ACCOUNT_ID: '200',MAX_MP_WEBHOOK_SECRET: 'dedicated-signing-secret'
 };
+
+test('The expiring R$2 offer is private and its order can settle after the offer ends', async () => {
+  const f = fixture(['alice','bob']);
+  const emailHash = createHash('sha256').update('alice@example.test').digest('hex');
+  Object.assign(f.env, dedicatedConfig, {MAX_CHECKOUT_TEST_OFFER: emailHash+':'+(Date.now()+60000)});
+  const request = {cpf:'11144477735',requestId:crypto.randomUUID(),acceptedTerms:true,expectedPrice:2};
+  assert.equal((await f.call('config')).body.price,45);
+  assert.equal((await f.call('me')).body.checkoutPrice,2);
+  assert.equal((await f.call('me',null,'bob')).body.checkoutPrice,45);
+  assert.equal((await f.call('checkout',request,'bob')).status,409);
+  assert.equal((await f.checkout()).status,409);
+  assert.equal(f.created,0);
+  const order = await f.call('checkout',request);
+  assert.equal(order.status,200);
+  assert.equal(order.body.price,2);
+  const id = order.body.paymentId;
+  const payment = f.payments.get(id);
+  assert.equal(payment.total_amount,'2.00');
+  assert.match(payment.external_reference,/^MAX-ORDER_QA-/);
+  f.env.MAX_CHECKOUT_TEST_OFFER = emailHash+':'+(Date.now()-1000);
+  assert.equal((await f.call('me')).body.checkoutPrice,45);
+  f.approve(id,{total_paid_amount:'2.00'});
+  const event = {type:'order',user_id:'200',live_mode:true,data:{id,status:'processed',status_detail:'accredited'}};
+  const url = 'webhook/dedicated?data.id='+id;
+  assert.equal((await f.call(url,event,null,'POST',webhookHeaders(id))).status,409);
+  payment.transactions.payments[0].paid_amount='2.00';
+  assert.equal((await f.call(url,event,null,'POST',webhookHeaders(id))).status,200);
+  const member = await f.call('payment?id='+id);
+  assert.equal(member.body.member.active,true);
+  assert.equal(member.body.price,2);
+});
 
 function webhookHeaders(id, secret = dedicatedConfig.MAX_MP_WEBHOOK_SECRET) {
   const ts = String(Date.now()), requestId = 'test-request-id';

@@ -7,6 +7,8 @@ const FIREBASE_KEY = 'AIzaSyCaBMtonCi3KKKCvr8MuaMbsNOC14960Is';
 const initialized = new WeakMap();
 const dedicatedMaxPrefix = 'MAX-DEDICATED:';
 const maxOrderPrefix = 'MAX-ORDER:';
+const maxTestOrderPrefix = maxOrderPrefix + 'QA-';
+const maxTestPrice = 2;
 const dedicatedMaxWebhook = '/max/webhook/dedicated';
 const paymentIdPattern = /^\d{1,32}$/;
 const orderIdPattern = /^ORD[A-Z0-9]{8,61}$/i;
@@ -163,6 +165,20 @@ function maxOrderExternalReference(reference) {
   return reference.replace(':', '_');
 }
 
+function maxOrderPrice(reference) {
+  return reference.startsWith(maxTestOrderPrefix) ? maxTestPrice : MAX_PRICE;
+}
+
+async function maxCheckoutPrice(env, user) {
+  const offer = /^([a-f0-9]{64}):(\d{13})$/.exec(env.MAX_CHECKOUT_TEST_OFFER || '');
+  if (!offer || Date.now() >= Number(offer[2]) || !user.emailVerified || !user.email ||
+      env.MAX_MP_USE_DEDICATED_ACCOUNT !== 'true') return MAX_PRICE;
+  const email = new TextEncoder().encode(user.email.trim().toLowerCase());
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', email));
+  const hash = [...digest].map(value => value.toString(16).padStart(2, '0')).join('');
+  return hash === offer[1] ? maxTestPrice : MAX_PRICE;
+}
+
 function maxMPToken(env, reference) {
   const token = maxIsDedicated(reference) ? env.MAX_MP_ACCESS_TOKEN : env.MP_ACCESS_TOKEN;
   if (!token) maxError('A conta deste Pix está temporariamente indisponível.', 503);
@@ -228,11 +244,12 @@ export function maxPaymentState(payment, record, allowTest = false, accountId = 
   return {status, live: live ? 1 : 0, paidAt: Number.isFinite(paidAt) ? paidAt : null};
 }
 function maxOrderState(order, record, accountId, liveEvent = false) {
+  const price = maxOrderPrice(record.reference);
   const payments = order.transactions?.payments;
   const payment = Array.isArray(payments) && payments.length === 1 ? payments[0] : null;
   if (!orderIdPattern.test(order.id) || order.id !== record.payment_id || order.external_reference !== maxOrderExternalReference(record.reference) ||
       String(order.user_id) !== accountId || order.country_code !== 'BRA' || order.type !== 'online' ||
-      Number(order.total_amount) !== MAX_PRICE || Number(payment?.amount) !== MAX_PRICE ||
+      Number(order.total_amount) !== price || Number(payment?.amount) !== price ||
       payment.payment_method?.id !== 'pix' || payment.payment_method?.type !== 'bank_transfer') {
     maxError('O pagamento não corresponde à assinatura.', 409);
   }
@@ -247,7 +264,7 @@ function maxOrderState(order, record, accountId, liveEvent = false) {
   if (statusIs('failed')) return {status: 'rejected', live: 0, paidAt: null};
   const approved = [order, payment].every(item => item.status === 'processed' && item.status_detail === 'accredited');
   if (!approved || !(liveEvent || record.live === 1 || order.live_mode === true)) return {status: 'pending', live: 0, paidAt: null};
-  if (Number(order.total_paid_amount) !== MAX_PRICE || Number(payment.paid_amount) !== MAX_PRICE) {
+  if (Number(order.total_paid_amount) !== price || Number(payment.paid_amount) !== price) {
     maxError('O valor pago não corresponde à assinatura.', 409);
   }
   const paidAt = Date.parse(order.last_updated_date || '');
@@ -306,11 +323,18 @@ async function maxCheckout(request, env, user, fetcher) {
   if (!/^[a-f0-9-]{36}$/i.test(body.requestId || '')) maxError('Identificador de checkout inválido.');
   const db = env.MAX_DB;
   if ((await maxMember(db, user.uid)).active) maxError('Seu Plano MAX já está ativo. Aguarde o vencimento para assinar ou renovar.', 409);
-  const prefix = env.MAX_MP_USE_DEDICATED_ACCOUNT === 'true' ? maxOrderPrefix : 'MAX:';
-  const proposedReference = prefix === maxOrderPrefix ? prefix + crypto.randomUUID() : prefix + user.uid + ':' + body.requestId;
+  const price = await maxCheckoutPrice(env, user);
+  const orderCheckout = env.MAX_MP_USE_DEDICATED_ACCOUNT === 'true';
+  const prefix = price === maxTestPrice ? maxTestOrderPrefix : maxOrderPrefix;
+  const proposedReference = orderCheckout ? prefix + crypto.randomUUID() : 'MAX:' + user.uid + ':' + body.requestId;
   const findIntent = () => db.prepare('SELECT reference, payment_id, created_at FROM max_intents WHERE uid = ? AND request_id = ?').bind(user.uid,body.requestId).first();
   let intent = await findIntent();
   const checkoutReference = intent?.reference || proposedReference;
+  const expectedPrice = body.expectedPrice ?? MAX_PRICE;
+  if (expectedPrice !== maxOrderPrice(checkoutReference)) maxError('O valor do Pix mudou. Confira o total e aceite as condições novamente.', 409);
+  if (intent && !intent.payment_id && maxOrderPrice(checkoutReference) === maxTestPrice && price !== maxTestPrice) {
+    maxError('O prazo para gerar este Pix de teste terminou.', 409);
+  }
   if (!intent?.payment_id && maxIsDedicated(checkoutReference)) {
     await maxDedicatedAccountMatches(env, fetcher, maxMPToken(env, checkoutReference));
   }
@@ -326,6 +350,7 @@ async function maxCheckout(request, env, user, fetcher) {
     if (!intent) maxError('Já existe um Pix pendente ou em geração nesta conta. Consulte a cobrança antes de tentar outra.',409);
   }
   const {reference} = intent;
+  if (expectedPrice !== maxOrderPrice(reference)) maxError('O valor do Pix mudou. Confira o total e aceite as condições novamente.', 409);
   const orders = reference.startsWith(maxOrderPrefix);
   let payment;
   if (intent.payment_id) payment = await maxMP(env, fetcher, intent);
@@ -339,7 +364,7 @@ async function maxCheckout(request, env, user, fetcher) {
     const parts = user.name.split(/\s+/);
     const payer = {email: user.email, first_name: parts[0], last_name: parts.slice(1).join(' ') || 'GoathStore',
       identification: {type: 'CPF', number: String(body.cpf).replace(/\D/g, '')}};
-    const amount = MAX_PRICE.toFixed(2);
+    const amount = maxOrderPrice(reference).toFixed(2);
     const payload = orders ? {type: 'online', processing_mode: 'automatic', total_amount: amount, external_reference: maxOrderExternalReference(reference),
       transactions: {payments: [{amount, expiration_time: 'PT30M', payment_method: {id: 'pix', type: 'bank_transfer'}}]}, payer
     } : {transaction_amount: MAX_PRICE, description: 'Clube MAX GoathStore · 30 dias', payment_method_id: 'pix',
@@ -361,7 +386,7 @@ async function maxCheckout(request, env, user, fetcher) {
   }
   const record = {payment_id: String(payment.id), reference, uid: user.uid};
   const state = await maxSync(db, env, record, payment);
-  return {paymentId: record.payment_id, status: state.status, ...maxPixDetails(payment, orders, state.status), member: await maxPublic(db, user.uid)};
+  return {paymentId: record.payment_id, price: maxOrderPrice(reference), status: state.status, ...maxPixDetails(payment, orders, state.status), member: await maxPublic(db, user.uid)};
 }
 export async function handleMaxRequest(request, env, fetcher = fetch) {
   try {
@@ -403,7 +428,7 @@ export async function handleMaxRequest(request, env, fetcher = fetch) {
       await maxRefreshOpenPix(db,env,fetcher,user.uid);
       const {results} = await db.prepare('SELECT payment_id, status, created_at FROM max_payments WHERE uid = ? ORDER BY created_at DESC LIMIT 10').bind(user.uid).all();
       const saved = await db.prepare('SELECT shop_name, cover, schedule_json, offline_message FROM max_profiles WHERE uid = ?').bind(user.uid).first();
-      return maxJSON({member: await maxPublic(db, user.uid), trialEligible: await maxTrialEligible(db, user.uid), payments: results,
+      return maxJSON({member: await maxPublic(db, user.uid), trialEligible: await maxTrialEligible(db, user.uid), payments: results, checkoutPrice: await maxCheckoutPrice(env, user),
         settings: saved ? {shopName: saved.shop_name, cover: saved.cover, schedule: JSON.parse(saved.schedule_json), offlineMessage: saved.offline_message, theme: await maxReadTheme(db, user.uid)} : null});
     }
     if (path === '/max/trial' && request.method === 'POST') {
@@ -423,7 +448,7 @@ export async function handleMaxRequest(request, env, fetcher = fetch) {
       const payment = await maxMP(env, fetcher, record);
       const state = await maxSync(db, env, record, payment);
       const details = url.searchParams.get('resume') === '1' ? maxPixDetails(payment,record.reference.startsWith(maxOrderPrefix),state.status) : {};
-      return maxJSON({paymentId: id, status: state.status, ...details, member: await maxPublic(db, user.uid)});
+      return maxJSON({paymentId: id, price: maxOrderPrice(record.reference), status: state.status, ...details, member: await maxPublic(db, user.uid)});
     }
     if (path === '/max/profile' && request.method === 'PUT') {
       if (!(await maxMember(db, user.uid)).active) maxError('Sua assinatura MAX precisa estar ativa para salvar a loja.', 403);

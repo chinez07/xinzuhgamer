@@ -63,8 +63,8 @@
       <div id="maxManagement" hidden>
         <div class="max-panel"><h3><i class="fas fa-crown max-membership-crown" aria-hidden="true"></i> Minha assinatura</h3><p id="maxState" class="max-status-pill">Consultando assinatura…</p><p id="maxRenewNote" class="fine"></p><p id="maxPending" class="fine" hidden></p><button class="action" type="button" id="maxCheckExisting" hidden>Consultar Pix pendente</button></div>
         <div id="maxTrial" class="max-panel" hidden><h3>10 dias grátis para conhecer o MAX</h3><p>Todos os benefícios por 10 dias, uma única vez por conta, antes da primeira assinatura paga. Não precisa de CPF nem de Pix.</p><button class="action primary" id="maxStartTrial" type="button">Ativar meus 10 dias grátis</button><p class="fine">Depois do teste, os benefícios premium param até você assinar por R$ 45 a cada 30 dias. Sem cobrança automática. Suas configurações ficam guardadas.</p></div>
-        <div id="maxCheckout" class="max-panel" hidden><h3>Pix de R$ 45 · 30 dias</h3><p class="max-legal">A assinatura dá acesso a todos os benefícios descritos nesta página. A renovação é manual. A compra ou renovação só fica disponível após o vencimento do acesso atual, inclusive do teste gratuito. Os 30 dias começam na aprovação do Pix. Não há acréscimo de 2,99% nas vendas pelo MAX.</p>
-          <form id="maxCheckoutForm" class="max-form"><label>CPF do pagador<input id="maxCPF" name="cpf" type="text" inputmode="numeric" autocomplete="off" maxlength="14" placeholder="000.000.000-00" required></label><label><input id="maxAgree" type="checkbox" required> Li as condições acima e quero gerar um Pix de R$ 45 por 30 dias de Clube MAX.</label><button class="action primary" id="maxGenerate" type="submit">Gerar Pix de R$ 45 · 30 dias</button></form><p class="fine">O CPF é enviado ao processador do pagamento e não é salvo na configuração da loja. Gerar o Pix não efetua o pagamento.</p>
+        <div id="maxCheckout" class="max-panel" hidden><h3 id="maxCheckoutTitle">Pix de R$ 45 · 30 dias</h3><p class="max-legal">A assinatura dá acesso a todos os benefícios descritos nesta página. A renovação é manual. A compra ou renovação só fica disponível após o vencimento do acesso atual, inclusive do teste gratuito. Os 30 dias começam na aprovação do Pix. Não há acréscimo de 2,99% nas vendas pelo MAX.</p>
+          <form id="maxCheckoutForm" class="max-form"><label>CPF do pagador<input id="maxCPF" name="cpf" type="text" inputmode="numeric" autocomplete="off" maxlength="14" placeholder="000.000.000-00" required></label><label><input id="maxAgree" type="checkbox" required> Li as condições acima e quero gerar um Pix de <span id="maxAgreePrice">R$ 45</span> por 30 dias de Clube MAX.</label><button class="action primary" id="maxGenerate" type="submit">Gerar Pix de R$ 45 · 30 dias</button></form><p class="fine">O CPF é enviado ao processador do pagamento e não é salvo na configuração da loja. Gerar o Pix não efetua o pagamento.</p>
         </div>
         <div id="maxPayment" class="max-panel" hidden>
           <h3 id="maxPaymentTitle">Pague pelo aplicativo do seu banco</h3>
@@ -100,7 +100,7 @@
   <script src="/js/firebase-config.js?v=goathstore-br-1"></script><script src="/js/firebase-auth.js?v=goathstore-1"></script>
   <script src="js/max-client.js?v=crown-shine-1"></script>
   <script src="js/store-theme.js?v=panel-style-1"></script>
-  <script src="js/max-page.js?v=pix-cronometro-1"></script>
+  <script src="js/max-page.js?v=valor-checkout-1"></script>
   <script src="/js/cart.js?v=cabecalho-1"></script>
   <script src="/js/notificacoes.js?v=goathstore-1"></script>
   <script src="/js/staff-access-link.js?v=4"></script>
