@@ -469,7 +469,9 @@ async function maxWebhookSignatureValid(request, env, id) {
   const encoder = new TextEncoder();
   const key = await crypto.subtle.importKey('raw', encoder.encode(env.MAX_MP_WEBHOOK_SECRET), {name: 'HMAC', hash: 'SHA-256'}, false, ['verify']);
   const bytes = Uint8Array.from(digest.match(/../g), pair => parseInt(pair, 16));
-  return crypto.subtle.verify('HMAC', key, bytes, encoder.encode(`id:${id};request-id:${requestId};ts:${timestamp};`));
+  const verify = resource => crypto.subtle.verify('HMAC', key, bytes, encoder.encode(`id:${resource};request-id:${requestId};ts:${timestamp};`));
+  const normalized = id.toLowerCase();
+  return await verify(normalized) || (normalized !== id && await verify(id));
 }
 
 function maxPaymentState(payment, record, allowTest = false, accountId = '') {
@@ -496,7 +498,9 @@ function maxOrderState(order, record, accountId, liveEvent = false) {
     maxError('O pagamento não corresponde à assinatura.', 409);
   }
   const statusIs = (status, detail = status) => [order, payment].some(item => item.status === status || item.status_detail === detail);
-  if (order.live_mode === false) return {status: 'test_payment', live: 0, paidAt: null};
+  const method = payment.payment_method;
+  const sandboxTicket = /^https:\/\/[^/]+\/sandbox(?:\/|$)/i.test(method.ticket_url || '');
+  if (order.live_mode === false || /^ORDTST/i.test(order.id) || sandboxTicket) return {status: 'test_payment', live: 0, paidAt: null};
   if (statusIs('charged_back') || order.transactions.chargebacks?.length) return {status: 'charged_back', live: 0, paidAt: null};
   if (statusIs('refunded') || statusIs('partially_refunded') || order.transactions.refunds?.some(refund => refund.status === 'processed')) {
     return {status: 'refunded', live: 0, paidAt: null};
@@ -505,7 +509,10 @@ function maxOrderState(order, record, accountId, liveEvent = false) {
   if (statusIs('canceled')) return {status: 'cancelled', live: 0, paidAt: null};
   if (statusIs('failed')) return {status: 'rejected', live: 0, paidAt: null};
   const approved = [order, payment].every(item => item.status === 'processed' && item.status_detail === 'accredited');
-  if (!approved || !(liveEvent || record.live === 1 || order.live_mode === true)) return {status: 'pending', live: 0, paidAt: null};
+  // Orders may omit live_mode in an authenticated lookup. A bank-issued Pix E2E ID
+  // on the validated order identifies a completed transfer outside the sandbox.
+  const hasPixTransfer = /^(?:PIX)?E\d{20}[A-Z0-9]{11}$/i.test(method.e2e_id || '');
+  if (!approved || !(liveEvent || record.live === 1 || order.live_mode === true || hasPixTransfer)) return {status: 'pending', live: 0, paidAt: null};
   if (Number(order.total_paid_amount) !== price || Number(payment.paid_amount) !== price) {
     maxError('O valor pago não corresponde à assinatura.', 409);
   }

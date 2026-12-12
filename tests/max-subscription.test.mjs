@@ -32,7 +32,7 @@ function database() {
   return {sql, prepare, async batch(statements) {sql.exec('BEGIN'); try {const rows = []; for (const s of statements) rows.push(await s.run()); sql.exec('COMMIT'); return rows;} catch (e) {sql.exec('ROLLBACK'); throw e;}}};
 }
 function token(uid = 'alice', aud = 'xinzuhgamer-87ff5') {return 'header.' + Buffer.from(JSON.stringify({aud, iss: 'https://securetoken.google.com/xinzuhgamer-87ff5', sub: uid})).toString('base64url') + '.signature';}
-function fixture(verifiedUsers = []) {
+function fixture(verifiedUsers = [], orderPrefix = 'ORD') {
   const db = database(), payments = new Map(), accountByPayment = new Map();
   const env = {MAX_DB: db, MAX_SALES_ENABLED: 'true', MP_ACCESS_TOKEN: 'mock-token'};
   let created = 0;
@@ -51,7 +51,7 @@ function fixture(verifiedUsers = []) {
       if (url.endsWith('/v1/orders')) {
         if (!/^[A-Za-z0-9_-]{1,64}$/.test(body.external_reference)) return Response.json({errors:[{code:'invalid_external_reference'}]},{status:400});
         const charge = body.transactions.payments[0];
-        const order = {...body,id:'ORD'+String(++created).padStart(12,'0'),user_id:authorization === 'Bearer dedicated-token' ? '200' : '100',
+        const order = {...body,id:orderPrefix+String(++created).padStart(12,'0'),user_id:authorization === 'Bearer dedicated-token' ? '200' : '100',
           country_code:'BRA',status:'action_required',status_detail:'waiting_transfer',transactions:{payments:[{
             ...charge,status:'action_required',status_detail:'waiting_transfer',date_of_expiration:new Date(Date.now()+30*60000).toISOString(),
             payment_method:{...charge.payment_method,qr_code:'orders-pix',qr_code_base64:'orders-base64'}
@@ -132,6 +132,42 @@ function webhookHeaders(id, secret = dedicatedConfig.MAX_MP_WEBHOOK_SECRET) {
   const signature = createHmac('sha256', secret).update(`id:${id};request-id:${requestId};ts:${ts};`).digest('hex');
   return {'x-signature': `ts=${ts},v1=${signature}`, 'x-request-id': requestId};
 }
+test('A credited Orders Pix with bank evidence reconciles without a webhook or live_mode', async () => {
+  const f = fixture();
+  Object.assign(f.env, dedicatedConfig);
+  const {body:{paymentId}} = await f.checkout();
+  const order = f.payments.get(paymentId);
+  f.approve(paymentId);
+  const route = 'payment?id='+paymentId;
+  assert.equal((await f.call(route)).body.status,'pending');
+  const method = order.transactions.payments[0].payment_method;
+  method.e2e_id = 'PIXE18236120202509281610s04cf5a1234';
+  for (const sandboxEvidence of [{live_mode:false},{sandboxTicket:true}]) {
+    if (sandboxEvidence.sandboxTicket) method.ticket_url = 'https://www.mercadopago.com.br/sandbox/payments/123456789/ticket';
+    if (sandboxEvidence.live_mode === false) order.live_mode = false;
+    const denied = await f.call('payment?id='+order.id);
+    assert.equal(denied.body.status,'test_payment');
+    assert.equal(denied.body.member.active,false);
+    delete order.live_mode;
+    delete method.ticket_url;
+  }
+  const approved = await f.call(route);
+  assert.equal(approved.body.status,'approved');
+  assert.equal(approved.body.member.active,true);
+  assert.equal(approved.body.member.expiresAt,Date.parse(order.last_updated_date)+MAX_PERIOD);
+  assert.equal((await f.call(route)).body.member.expiresAt,approved.body.member.expiresAt);
+  assert.equal(f.created,1);
+});
+test('A sandbox Orders ID stays ineligible even with a Pix transfer identifier', async () => {
+  const f = fixture([], 'ORDTST');
+  Object.assign(f.env, dedicatedConfig);
+  const {body:{paymentId}} = await f.checkout();
+  f.approve(paymentId);
+  f.payments.get(paymentId).transactions.payments[0].payment_method.e2e_id = 'PIXE18236120202509281610s04cf5a1234';
+  const result = await f.call('payment?id='+paymentId);
+  assert.equal(result.body.status,'test_payment');
+  assert.equal(result.body.member.active,false);
+});
 test('CPF validation rejects repeated digits and invalid check digits', () => {
   assert.equal(maxValidCPF('111.444.777-35'), true);
   assert.equal(maxValidCPF('11111111111'), false);
@@ -193,7 +229,7 @@ test('A dedicated MAX webhook needs the separate signature and consults only tha
   f.approve(paymentId);
   assert.equal((await f.call(route, {...event,live_mode:false}, null, 'POST', webhookHeaders(paymentId))).status, 200);
   assert.equal((await f.call('payment?id='+paymentId)).body.member.active,false);
-  assert.equal((await f.call(route, event, null, 'POST', webhookHeaders(paymentId))).status, 200);
+  assert.equal((await f.call(route, event, null, 'POST', webhookHeaders(paymentId.toLowerCase()))).status, 200);
   assert.equal((await f.call('public?uid=alice', null, null)).body.active, true);
   f.payments.get(paymentId).status_detail='partially_refunded';
   assert.equal((await f.call(route, event, null, 'POST', webhookHeaders(paymentId))).status, 200);
