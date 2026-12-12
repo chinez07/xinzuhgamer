@@ -1,7 +1,6 @@
 // JavaScript / firestore-service.mjs / Cloudflare Workers / acesso privado ao Firestore.
 let serviceToken;
-const projectId = 'xinzuhgamer-87ff5';
-const root = 'projects/' + projectId + '/databases/(default)/documents';
+const defaultFirestoreProject = 'xinzuhgamer-87ff5';
 function base64url(bytes) {return btoa(String.fromCharCode(...bytes)).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_');}
 function encoded(value) {return base64url(new TextEncoder().encode(JSON.stringify(value)));}
 export function firestoreValue(value) {
@@ -23,7 +22,7 @@ export function firestoreDecode(value) {
   if ('mapValue' in value) return Object.fromEntries(Object.entries(value.mapValue.fields || {}).map(([key,item]) => [key,firestoreDecode(item)]));
   throw Error('Campo Firestore não suportado.');
 }
-async function firestoreAccess(env, fetcher) {
+async function firestoreAccess(env, fetcher, projectId) {
   if (!env.FIREBASE_SERVICE_ACCOUNT) {const error = Error('A proteção financeira está em configuração. Tente mais tarde.'); error.status = 503; throw error;}
   const account = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT);
   if (account.project_id !== projectId || !account.client_email || !account.private_key) throw Error('Credencial do projeto inválida.');
@@ -40,8 +39,10 @@ async function firestoreAccess(env, fetcher) {
   return result.access_token;
 }
 export function firestoreService(env, fetcher = fetch) {
+  const projectId = env.FIREBASE_PROJECT_ID || defaultFirestoreProject;
+  const root = 'projects/' + projectId + '/databases/(default)/documents';
   async function call(path, options = {}) {
-    const token = await firestoreAccess(env,fetcher);
+    const token = await firestoreAccess(env,fetcher,projectId);
     const response = await fetcher('https://firestore.googleapis.com/v1/'+root+path,{...options,headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:options.body ? JSON.stringify(options.body) : undefined});
     const data = await response.json();
     if (!response.ok) {const error = Error('Não foi possível atualizar os dados agora.'); error.status = response.status === 404 ? 404 : 503; error.conflict = [409,412].includes(response.status) || ['ABORTED','FAILED_PRECONDITION','ALREADY_EXISTS'].includes(data.error?.status); throw error;}

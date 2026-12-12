@@ -4,7 +4,22 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {createHmac} from 'node:crypto';
 import fs from 'node:fs';
-import {handleMaxRequest, maxMembership, maxPaymentState, maxProfileInput, maxValidCPF, MAX_PERIOD} from '../workers/max-core.mjs';
+import {handleMaxRequest, maxMembership, maxPaymentState, maxProfileInput, maxUser, maxValidCPF, MAX_PERIOD} from '../workers/max-core.mjs';
+
+test('A configuração de homologação aceita apenas sessões do Firebase novo', async () => {
+  const env = {FIREBASE_PROJECT_ID:'goathstore-br',FIREBASE_AUTH_API_KEY:'test-api-key'};
+  const requestFor = project => {
+    const claims = Buffer.from(JSON.stringify({aud:project,iss:'https://securetoken.google.com/'+project,sub:'buyer'})).toString('base64url');
+    return new Request('https://worker.test/',{headers:{Authorization:'Bearer header.'+claims+'.signature'}});
+  };
+  const lookup = async url => {
+    assert.equal(new URL(url).searchParams.get('key'),'test-api-key');
+    return Response.json({users:[{localId:'buyer',emailVerified:true}]});
+  };
+  assert.equal((await maxUser(requestFor('goathstore-br'),lookup,env)).uid,'buyer');
+  await assert.rejects(maxUser(requestFor('xinzuhgamer-87ff5'),lookup,env),{status:401});
+  await assert.rejects(maxUser(requestFor('goathstore-br'),lookup,{FIREBASE_PROJECT_ID:'goathstore-br'}),{status:503});
+});
 
 function database() {
   const sql = new DatabaseSync(':memory:');

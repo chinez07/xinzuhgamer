@@ -492,7 +492,7 @@ export async function marketHandle(request,env,dependencies={}) {
       }
       const page=await db.list('profiles',80);return reply({profiles:page.documents.map(doc=>marketPublicProfile(doc.path.split('/').at(-1),doc.data))});
     }
-    const user=await (dependencies.auth||maxUser)(request,fetcher);
+    const user=await (dependencies.auth||maxUser)(request,fetcher,env);
     const rate=dependencies.rate||marketRate;
     await rate(env,user.uid+':'+path,path==='/market/help'||path==='/market/identity/submit'?3:path==='/create-pix'||path==='/market/orders'||path==='/market/identity/status'?10:60);
     if(path==='/market/identity/submit'&&request.method==='POST'&&user.emailVerified)await rate(env,'identity:submit',40,86400000);

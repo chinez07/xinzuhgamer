@@ -46,3 +46,16 @@ test('consulta Firestore usa data e cursor estável, selecionando apenas campos 
   assert.deepEqual(query.select.fields.map(x=>x.fieldPath),['secureVersion','paymentVerified','status','completedAtMs','adId','discoveryCategory']);
   assert.equal(page.nextCursor,null);assert.equal(page.documents[0].path,'orders/ZZ');
 });
+
+test('Firestore aceita a conta de serviço somente do projeto configurado', async () => {
+  const {privateKey} = generateKeyPairSync('rsa', {modulusLength:2048});
+  const account = {project_id:'goathstore-br', client_email:'staging@example.test', private_key:privateKey.export({type:'pkcs8',format:'pem'})};
+  const env = {FIREBASE_PROJECT_ID:'goathstore-br', FIREBASE_SERVICE_ACCOUNT:JSON.stringify(account)};
+  const mockFetch = async url => {
+    if (url === 'https://oauth2.googleapis.com/token') return Response.json({access_token:'fake-local-test',expires_in:3600});
+    assert.equal(url, 'https://firestore.googleapis.com/v1/projects/goathstore-br/databases/(default)/documents/orders/QATEST');
+    return Response.json({fields:{status:{stringValue:'aguardando_pagamento'}}});
+  };
+  assert.equal((await firestoreService(env,mockFetch).get('orders/QATEST')).data.status,'aguardando_pagamento');
+  await assert.rejects(firestoreService({...env,FIREBASE_PROJECT_ID:'xinzuhgamer-87ff5'},mockFetch).get('orders/QATEST'),/Credencial do projeto inválida/);
+});

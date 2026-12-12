@@ -308,13 +308,16 @@ async function maxTrialEligible(db, uid) {
   const paid = await db.prepare('SELECT payment_id FROM max_payments WHERE uid = ? AND paid_at IS NOT NULL LIMIT 1').bind(uid).first();
   return !used && !paid;
 }
-async function maxUser(request, fetcher) {
+async function maxUser(request, fetcher, env = {}) {
+  const project = env.FIREBASE_PROJECT_ID || PROJECT;
+  const apiKey = env.FIREBASE_AUTH_API_KEY || (project === PROJECT ? FIREBASE_KEY : '');
+  if (!apiKey) maxError('A autenticação está temporariamente indisponível.', 503);
   const token = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
   if (!token || token.length > 15000) maxError('Entre na sua conta para continuar.', 401);
   let claims;
   try {claims = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));} catch {maxError('Sessão inválida. Entre novamente.', 401);}
-  if (claims.aud !== PROJECT || claims.iss !== 'https://securetoken.google.com/' + PROJECT || !claims.sub) maxError('Sessão inválida.', 401);
-  const response = await fetcher('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + FIREBASE_KEY, {
+  if (claims.aud !== project || claims.iss !== 'https://securetoken.google.com/' + project || !claims.sub) maxError('Sessão inválida.', 401);
+  const response = await fetcher('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + encodeURIComponent(apiKey), {
     method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({idToken: token})
   });
   const data = await response.json();
@@ -637,7 +640,7 @@ async function handleMaxRequest(request, env, fetcher = fetch) {
       if (creditedEvent && state.status === 'pending') maxError('Pagamento em sincronização.', 503);
       return maxJSON({ok: true});
     }
-    const user = await maxUser(request, fetcher);
+    const user = await maxUser(request, fetcher, env);
     if (path === '/max/me' && request.method === 'GET') {
       await maxRefreshOpenPix(db,env,fetcher,user.uid);
       const {results} = await db.prepare('SELECT payment_id, status, created_at FROM max_payments WHERE uid = ? ORDER BY created_at DESC LIMIT 10').bind(user.uid).all();
@@ -681,8 +684,7 @@ async function handleMaxRequest(request, env, fetcher = fetch) {
 
 // JavaScript / firestore-service.mjs / Cloudflare Workers / acesso privado ao Firestore.
 let serviceToken;
-const projectId = 'xinzuhgamer-87ff5';
-const root = 'projects/' + projectId + '/databases/(default)/documents';
+const defaultFirestoreProject = 'xinzuhgamer-87ff5';
 function base64url(bytes) {return btoa(String.fromCharCode(...bytes)).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_');}
 function encoded(value) {return base64url(new TextEncoder().encode(JSON.stringify(value)));}
 function firestoreValue(value) {
@@ -704,7 +706,7 @@ function firestoreDecode(value) {
   if ('mapValue' in value) return Object.fromEntries(Object.entries(value.mapValue.fields || {}).map(([key,item]) => [key,firestoreDecode(item)]));
   throw Error('Campo Firestore não suportado.');
 }
-async function firestoreAccess(env, fetcher) {
+async function firestoreAccess(env, fetcher, projectId) {
   if (!env.FIREBASE_SERVICE_ACCOUNT) {const error = Error('A proteção financeira está em configuração. Tente mais tarde.'); error.status = 503; throw error;}
   const account = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT);
   if (account.project_id !== projectId || !account.client_email || !account.private_key) throw Error('Credencial do projeto inválida.');
@@ -721,8 +723,10 @@ async function firestoreAccess(env, fetcher) {
   return result.access_token;
 }
 function firestoreService(env, fetcher = fetch) {
+  const projectId = env.FIREBASE_PROJECT_ID || defaultFirestoreProject;
+  const root = 'projects/' + projectId + '/databases/(default)/documents';
   async function call(path, options = {}) {
-    const token = await firestoreAccess(env,fetcher);
+    const token = await firestoreAccess(env,fetcher,projectId);
     const response = await fetcher('https://firestore.googleapis.com/v1/'+root+path,{...options,headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:options.body ? JSON.stringify(options.body) : undefined});
     const data = await response.json();
     if (!response.ok) {const error = Error('Não foi possível atualizar os dados agora.'); error.status = response.status === 404 ? 404 : 503; error.conflict = [409,412].includes(response.status) || ['ABORTED','FAILED_PRECONDITION','ALREADY_EXISTS'].includes(data.error?.status); throw error;}
@@ -2415,7 +2419,7 @@ async function marketHandle(request,env,dependencies={}) {
       }
       const page=await db.list('profiles',80);return reply({profiles:page.documents.map(doc=>marketPublicProfile(doc.path.split('/').at(-1),doc.data))});
     }
-    const user=await (dependencies.auth||maxUser)(request,fetcher);
+    const user=await (dependencies.auth||maxUser)(request,fetcher,env);
     const rate=dependencies.rate||marketRate;
     await rate(env,user.uid+':'+path,path==='/market/help'||path==='/market/identity/submit'?3:path==='/create-pix'||path==='/market/orders'||path==='/market/identity/status'?10:60);
     if(path==='/market/identity/submit'&&request.method==='POST'&&user.emailVerified)await rate(env,'identity:submit',40,86400000);
@@ -2735,7 +2739,7 @@ async function handleModeration(request,env,ctx) {
     if(!allowed)failure('Origem não autorizada.',403);
     if(request.method==='OPTIONS')return new Response(null,{status:204,headers});
     if(request.method!=='POST'||!['/review','/moderation/review'].includes(new URL(request.url).pathname))failure('Rota não encontrada.',404);
-    const user=await maxUser(request,fetch);
+    const user=await maxUser(request,fetch,env);
     const raw=await request.text();if(raw.length>1000)failure('Solicitação muito grande.',413);
     const {adId}=JSON.parse(raw);if(!/^[A-Za-z0-9_-]{1,128}$/.test(adId||''))failure('Anúncio inválido.');
     stage='rate';await moderationCounter(env,'user:'+user.uid,Math.floor(Date.now()/3600000),6);

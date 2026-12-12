@@ -2,7 +2,13 @@
   "name": "bloxzuh-pix",
   "main": "mp-pix.js",
   "compatibility_date": "2026-09-30",
-  "vars": {"MAX_SALES_ENABLED": "true", "MAX_MODERATION_AI_CALLS_PER_DAY": "20"},
+  "keep_vars": true,
+  "vars": {
+    "MAX_SALES_ENABLED": "true",
+    "MAX_MODERATION_AI_CALLS_PER_DAY": "20",
+    "FIREBASE_PROJECT_ID": "goathstore-br",
+    "FIREBASE_AUTH_API_KEY": "AIzaSyD825wprwtSUwNRsSceLGkT9hg8z-f7iNs"
+  },
   "ai": {"binding":"AI"},
   "triggers": {"crons": ["*/30 * * * *"]},
   "d1_databases": [{"binding": "MAX_DB", "database_name": "bloxzuh-max", "database_id": "691d2aa3-32f9-417a-ad72-e3bbe4fe4995"}]

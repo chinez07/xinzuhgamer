@@ -117,7 +117,7 @@ export async function handleModeration(request,env,ctx) {
     if(!allowed)failure('Origem não autorizada.',403);
     if(request.method==='OPTIONS')return new Response(null,{status:204,headers});
     if(request.method!=='POST'||!['/review','/moderation/review'].includes(new URL(request.url).pathname))failure('Rota não encontrada.',404);
-    const user=await maxUser(request,fetch);
+    const user=await maxUser(request,fetch,env);
     const raw=await request.text();if(raw.length>1000)failure('Solicitação muito grande.',413);
     const {adId}=JSON.parse(raw);if(!/^[A-Za-z0-9_-]{1,128}$/.test(adId||''))failure('Anúncio inválido.');
     stage='rate';await moderationCounter(env,'user:'+user.uid,Math.floor(Date.now()/3600000),6);

@@ -66,13 +66,16 @@ async function maxTrialEligible(db, uid) {
   const paid = await db.prepare('SELECT payment_id FROM max_payments WHERE uid = ? AND paid_at IS NOT NULL LIMIT 1').bind(uid).first();
   return !used && !paid;
 }
-export async function maxUser(request, fetcher) {
+export async function maxUser(request, fetcher, env = {}) {
+  const project = env.FIREBASE_PROJECT_ID || PROJECT;
+  const apiKey = env.FIREBASE_AUTH_API_KEY || (project === PROJECT ? FIREBASE_KEY : '');
+  if (!apiKey) maxError('A autenticação está temporariamente indisponível.', 503);
   const token = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
   if (!token || token.length > 15000) maxError('Entre na sua conta para continuar.', 401);
   let claims;
   try {claims = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));} catch {maxError('Sessão inválida. Entre novamente.', 401);}
-  if (claims.aud !== PROJECT || claims.iss !== 'https://securetoken.google.com/' + PROJECT || !claims.sub) maxError('Sessão inválida.', 401);
-  const response = await fetcher('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + FIREBASE_KEY, {
+  if (claims.aud !== project || claims.iss !== 'https://securetoken.google.com/' + project || !claims.sub) maxError('Sessão inválida.', 401);
+  const response = await fetcher('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + encodeURIComponent(apiKey), {
     method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({idToken: token})
   });
   const data = await response.json();
@@ -395,7 +398,7 @@ export async function handleMaxRequest(request, env, fetcher = fetch) {
       if (creditedEvent && state.status === 'pending') maxError('Pagamento em sincronização.', 503);
       return maxJSON({ok: true});
     }
-    const user = await maxUser(request, fetcher);
+    const user = await maxUser(request, fetcher, env);
     if (path === '/max/me' && request.method === 'GET') {
       await maxRefreshOpenPix(db,env,fetcher,user.uid);
       const {results} = await db.prepare('SELECT payment_id, status, created_at FROM max_payments WHERE uid = ? ORDER BY created_at DESC LIMIT 10').bind(user.uid).all();
